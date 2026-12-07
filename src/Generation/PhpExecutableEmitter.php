@@ -30,6 +30,7 @@ final class PhpExecutableEmitter
         private readonly array $apiGroups = [],
         /** Embed each union branch's whole schema instead of its marks (see PhpContractEmitter). */
         private readonly bool $unionSchemas = false,
+        private readonly bool $separateInputs = false,
     ) {}
 
     /** @var list<array{where: string, message: string}> */
@@ -62,7 +63,7 @@ final class PhpExecutableEmitter
     public function emit(ApiContract $contract): array
     {
         $this->securitySchemes = $contract->securitySchemes;
-        $contractEmitter = new PhpContractEmitter($this->namespace, $this->packageName, $this->unionSchemas);
+        $contractEmitter = new PhpContractEmitter($this->namespace, $this->packageName, $this->unionSchemas, $this->separateInputs);
         $files = $contractEmitter->emit($contract);
         $contract = $contractEmitter->emittedContract() ?? $contract;
         $this->repairs = $contractEmitter->repairs();
@@ -78,7 +79,7 @@ final class PhpExecutableEmitter
         $parameterTypes = new ParameterTypes($contractEmitter->operationParameterTypes(), $contractEmitter->operationParameterEnums());
         $requests = (new PhpOperationRequestEmitter(
             $this->namespace, $this->modelNames, $contractEmitter->operationBodyTypes(), $parameterTypes,
-        ))->emitExecutable($contract);
+        ))->emitExecutable($contract, $this->separateInputs);
         foreach ($requests['files'] as $path => $_source) {
             if (isset($files[$path])) {
                 throw new \InvalidArgumentException("Operation Request conflicts with schema DTO: $path");

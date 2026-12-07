@@ -344,7 +344,7 @@ final class PhpModelNameResolver
      */
     public function derived(string $hint, string $category, ?string $className = null, ?string $nameCategory = null): array
     {
-        if (!in_array($category, ['Enums', 'Collections', 'DTOs', 'Requests', 'Responses'], true)) {
+        if (!in_array($category, ['Enums', 'Collections', 'DTOs', 'Requests', 'Responses', 'Bodies/Form'], true)) {
             throw new InvalidArgumentException("Unsupported derived type category: $category");
         }
         $key = $category . ':' . $hint . ':' . ($className ?? '') . ':' . ($nameCategory ?? '');
@@ -396,7 +396,7 @@ final class PhpModelNameResolver
             $this->checkSegment($name);
             return [
                 'src/' . $category . '/' . $name . '.php',
-                '\\' . $this->namespace . '\\' . $category . '\\' . $name,
+                '\\' . $this->namespace . '\\' . str_replace('/', '\\', $category) . '\\' . $name,
             ];
         }
 
@@ -411,7 +411,7 @@ final class PhpModelNameResolver
         $namespace = implode('\\', $segments);
         return [
             'src/' . $category . '/' . $path . '.php',
-            '\\' . $this->namespace . '\\' . $category . '\\' . $namespace,
+            '\\' . $this->namespace . '\\' . str_replace('/', '\\', $category) . '\\' . $namespace,
         ];
     }
 
@@ -494,7 +494,7 @@ final class PhpModelNameResolver
         $qualified = implode('\\', [...$folders, $name]);
         return [
             'src/' . $category . '/' . $relative . '.php',
-            '\\' . $this->namespace . '\\' . $category . '\\' . $qualified,
+            '\\' . $this->namespace . '\\' . str_replace('/', '\\', $category) . '\\' . $qualified,
         ];
     }
 

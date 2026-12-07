@@ -71,7 +71,7 @@ final readonly class PhpOperationRequestEmitter
         );
     }
 
-    public function emitExecutable(ApiContract $contract): array
+    public function emitExecutable(ApiContract $contract, bool $separateInputs = false): array
     {
         $files = [];
         $relaxedPaths = [];
@@ -138,6 +138,9 @@ final readonly class PhpOperationRequestEmitter
                     'name' => 'identifier', 'wireName' => null];
             }
 
+            if ($separateInputs && $identifier !== null && in_array($identifier['name'], ['body', 'query', 'headers', 'cookies'], true)) {
+                $identifier['name'] = 'identifier';
+            }
             $payload = null;
             if ($otherParameters !== []) {
                 $verb = ucfirst(strtolower($operation->method));
@@ -169,10 +172,32 @@ final readonly class PhpOperationRequestEmitter
                     'required' => $body->required,
                 ];
             }
+            $separated = [];
+            if ($separateInputs) {
+                // The old envelope has been rendered above only to reuse its collision checks.
+                if ($otherParameters !== []) {
+                    unset($files["src/" . ucfirst(strtolower($operation->method)) . "Params/$path.php"]);
+                }
+                foreach (['query' => ['Params/Query', 'QueryParams'], 'header' => ['Headers', 'Headers'], 'cookie' => ['Params/Cookie', 'CookieParams']] as $location => [$folder, $base]) {
+                    $parameters = array_values(array_filter($otherParameters, static fn ($p): bool => $p->location === $location));
+                    if ($parameters === []) { continue; }
+                    $verb = ucfirst(strtolower($operation->method));
+                    $segmentsWithVerb = [...$segments, $verb];
+                    $type = '\\' . $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . implode('\\', $segmentsWithVerb);
+                    $file = "src/$folder/$path/$verb.php";
+                    $ns = $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . $namespace;
+                    $files[$file] = $this->render($operation, $verb, $ns, $contract, $parameters, false, $base, true);
+                    $separated[$location] = ['type' => $type, 'required' => count(array_filter($parameters, static fn ($p): bool => $p->required)) > 0];
+                }
+                $payload = $operation->requestBody === null ? null : [
+                    'kind' => 'body', 'type' => $this->bodyTypes[$operation->operationId], 'required' => $operation->requestBody->required,
+                ];
+            }
             $types[$operation->operationId] = [
                 'identifier' => $identifier,
                 'payload' => $payload,
                 'bodyType' => $this->bodyTypes[$operation->operationId] ?? null,
+                'separated' => $separateInputs ? $separated : null,
             ];
         }
         ksort($files, SORT_STRING);
@@ -195,8 +220,14 @@ final readonly class PhpOperationRequestEmitter
         return array_values(array_filter(explode('/', trim($path, '/')), static fn (string $s): bool => $s !== ''));
     }
 
-    private function render(OperationDefinition $operation, string $class, string $namespace, ApiContract $contract, array $parameters, bool $includeBody): string
+    private function render(OperationDefinition $operation, string $class, string $namespace, ApiContract $contract, array $parameters, bool $includeBody, string $baseClass = 'DTO', bool $constructor = false): string
     {
+        $arguments = [];
+        $constructorDocs = [];
+        $assignments = [];
+        $queryFormats = [];
+        $queryContent = [];
+        $queryReserved = [];
         $fields = [];
         $required = [];
         $validation = [];
@@ -251,6 +282,16 @@ final readonly class PhpOperationRequestEmitter
                 $resolved['type'] = $enumType; // the enum already refuses any other value, so no rule repeats the list
                 $resolved['enumValues'] = [];
             }
+            if ($baseClass === 'QueryParams') {
+                if ($parameter->content !== []) {
+                    $queryContent[$parameter->wireName] = strtolower($parameter->content[0]->mediaType);
+                } elseif ($parameterType !== null) {
+                    $queryFormats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryObjectSupport::format($parameter->serialization, 'query', $parameter, $contract->models);
+                } elseif ($resolved['type'] === 'array') {
+                    $queryFormats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryArraySupport::format($parameter->serialization);
+                }
+                if ($parameter->serialization->allowReserved === true) { $queryReserved[] = $parameter->wireName; }
+            }
             $nullable = !$parameter->required || $resolved['nullable'];
             if (isset($resolved['phpDoc'])) {
                 $fields[] = '    /** @var ' . $resolved['phpDoc'] . ($nullable ? '|null' : '') . ' */';
@@ -258,6 +299,25 @@ final readonly class PhpOperationRequestEmitter
             $fieldType = PhpParameterTypeResolver::nullableType($resolved['type'], $nullable);
             $fields[] = '    public ' . $fieldType . ' $' . $field . ';';
             $fieldIndex = array_key_last($fields);
+            if ($constructor) {
+                $argumentType = $fieldType;
+                $default = '';
+                if (!$parameter->required) {
+                    $argumentType = $fieldType === 'mixed' ? 'mixed' : (str_starts_with($fieldType, '?') ? substr($fieldType, 1) . '|null' : $fieldType) . '|\\SDKGenerator\\Runtime\\Omitted';
+                    $default = ' = \\SDKGenerator\\Runtime\\Omitted::Value';
+                }
+                if (PhpDoc::hasArray($argumentType)) {
+                    $docType = isset($resolved['phpDoc'])
+                        ? $resolved['phpDoc'] . ($nullable ? '|null' : '') . ($parameter->required ? '' : '|\\SDKGenerator\\Runtime\\Omitted')
+                        : PhpDoc::type($argumentType);
+                    $constructorDocs[] = '@param ' . $docType . ' $' . $field;
+                }
+                $arguments[$field] = ['required' => $parameter->required, 'code' => $argumentType . ' $' . $field . $default];
+                $assignments[] = $parameter->required
+                    ? '        $this->' . $field . ' = $' . $field . ';'
+                    : '        if ($' . $field . ' !== \\SDKGenerator\\Runtime\\Omitted::Value) { $this->' . $field . ' = $' . $field . '; }';
+            }
+
             $rules = $resolved['validation'] ?? $parameter->schema->validation;
             if ($resolved['enumValues'] !== []) {
                 $rules['enum'] = $resolved['enumValues'];
@@ -295,9 +355,14 @@ final readonly class PhpOperationRequestEmitter
         $source = "<?php\n"
             . "declare(strict_types=1);\n\n"
             . "namespace $namespace;\n\n"
-            . "final class $class extends \\SDKGenerator\\Runtime\\DTO\n{\n"
+            . "final class $class extends \\SDKGenerator\\Runtime\\$baseClass\n{\n"
             . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n")
             . '    public const array OPERATION_FIELDS = ' . PhpLiteral::export($locations) . ";\n\n";
+        if ($baseClass === 'QueryParams') {
+            foreach (['SERIALIZATION' => $queryFormats, 'CONTENT' => $queryContent, 'ALLOW_RESERVED' => $queryReserved] as $constant => $value) {
+                if ($value !== []) { $source .= "    protected const array $constant = " . PhpLiteral::export($value) . ";\n\n"; }
+            }
+        }
         if ($propertyMap !== []) {
             $source .= '    protected const array PROPERTY_MAP = ' . PhpLiteral::export($propertyMap) . ";\n"
                 . '    protected const array WIRE_PROPERTY_MAP = ' . PhpLiteral::export($wirePropertyMap) . ";\n\n";
@@ -308,6 +373,12 @@ final readonly class PhpOperationRequestEmitter
         if ($validation !== []) {
             $source .= '    protected const array VALIDATION = ' . PhpLiteral::export($validation) . ";\n\n";
         }
-        return $source . implode("\n", $fields) . "\n}\n";
+        $source .= implode("\n", $fields);
+        if ($constructor) {
+            uasort($arguments, static fn (array $a, array $b): int => (int) $b['required'] <=> (int) $a['required']);
+            $source .= "\n\n" . PhpDoc::render([], $constructorDocs) . "    public function __construct(" . implode(', ', array_column($arguments, 'code')) . ")\n    {\n"
+                . implode("\n", $assignments) . "\n        \$this->validateLevel('request');\n    }";
+        }
+        return $source . "\n}\n";
     }
 }

@@ -14,6 +14,7 @@ $strict = false;
 $resolveLocal = false;
 $validateFormats = false;
 $unionSchemas = false;
+$separateInputs = false;
 $skipUnsupported = false;
 $server = null;
 $referenceRoot = null;
@@ -27,6 +28,8 @@ foreach (array_slice($argv, 1) as $argument) {
         $strict = true;
     } elseif ($argument === '--validate-formats') {
         $validateFormats = true;
+    } elseif ($argument === '--separate-inputs') {
+        $separateInputs = true;
     } elseif ($argument === '--union-schemas') {
         $unionSchemas = true;
     } elseif ($argument === '--resolve-local-references') {
@@ -47,6 +50,7 @@ if (($referenceRoot !== null && !$resolveLocal) || ($inspect && count($arguments
         . "       Add --server=https://host[:port] for a document that does not name its server (Swagger without host, OpenAPI without servers).\n"
         . "       Add --skip-unsupported to leave out, and list, the operations this generator cannot execute instead of refusing the whole API.\n"
         . "       Add --validate-formats to assert declared string/integer formats (date-time, uuid, email, ...) at runtime.\n"
+        . "       Add --separate-inputs for separate body, query and header arguments (runtime ^2.1.0).\n"
         . "       Add --union-schemas to check an anyOf/oneOf value against each branch's whole schema (larger SDK) instead of its marks.\n"
         . "       Add --resolve-local-references [--reference-root=directory] for confined local JSON/YAML files.\n"
         . "       Add --postman-environment=env.json to resolve a Postman collection's (or HAR's) variables with an exported environment.\n");
@@ -142,7 +146,7 @@ try {
         fwrite(STDERR, "Skipped (unsupported) $operation: $reason\n");
     }
     $namespace ??= PhpApiNameResolver::fromTitle($contract->title);
-    $emitter = new PhpExecutableEmitter($namespace, $packageName, unionSchemas: $unionSchemas);
+    $emitter = new PhpExecutableEmitter($namespace, $packageName, unionSchemas: $unionSchemas, separateInputs: $separateInputs);
     $files = $emitter->emit($contract);
     foreach ($emitter->unionWarnings() as $warning) {
         fwrite(STDERR, "Union warning {$warning['where']}: {$warning['message']}\n");

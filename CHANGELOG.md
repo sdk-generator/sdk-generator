@@ -4,6 +4,9 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- Add `--separate-inputs` (`PhpExecutableEmitter(..., separateInputs: true)`) to emit separate body, query, header and cookie arguments. Inline JSON bodies live under DTOs, form bodies under Bodies/Form. The mode requires runtime ^2.1.0 and uses Omitted::Value for optional bodies and constructor fields.
+- Generate an object-tag MAP for unions whose object variants have disjoint string tags, retaining selectors for missing/unknown tags and overlapping variants.
+
 - **Generation works on PHP 8.6.** PHP-CS-Fixer 3.95 refuses to run on a PHP newer than the syntax it knows, so `bin/generate-sdk.php` failed on PHP 8.6 with «PSR-12 formatter failed». The formatter now runs with `--allow-unsupported-php-version=yes`: the code it formats is the generator's own output, written for PHP 8.4. CI tests PHP 8.4, 8.5 and 8.6.
 
 ## [2.0.0] — 2026-12-04

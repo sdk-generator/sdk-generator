@@ -112,3 +112,27 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer audit --no-interaction --format=plain
+
+  separate-inputs:
+    name: Separate inputs / paired runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Install the paired runtime candidate
+        run: |
+          composer config repositories.runtime-candidate vcs https://github.com/sdk-generator/sdk-runtime
+          composer require --no-interaction --prefer-dist 'sdk-generator/sdk-runtime:dev-feature/separate-operation-inputs as 2.1.0'
+      - name: Test generated separate inputs against the runtime candidate
+        run: vendor/bin/phpunit -c phpunit.xml --filter SeparateInputsTest
+      - name: Generate, install and analyse the separate-inputs SDK
+        run: |
+          php bin/generate-sdk.php --separate-inputs tests/fixtures/separate-inputs-openapi31.json build/separate-inputs Example\\SeparateSdk example/separate-sdk
+          composer config --working-dir=build/separate-inputs repositories.runtime-candidate vcs https://github.com/sdk-generator/sdk-runtime
+          composer require --working-dir=build/separate-inputs --no-interaction --prefer-dist 'sdk-generator/sdk-runtime:dev-feature/separate-operation-inputs as 2.1.0'
+          vendor/bin/phpstan analyse build/separate-inputs/src --level=max --autoload-file=build/separate-inputs/vendor/autoload.php --no-progress --memory-limit=1G
