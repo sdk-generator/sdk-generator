@@ -168,3 +168,5 @@ CI runs PHPUnit on PHP 8.4 and 8.5, minimum compatible dependencies, an advisory
 ## License
 
 MIT — [LICENSE](LICENSE).
+
+Separate body, query and header arguments are available through [`--separate-inputs`](docs/SEPARATE_INPUTS.md), requiring runtime ^2.1.0.

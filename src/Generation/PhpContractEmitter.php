@@ -112,6 +112,7 @@ final class PhpContractEmitter
         private readonly string $namespace = 'Generated\\Sdk',
         private readonly string $packageName = 'example/generated-sdk',
         private readonly bool $unionSchemas = false,
+        private readonly bool $separateInputs = false,
     ) {
         $this->policy = new \SDKGenerator\Generator\Parsing\RepairPolicy(false);
         foreach (explode('\\', $this->namespace) as $component) {
@@ -225,7 +226,7 @@ final class PhpContractEmitter
             'name' => $this->packageName,
             'description' => 'Contract-generated PHP SDK built on the shared sdk-generator/sdk-runtime.',
             'type' => 'library',
-            'require' => ['sdk-generator/sdk-runtime' => self::RUNTIME_CONSTRAINT, 'php' => '^8.4'],
+            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? '^2.1.0' : self::RUNTIME_CONSTRAINT, 'php' => '^8.4'],
             'autoload' => ['psr-4' => [$this->namespace . '\\' => 'src/']],
         ];
         $files['composer.json'] = json_encode(
@@ -348,7 +349,7 @@ final class PhpContractEmitter
                     $propertySchema,
                     $hint . '.' . ucfirst($propertyName),
                     $files,
-                    $baseClass,
+                    $baseClass === 'FormBody' ? 'DTO' : $baseClass,
                 );
                 $nullable = $property->schema->nullable || $nullableBranch !== null || $propertySchema->nullable;
                 if ($type === 'string' && $propertySchema->format === 'binary') {
@@ -420,7 +421,7 @@ final class PhpContractEmitter
                 $additionalSchema,
                 $hint . 'AdditionalProperty',
                 $files,
-                $baseClass,
+                $baseClass === 'FormBody' ? 'DTO' : $baseClass,
             );
             $additionalPropertiesNullable = $additionalSchema->nullable;
             $additionalPropertiesValidation = $additionalSchema->validation;
@@ -430,7 +431,7 @@ final class PhpContractEmitter
         }
         $class = substr($fqcn, strrpos($fqcn, '\\') + 1);
         $namespace = substr($fqcn, 1, strrpos($fqcn, '\\') - 1);
-        $extends = $parent !== null ? $this->modelNames->fqcn($parent) : '\\' . self::RUNTIME_NAMESPACE . '\\DTO';
+        $extends = $parent !== null ? $this->modelNames->fqcn($parent) : '\\' . self::RUNTIME_NAMESPACE . '\\' . ($baseClass === 'FormBody' ? 'FormBody' : 'DTO');
         $source = $this->header($namespace)
             . PhpDoc::render(['title' => $schema->title, 'description' => $schema->description] + $schema->annotations, indent: '')
             . ($extensible ? 'class ' : 'final class ') . $class . ' extends ' . $extends . "\n{\n"
@@ -663,6 +664,7 @@ final class PhpContractEmitter
         // Inline operation envelopes have their own identity. Reusable named
         // schemas always remain in DTOs irrespective of request/response usage.
         return match ($baseClass) {
+            'FormBody' => 'Bodies/Form',
             'Request' => 'Requests',
             'Response' => 'Responses',
             default => 'DTOs',
@@ -672,6 +674,7 @@ final class PhpContractEmitter
     private static function nameCategoryForBaseClass(string $baseClass): string
     {
         return match ($baseClass) {
+            'FormBody' => 'Bodies/Form',
             'Request' => 'Requests',
             'Response' => 'Responses',
             default => 'DTOs',
@@ -873,10 +876,12 @@ final class PhpContractEmitter
         }
         $stem = $position === 0 ? $class : $class . ($position + 1);
         $types = [];
+        $branchTypes = [];
         foreach ($schema->branches as $index => $branch) {
             $type = $branch->kind === SchemaKind::Null
                 ? 'null'
                 : $this->typeFor($branch, $stem . 'Variant' . ($index + 1), $files, $baseClass);
+            $branchTypes[] = ltrim($type, '\\');
             $types[] = str_starts_with($type, '\\')
                 ? $type . '::class'
                 : var_export($type, true);
@@ -901,6 +906,11 @@ final class PhpContractEmitter
             }
             $fallback = $this->unionFallback($schema, $selector, $unionMapping !== null, $fqcn);
             $source .= '    protected const array SELECTOR = ' . PhpLiteral::export($selector) . ";\n";
+            if ($this->separateInputs) {
+                $map = self::objectTagMap($selector, $branchTypes);
+                if ($map !== []) { $source .= '    protected const array MAP = ' . PhpLiteral::export($map) . ";\n"; }
+            }
+
             if ($fallback !== null) {
                 $source .= '    protected const string FALLBACK = ' . $fallback . "::class;\n";
             }
@@ -934,6 +944,36 @@ final class PhpContractEmitter
                 . "    protected const array DISCRIMINATOR_MAPPING = " . PhpLiteral::export($unionMapping) . ";\n";
         }
         return $source . "}\n";
+    }
+
+    /**
+     * Index an object tag only when every object branch declares distinct string values for it.
+     * Overlaps, unconstrained branches and unknown tags retain normal anyOf/oneOf selection.
+     * @param list<array<string,mixed>> $selectors
+     * @param list<string> $types
+     * @return array<string,array<string,array<string,string>>>
+     */
+    private static function objectTagMap(array $selectors, array $types): array
+    {
+        $objects = [];
+        foreach ($selectors as $index => $selector) {
+            $kinds = $selector['json'] ?? [];
+            if ($kinds === [] || (in_array('object', $kinds, true) && $kinds !== ['object'])) { return []; }
+            if ($kinds === ['object']) { $objects[$index] = $selector['enum'] ?? []; }
+        }
+        if (count($objects) < 2) { return []; }
+        foreach (array_keys(reset($objects)) as $property) {
+            $mapping = [];
+            foreach ($objects as $index => $enums) {
+                if (!isset($enums[$property]) || $enums[$property] === []) { continue 2; }
+                foreach ($enums[$property] as $tag) {
+                    if (!is_string($tag) || isset($mapping[$tag])) { continue 3; }
+                    $mapping[$tag] = $types[$index];
+                }
+            }
+            return ['object' => [$property => $mapping]];
+        }
+        return [];
     }
 
     /**
@@ -2109,13 +2149,23 @@ final class PhpContractEmitter
                 : PhpResourceNameResolver::pascal($part);
         }
         $verb = ucfirst(strtolower($operation->method));
-        return PhpParameterTypeResolver::nullableType($this->inlineObjectType(
+        $type = $this->inlineObjectType(
             $body->schema,
             implode('.', [...$segments, $verb]),
             $files,
-            'Request',
+            $this->separateInputs
+                ? ($body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA ? 'FormBody' : 'DTO')
+                : 'Request',
             $verb,
-        ), $body->schema->nullable);
+        );
+        if ($this->separateInputs && $body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
+            $path = 'src/' . str_replace('\\', '/', substr(ltrim($type, '\\'), strlen($this->namespace) + 1)) . '.php';
+            $formats = \SDKGenerator\Generator\Parsing\FormSupport::formats($body, array_values($this->modelDefinitions));
+            if ($formats !== null && $formats !== [] && isset($files[$path])) {
+                $files[$path] = str_replace("\n{\n", "\n{\n    protected const array SERIALIZATION = " . PhpLiteral::export($formats) . ";\n\n", $files[$path]);
+            }
+        }
+        return PhpParameterTypeResolver::nullableType($type, $body->schema->nullable);
     }
 
     private function bodyType(SchemaDefinition $schema, string $where): string

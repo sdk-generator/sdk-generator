@@ -230,6 +230,7 @@ PHP;
             ?? throw new InvalidArgumentException("Missing operation signature: $operation->operationId");
         $identifier = $signature['identifier'];
         $payload = $signature['payload'];
+        $separated = $signature['separated'] ?? null;
         $nativeBody = $operation->requestBody !== null && !in_array($operation->requestBody->mediaType,
             [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true);
         $arguments = [];
@@ -239,10 +240,22 @@ PHP;
             $forward[] = '$' . $identifier['name'];
         }
         if ($payload !== null) {
-            $parameterName = $payload['kind'] === 'dto' ? 'params' : 'payload';
-            $arguments[] = PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required']) . ' $' . $parameterName
-                . ($payload['required'] ? '' : ' = null');
+            $parameterName = $separated !== null ? 'body' : ($payload['kind'] === 'dto' ? 'params' : 'payload');
+            $argumentType = PhpParameterTypeResolver::nullableType($payload['type'], $separated === null && !$payload['required']);
+            if ($separated !== null && !$payload['required'] && $argumentType !== 'mixed') {
+                $argumentType = (str_starts_with($argumentType, '?') ? substr($argumentType, 1) . '|null' : $argumentType) . '|\\SDKGenerator\\Runtime\\Omitted';
+            }
+            $arguments[] = $argumentType . ' $' . $parameterName
+                . ($payload['required'] ? '' : ($separated !== null ? ' = \\SDKGenerator\\Runtime\\Omitted::Value' : ' = null'));
             $forward[] = '$' . $parameterName;
+        }
+        if ($separated !== null) {
+            foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
+                if (isset($separated[$location])) {
+                    $arguments[] = '?' . $separated[$location]['type'] . ' $' . $name . ' = null';
+                    $forward[] = '$' . $name;
+                }
+            }
         }
         $success = $this->successTypes[$operation->operationId]
             ?? throw new InvalidArgumentException("Missing success response metadata at $operation->operationId");
@@ -259,13 +272,13 @@ PHP;
                 . $resourceClass . '::class)->' . ($resourceMethod ?? $method)
                 . '(' . implode(', ', $forward) . ')';
             $omission = '';
-            if ($nativeBody && $payload !== null && $payload['kind'] === 'body' && !$payload['required']) {
+            if ($separated === null && $nativeBody && $payload !== null && $payload['kind'] === 'body' && !$payload['required']) {
                 $absentCall = substr($call, 0, strrpos($call, '(')) . '(' . implode(', ', array_slice($forward, 0, -1)) . ')';
                 $omission = '        if (func_num_args() <= ' . ($identifier === null ? '0' : '1') . ") {\n"
                     . (!$returns ? "            $absentCall;\n            return;\n" : "            return $absentCall;\n") . "        }\n";
             }
             $docTags = [];
-            if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type(PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ' $payload'; }
+            if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($separated !== null ? $argumentType : PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ($separated !== null ? ' $body' : ' $payload'); }
             if ($streamed) { $docTags[] = '@return ' . self::streamDoc($success); }
             elseif (PhpDoc::hasArray($returnType)) { $docTags[] = '@return ' . PhpDoc::type($returnType); }
             return PhpDoc::render($operation->annotations, $docTags) . "    public static function $method(" . implode(', ', $arguments) . "): $returnType\n    {\n" . $omission
@@ -431,7 +444,20 @@ PHP;
             ? 'path: [' . var_export($identifier['wireName'], true) . ' => $' . $identifier['name'] . ']'
             : 'path: $' . $identifier['name']);
         $built = 'self::operation(self::' . $constant . ')'; // built once per class and route by the runtime
-        if ($nativeBody && $payload !== null && $payload['kind'] === 'body') {
+        $requiredInputs = '';
+        if ($separated !== null) {
+            $parts = array_filter([$built, $path]);
+            if ($payload !== null) { $parts[] = 'body: $body'; }
+            foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
+                if (isset($separated[$location])) {
+                    $parts[] = "$name: \$$name";
+                    if ($separated[$location]['required']) {
+                        $requiredInputs .= "        if (\$$name === null) { throw new \\InvalidArgumentException('Required $location parameters are absent.'); }\n";
+                    }
+                }
+            }
+            $call = '$this->executeInputs(' . implode(', ', $parts) . ')';
+        } elseif ($nativeBody && $payload !== null && $payload['kind'] === 'body') {
             $call = '$this->executeBody(' . implode(', ', array_filter([$built, '$payload', $path])) . ')';
             if (!$operation->requestBody->required) {
                 // An optional body is left out when the caller passes no argument for it.
@@ -450,10 +476,11 @@ PHP;
         $docTags = [];
         if ($streamed) { $docTags[] = '@return ' . self::streamDoc($success); }
         elseif (PhpDoc::hasArray($returnType)) { $docTags[] = '@return ' . PhpDoc::type($returnType); }
-        if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type(PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ' $payload'; }
+        if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($separated !== null ? $argumentType : PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ($separated !== null ? ' $body' : ' $payload'); }
         $source .= PhpDoc::render($operation->annotations, $docTags);
         $source .= "    public function $method(" . implode(', ', $arguments) . "): $returnType\n    {\n";
         $resultType = $streamed ? self::streamDoc($success) : (ltrim($returnType, '?') === 'array' ? 'list<mixed>' . (str_starts_with($returnType, '?') ? '|null' : '') : $returnType);
+        $source .= $requiredInputs;
         $source .= !$returns
             ? "        $call;\n        return;\n"
             : "        /** @var $resultType \$result */\n        \$result = $call;\n        return \$result;\n";
