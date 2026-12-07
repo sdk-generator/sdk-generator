@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- **Generation works on PHP 8.6.** PHP-CS-Fixer 3.95 refuses to run on a PHP newer than the syntax it knows, so `bin/generate-sdk.php` failed on PHP 8.6 with «PSR-12 formatter failed». The formatter now runs with `--allow-unsupported-php-version=yes`: the code it formats is the generator's own output, written for PHP 8.4. CI tests PHP 8.4, 8.5 and 8.6.
+
 ## [2.0.0] — 2026-12-04
 
 - **Breaking: new namespaces.** The generator's own classes moved from `Dmorenof\SdkGenerator` to `SDKGenerator\Generator` (for example `SDKGenerator\Generator\Generation\PhpExecutableEmitter` and `SDKGenerator\Generator\Parsing\SpecificationNormalizer`), and the code it generates extends the runtime under its new namespace `SDKGenerator\Runtime` (runtime 2.0.0, which was `Dmorenof\SdkRuntime`). Generated SDKs require `sdk-generator/sdk-runtime` `^2.0.0`. Nothing else changes in the generated code: regenerating an SDK made with 1.19.0 gives the same files with the new namespace (checked on the 23 SDKs of the organization whose contract is at hand). There is no alias for the old namespaces. To migrate: regenerate your SDKs (or replace `Dmorenof\SdkRuntime\` with `SDKGenerator\Runtime\` in them), and replace `Dmorenof\SdkGenerator\` with `SDKGenerator\Generator\` in any script that calls the generator's classes; the command line (`bin/generate-sdk.php`) is unchanged. Released as a major version so that `^1.x` constraints never receive the rename.

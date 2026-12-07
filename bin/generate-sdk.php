@@ -185,7 +185,8 @@ try {
             'no_extra_blank_lines' => ['tokens' => ['curly_brace_block', 'extra', 'parenthesis_brace_block', 'square_brace_block']],
             'no_whitespace_in_blank_line' => true,
         ], JSON_THROW_ON_ERROR))
-        . ' --using-cache=no --show-progress=none --quiet 2>&1';
+        // The fixer refuses a PHP newer than the syntax it knows (8.6 with 3.95); the code it formats is ours, written for 8.4.
+        . ' --allow-unsupported-php-version=yes --using-cache=no --show-progress=none --quiet 2>&1';
     exec($command, $formatterOutput, $formatterCode);
     if ($formatterCode !== 0) {
         throw new RuntimeException("PSR-12 formatter failed:\n" . implode("\n", $formatterOutput));
