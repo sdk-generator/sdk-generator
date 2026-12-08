@@ -59,11 +59,13 @@ switch ("$api/$scenario") {
             $read = $pokemon ? static fn ($m) => $m->getName() : static fn ($m) => count($m->getResults());
         } else {
             $client = $ours('PokeApiSDK')->resource(PokeApiSDK\Resources\Api\V2\Pokemon::class);
-            if (class_exists(PokeApiSDK\Params\Query\Api\V2\Pokemon\Get::class)) {
-                $params = new PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
-            } else {
-                $params = new PokeApiSDK\GetParams\Api\V2\Pokemon();
-                $params->limit = 20;
+            if (!$pokemon) {
+                if (class_exists(PokeApiSDK\Params\Query\Api\V2\Pokemon\Get::class)) {
+                    $params = new PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
+                } else {
+                    $params = new PokeApiSDK\GetParams\Api\V2\Pokemon();
+                    $params->limit = 20;
+                }
             }
             $call = $pokemon ? static fn () => $client->getById('25') : static fn () => $client->get($params);
             $read = $pokemon ? static fn ($m) => $m->name : static fn ($m) => count($m->results);

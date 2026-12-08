@@ -152,6 +152,8 @@ $list = Pokemon::get($filters);
 
 Details, method and limits: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), the [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md) and the comparison with Fern, Speakeasy and APIMatic in [docs/COMPARISON.md](docs/COMPARISON.md). **Every benchmark, its scripts, its last results and how to repeat it: [benchmark/README.md](benchmark/README.md).**
 
+The [2026-12-08 candidate benchmark](benchmark/inputs/results/2026-12-08/REPORT.md) compares default and legacy inputs against OpenAPI Generator on the same host, with raw samples. In the five real APIs, source-file counts stay the same and generated PHP size changes by up to +5.5%; isolated request preparation is slower by 1.3–9.7 µs in the measured form/JSON/query-header-cookie cases. These candidate results are separate from the released-version figures above.
+
 ## Documentation
 
 **[Everything it can do](docs/CAPABILITIES.md)** · [Supported scope](docs/SUPPORTED_SCOPE.md) · [Postman collections](docs/POSTMAN.md) · [RAML](docs/RAML.md) · [HTTP Archives](docs/HAR.md) · [Design and naming](docs/SDK_DESIGN.md) · [Public API](docs/PUBLIC_API.md) · [Ready-to-use client](docs/READY_TO_USE_CLIENT.md) · [Try without local PHP](docs/TRY_WITHOUT_LOCAL_PHP.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md) · [Roadmap](pendientes.md)

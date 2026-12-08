@@ -15,6 +15,9 @@ for option in "${@:2}"; do
     *) echo 'Usage: analyse-generated.sh [output-directory] [--legacy-inputs] [--analyse-only]' >&2; exit 2 ;;
   esac
 done
+# Default consumers are covered by SeparateInputsTest and default-inputs-smoke.php;
+# the consumers below use the explicitly selected legacy API.
+if [[ -z "$INPUT_MODE" ]]; then ANALYSE_ONLY=true; fi
 rm -rf "$OUT"
 
 # A smoke script that fails is recorded and the others still run, so one pass shows every failure.

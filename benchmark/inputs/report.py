@@ -19,6 +19,7 @@ for name in ("pokemon", "list", "stripe-plain", "stripe-opcache"):
 groups = collections.defaultdict(list)
 for row in rows:
     groups[(row["scenario"], row["tool"])].append(row)
+stripe_runs = len(groups[("stripe-plain", "ours")])
 
 
 def median(scenario, tool, metric):
@@ -43,8 +44,12 @@ lines = ["# Separate inputs by default: paired benchmark", "",
          "## Warm calls", "",
          f"Median of {manifest['runs']} runs, microseconds per call, OPcache off. Positive change means default inputs took longer. Write scenarios use an in-memory transport and verify method, URL, headers and body on every call; public API scenarios include the Guzzle stack and response hydration. Compare modes within a row.", "",
          "| Scenario | Legacy µs | Default µs | Change | OpenAPI Generator µs | Default / OAG |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
-warm = sorted({s for s, _ in groups if any("us_per_call" in row for row in groups[(s, _)])})
+warm = sorted({scenario for scenario, mode in groups if any("us_per_call" in row for row in groups[(scenario, mode)])})
 for scenario in warm:
+    for mode in ("ours", "legacy", "oag"):
+        samples = groups.get((scenario, mode), [])
+        if samples:
+            assert len(samples) == manifest['runs'], (scenario, mode, len(samples))
     old = median(scenario, "legacy", "us_per_call")
     new = median(scenario, "ours", "us_per_call")
     oag = median(scenario, "oag", "us_per_call")
@@ -60,13 +65,13 @@ for scenario in warm:
     lines.append(f"| {scenario} | {number(old, 0)} | {number(new, 0)} | {change(new, old)} | {number(oag, 0)} |")
 
 lines += ["", "## Client plus first call", "",
-          f"Median of {manifest['cold_runs']} fresh processes for accounts/orders and 9 for Stripe, milliseconds. Includes client initialization and the first call; it does not include PHP process startup. Raw data also retains the first call alone and the second call.", "",
+          f"Median of {manifest['cold_runs']} fresh processes for accounts/orders and {stripe_runs} for Stripe, milliseconds. Includes client initialization and the first call; it does not include PHP process startup. Raw data also retains the first call alone and the second call.", "",
           "| Scenario | Legacy ms | Default ms | Change | OAG ms |", "| --- | ---: | ---: | ---: | ---: |"]
 for scenario in sorted({s for s, _ in groups if s.endswith(("/plain", "/opcache")) or s.startswith("stripe-")}):
     values = {}
     for mode in ("legacy", "ours", "oag"):
         samples = groups[(scenario, mode)]
-        assert len(samples) == (9 if scenario.startswith("stripe-") else manifest["cold_runs"]), (scenario, mode, len(samples))
+        assert len(samples) == (stripe_runs if scenario.startswith("stripe-") else manifest["cold_runs"]), (scenario, mode, len(samples))
         values[mode] = statistics.median(row["init_ms"] + row["first_ms"] for row in samples)
     lines.append(f"| {scenario} | {number(values['legacy'], 3)} | {number(values['ours'], 3)} | {change(values['ours'], values['legacy'])} | {number(values['oag'], 3)} |")
 
@@ -81,7 +86,7 @@ lines += ["", "## Scope and evidence", "",
           "- This is a candidate regression comparison on one host. Small timing differences can be noise; inspect the raw samples rather than treating decimal precision as certainty.",
           "- Legacy mode is generated from the same candidate and uses the same runtime. Historical measurements of older released runtimes remain separately dated in benchmark/README.md.",
           "- Fern was not regenerated or remeasured in this run; its historical figures are not used in the ratios above.",
-          "- `raw.jsonl` contains every retained runtime sample. `manifest.json` pins environment, source revisions, contract/answer hashes and exact sizes. `generation.md` and `generation.csv` contain the separate generation CPU/RSS comparison on accounts/catalog.", ""]
+          "- `raw.jsonl` contains every retained runtime sample. `manifest.json` pins environment, source revisions, contract/answer hashes and exact sizes. `generation.md` and `generation.csv` contain the separate generation CPU/RSS comparison on accounts/catalog, measured on a GitHub Actions runner, not the local runtime host. [Generation run](https://github.com/sdk-generator/sdk-generator/actions/runs/48048383699).", ""]
 (destination / "REPORT.md").write_text("\n".join(lines))
 (destination / "raw.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
 (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

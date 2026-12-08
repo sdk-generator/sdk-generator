@@ -1,5 +1,7 @@
 # sdk-generator against the commercial SDK generators
 
+The [2026-12-08 default/legacy candidate benchmark](../benchmark/inputs/results/2026-12-08/REPORT.md) remeasures the current output against OpenAPI Generator and publishes the cost of separate inputs. Fern was not rerun in that comparison; its historical measurements below remain separately dated.
+
 How **sdk-generator + sdk-runtime** compare with the generators people pay for when they want a PHP SDK: **Fern**, **Speakeasy** and **APIMatic**, with **OpenAPI Generator** as the open-source reference. Every row says whether it was **measured** (same contract, same machine, same answer) or **taken from the vendor's documentation**. Where we lose, it says so.
 
 Measured on **2026-12-04**. Versions: sdk-generator 1.19.0 with sdk-runtime 1.16.0, OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`), Fern CLI 5.238.1 with `fernapi/fern-php-sdk` 2.31.5 (generated locally in Docker). PHP 8.4 (Docker image `thecodingmachine/php:8.4-v4-cli`) without OPcache unless a row says so, 4 vCPU Xeon 2.1 GHz, one clean process per sample, median of 7 (Stripe: 9). The first measurement (2026-12-03, sdk-generator 1.17.0 and sdk-runtime 1.14.2) gave the same ranking; its numbers are in the history of this file. Scripts, raw results and how to repeat everything: [benchmark/README.md](../benchmark/README.md).

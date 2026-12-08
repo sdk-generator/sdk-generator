@@ -2,6 +2,32 @@
 
 Every measurement this project publishes, where its numbers appear, how to repeat it and what it gave the last time. Keep this page and the pages it lists in step: when a number changes, rerun the benchmark that produces it and update every place in the last column of the first table.
 
+## Separate inputs by default: candidate regression check
+
+The paired input-mode benchmark compares freshly generated default and `--legacy-inputs` SDKs on the same host and runtime. It covers PokeAPI, Stripe, Casafari, Wikimedia, met.no, synthetic accounts/orders cold calls (plain and OPcache), and form/JSON/query-header-cookie request preparation. Generation CPU/RSS also compares both modes with OpenAPI Generator on accounts/catalog. Results and raw samples are kept under [`inputs/results/2026-12-08/`](inputs/results/2026-12-08/REPORT.md); these candidate results are separate from the released-version figures below.
+
+To repeat (PHP 8.4 with intl, Composer, Java 17 and Python 3; no Docker is needed when Fern is omitted):
+
+```bash
+export WORK=/tmp/bench-inputs
+export SDK_RUNTIME_CHECKOUT=/path/to/sdk-runtime # audit scripts supporting both input layouts
+export SDK_RUNTIME_REF=main SDK_RUNTIME_ALIAS=2.1.0 # until the stable runtime is published
+SKIP_FERN=1 bash benchmark/competitors/setup.sh
+python3 benchmark/inputs/run.py prepare
+
+# Finish other local tests/builds before running these measured loops.
+python3 benchmark/inputs/run.py measure
+TOOLS='ours legacy oag' bash benchmark/competitors/run-pokeapi.sh
+bash benchmark/competitors/run-stripe.sh
+python3 benchmark/inputs/report.py "$WORK" /tmp/input-results
+```
+
+`SDK_RUNTIME_CHECKOUT` provides the shared audit programs; use runtime PR #64 or its merged revision. `CASAFARI_SPEC` can pin an existing copy of the real contract. Downloads are reused inside `WORK`; use a new directory to fetch them again, and retain the recorded hashes. `RUNS` defaults to 7, cold calls use 41 fresh processes, and Stripe uses 9. The report keeps all raw samples; it does not combine absolute timings with earlier hosts or Fern runs.
+
+For a local runtime package, use `SDK_RUNTIME_PATH` instead of `SDK_RUNTIME_REF` and point it at a clean `git archive` export of the runtime, not a development checkout containing its own vendor directory. The package is installed with production dependencies only. The runtime checkout for audit scripts stays separate from that exported package.
+
+The generation workflow runs [`generation/run.sh`](generation/run.sh) and publishes its own raw CSV and environment; it can also be run locally after dependencies are installed. Its timings describe generation, independently of the runtime loops above.
+
 **Last full run: 2026-12-04**, sdk-generator 1.19.0 and sdk-runtime 1.16.0 against OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`) and Fern 2.31.5 (`fernapi/fern-php-sdk`, CLI 5.238.1).
 
 ## What is measured, and where it is published
