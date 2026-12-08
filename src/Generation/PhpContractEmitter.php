@@ -8,6 +8,7 @@ use SDKGenerator\Generator\Contract\ModelDefinition;
 use SDKGenerator\Generator\Contract\OperationDefinition;
 use SDKGenerator\Generator\Contract\SchemaDefinition;
 use SDKGenerator\Generator\Contract\SchemaKind;
+use SDKGenerator\Generator\Parsing\FormSupport;
 use InvalidArgumentException;
 
 /**
@@ -96,7 +97,7 @@ final class PhpContractEmitter
 
     private ?ApiContract $emittedContract = null;
 
-    /** The contract the last emission generated, after unions of one shape became models (see withSameShapeUnionsAsModels()). */
+    /** The contract used for the last emission, including generation-only simplifications. */
     public function emittedContract(): ?ApiContract
     {
         return $this->emittedContract;
@@ -130,6 +131,9 @@ final class PhpContractEmitter
         $files = [];
         $this->policy = new \SDKGenerator\Generator\Parsing\RepairPolicy(($contract->annotations['x-sdk-repair'] ?? false) === true);
         $contract = $this->withSameShapeUnionsAsModels($contract);
+        if ($this->separateInputs) {
+            $contract = $this->withoutEmptyOptionalForms($contract);
+        }
         $this->emittedContract = $contract;
         $roles = self::modelRolesFor($contract);
         $this->modelNames = new PhpModelNameResolver($this->namespace, $contract->models, $roles, $this->policy->enabled());
@@ -237,6 +241,19 @@ final class PhpContractEmitter
 
         ksort($files, SORT_STRING);
         return $files;
+    }
+
+    private function withoutEmptyOptionalForms(ApiContract $contract): ApiContract
+    {
+        $operations = $contract->operations;
+        foreach ($operations as $index => $operation) {
+            if ($operation->requestBody !== null && FormSupport::isEmptyOptionalUrlEncodedForm($operation->requestBody)) {
+                $operations[$index] = new OperationDefinition(...array_replace(get_object_vars($operation), ['requestBody' => null]));
+            }
+        }
+        return $operations === $contract->operations
+            ? $contract
+            : new ApiContract(...array_replace(get_object_vars($contract), ['operations' => $operations]));
     }
 
     /** @return array<string, array{type:?string,nullable:bool,schemaNullable:bool,noContentAllowed:bool,rules?:array<string,mixed>,byStatus?:array<int|string,array{type:?string,schemaNullable:bool,rules?:array<string,mixed>}>}> */

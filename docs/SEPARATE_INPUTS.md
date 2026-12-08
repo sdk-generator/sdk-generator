@@ -105,10 +105,13 @@ Users::post(
 | Only optional header parameters | Omit `headers`, or provide its generated header object. |
 | A required query or header parameter | Provide its group and fill all required fields. Omitting the group is rejected before the HTTP request is sent. |
 | A required request body | Provide `body`, independently of whether query or headers are optional. |
+| An optional inline URL-encoded form with a closed, empty schema | Call the operation without `body`. The SDK sends no request body. |
 
 Generated query and header arguments have nullable types and default to `null` so the position of other arguments remains stable. That signature does not make required contract fields optional: the generated operation checks required groups, and the parameter objects validate required fields. Passing `null` does not bypass those requirements. The same rules apply to cookies. Header groups here describe operation parameters; authentication and configured client headers are handled separately.
 
 Method arguments appear in this order: route identifier or existing `PathParams`, body, query, headers, cookies, including only arguments relevant to the operation. For example, an update with a route identifier and JSON body is `Users::patchById($id, $body)`; a query-only list can be `Users::get(query: $query)`. Named arguments let you supply headers while omitting optional query parameters.
+
+If a previous SDK exposed an optional empty form, remove `body:` or the positional argument used for that form, including `Omitted::Value` when it was passed as a placeholder. Pass the query and headers by name. `--legacy-inputs` retains the combined input signatures.
 
 ## Query and form examples
 
