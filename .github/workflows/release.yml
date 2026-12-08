@@ -1,7 +1,6 @@
 name: Publish version
 
-# Publishing is deliberately dormant until a future implementation PR adds
-# a VERSION file. No tag or release is created by CI-only setup changes.
+# A VERSION change on main requests publication through this workflow.
 on:
   push:
     branches: [main]

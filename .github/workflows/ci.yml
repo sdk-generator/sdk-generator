@@ -11,11 +11,6 @@ on:
 permissions:
   contents: read
 
-# Until runtime 2.1 is published, test against the corrected candidate in runtime PR #64.
-env:
-  SDK_RUNTIME_REF: benchmark/default-inputs
-  SDK_RUNTIME_ALIAS: 2.1.0
-
 concurrency:
   group: package-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -57,19 +52,13 @@ jobs:
         with:
           path: ~/.cache/composer/files
           key: composer-php83-${{ runner.os }}-${{ hashFiles('composer.json') }}
-      - name: Install dependencies with the paired runtime
-        run: |
-          bash ci/use-runtime.sh .
-          composer install --no-interaction --prefer-dist --no-progress
+      - name: Install generator dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
       - name: Lint PHP, validate autoloading and run real tests if source exists
         run: bash ci/run-tests.sh --coverage
       - name: Generate default SDKs, install and analyse all fixture sources
-        env:
-          SDK_RUNTIME_PATH: ${{ github.workspace }}/vendor/sdk-generator/sdk-runtime
         run: bash ci/analyse-generated.sh build/analysis --analyse-only
       - name: Preserve legacy SDK installation and smoke coverage
-        env:
-          SDK_RUNTIME_PATH: ${{ github.workspace }}/vendor/sdk-generator/sdk-runtime
         run: bash ci/analyse-generated.sh build/legacy-analysis --legacy-inputs
       - name: Preserve code coverage, when available
         if: always()
@@ -95,9 +84,7 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
-      - run: |
-          bash ci/use-runtime.sh .
-          composer install --no-interaction --prefer-dist --no-progress
+      - run: composer install --no-interaction --prefer-dist --no-progress
       - run: bash ci/run-tests.sh
 
   minimum-dependencies:
@@ -111,9 +98,7 @@ jobs:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - run: |
-          bash ci/use-runtime.sh .
-          composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+      - run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
       - run: bash ci/run-tests.sh
 
   security:
@@ -131,7 +116,7 @@ jobs:
       - run: composer audit --no-interaction --format=plain
 
   separate-inputs:
-    name: Separate inputs / paired runtime
+    name: Separate inputs / stable runtime
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -141,16 +126,13 @@ jobs:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - name: Install the paired runtime candidate
-        run: |
-          bash ci/use-runtime.sh .
-          composer install --no-interaction --prefer-dist --no-progress
-      - name: Test generated separate inputs against the runtime candidate
+      - name: Install the stable runtime
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Test generated separate inputs
         run: vendor/bin/phpunit -c phpunit.xml --filter SeparateInputsTest
       - name: Generate, install and analyse the separate-inputs SDK
         run: |
           php bin/generate-sdk.php tests/fixtures/separate-inputs-openapi31.json build/separate-inputs Example\\SeparateSdk example/separate-sdk
-          bash ci/use-runtime.sh build/separate-inputs
           composer install --working-dir=build/separate-inputs --no-interaction --prefer-dist --no-progress
           vendor/bin/phpstan analyse build/separate-inputs/src --level=max --autoload-file=build/separate-inputs/vendor/autoload.php --no-progress --memory-limit=1G
           php tests/default-inputs-smoke.php build/separate-inputs

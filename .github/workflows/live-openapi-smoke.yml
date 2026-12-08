@@ -15,10 +15,6 @@ on:
 permissions:
   contents: read
 
-env:
-  SDK_RUNTIME_REF: main
-  SDK_RUNTIME_ALIAS: 2.1.0
-
 jobs:
   live-smoke:
     runs-on: ubuntu-24.04
@@ -51,7 +47,6 @@ jobs:
         run: |
           vendor/bin/php-cs-fixer fix live-results/full-sdk/src \
             --rules=@PSR12 --using-cache=no --dry-run --diff --show-progress=none
-          bash ci/use-runtime.sh live-results/full-sdk
           composer install --working-dir=live-results/full-sdk --no-interaction --prefer-dist --no-progress
       - name: Test the original full OpenAPI SDK against the real API
         run: php tests/live/fakerestapi_full_smoke.php
@@ -68,9 +63,7 @@ jobs:
           vendor/bin/php-cs-fixer fix live-results/fakerest-sdk/src \
             --rules=@PSR12 --using-cache=no --dry-run --diff --show-progress=none
       - name: Install generated SDK, independent of generator package
-        run: |
-          bash ci/use-runtime.sh live-results/fakerest-sdk
-          composer install --working-dir=live-results/fakerest-sdk --no-interaction --prefer-dist --no-progress
+        run: composer install --working-dir=live-results/fakerest-sdk --no-interaction --prefer-dist --no-progress
       - name: Send actual HTTP requests with typed SDK (no key, no mock)
         run: php tests/live/fakerestapi_smoke.php
       - name: Package evidence and generated sources

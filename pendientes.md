@@ -88,4 +88,4 @@ Orden propuesto para los siguientes (2026-12-03), por uso real y por lo que el r
 | 2026-11-24 | Se acepta un `type` repetido junto a un `$ref` y se renombran con sufijo las clases cuyo nombre PHP reserva; DeepL y SendGrid (13 → 46 de 46) se generan, Sendbird con su especificación corregida. Se anota la cobertura medida con especificaciones oficiales. |
 | 2026-11-23 | Se archiva la auditoría de noviembre (desfasada) y se reescribe esta hoja de ruta: solo lo pendiente, más la regla de publicación. |
 
-- Publish the runtime 2.1 candidate before releasing the generator with separate inputs by default, then replace CI's runtime candidate overrides with the published dependency. Regenerate each SDK and migrate its callers; use `--legacy-inputs` when the previous signatures are still needed.
+- Regenerar los SDK para ofrecer entradas separadas y migrar sus ejemplos, pruebas y documentaci?n. `--legacy-inputs` conserva las firmas anteriores cuando un consumidor deba mantenerlas.

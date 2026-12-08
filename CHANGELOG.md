@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+## [3.0.0] ? 2026-12-08
+
 - **Breaking when regenerating:** body, query, header and cookie arguments are separate by default in the CLI and PHP emitters. Use `--legacy-inputs` (or `separateInputs: false`) to retain the previous combined signatures and runtime ^2.0.0. `--separate-inputs` remains an explicit alias for the default; conflicting flags are rejected. Default output requires runtime ^2.1.0 and uses Omitted::Value for optional bodies and constructor fields. Referenced schemas keep their DTO identity; only inline JSON bodies follow the operation under DTOs, and inline forms under Bodies/Form. See [locations and migration](docs/SEPARATE_INPUTS.md).
 - Generate an object-tag MAP for unions whose object variants have disjoint string tags, retaining selectors for missing/unknown tags and overlapping variants.
 

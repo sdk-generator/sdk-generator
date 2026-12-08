@@ -1,0 +1,151 @@
+[System]
+Linux 95a964f0af0b 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 GNU/Linux
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+model name	: Intel(R) Core(TM) Ultra 9 275HX
+Cpus_allowed_list:	6
+/sys/fs/cgroup/cpu.max: max 100000
+/sys/fs/cgroup/memory.max: max
+git	1:2.47.3-0+deb13u1
+libc6:amd64	2.41-12+deb13u4
+libicu-dev:amd64	76.1-4
+libzip-dev:amd64	1.11.3-2
+unzip	6.0-29+deb13u1
+
+[PHP and Composer]
+PHP 8.4.28 (cli) (built: Nov 19 2026 14:33:09) (NTS)
+Copyright (c) The PHP Group
+Built by https://github.com/docker-library/php
+Zend Engine v4.4.28, Copyright (c) Zend Technologies
+    with Zend OPcache v8.4.28, Copyright (c), by Zend Technologies
+Configuration File (php.ini) Path: /usr/local/etc/php
+Loaded Configuration File:         (none)
+Scan for additional .ini files in: /usr/local/etc/php/conf.d
+Additional .ini files parsed:      /usr/local/etc/php/conf.d/docker-php-ext-intl.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-opcache.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-sodium.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-zip.ini
+
+[PHP Modules]
+Core
+ctype
+curl
+date
+dom
+fileinfo
+filter
+hash
+iconv
+intl
+json
+libxml
+mbstring
+mysqlnd
+openssl
+pcre
+PDO
+pdo_sqlite
+Phar
+posix
+random
+readline
+Reflection
+session
+SimpleXML
+sodium
+SPL
+sqlite3
+standard
+tokenizer
+xml
+xmlreader
+xmlwriter
+Zend OPcache
+zip
+zlib
+
+[Zend Modules]
+Zend OPcache
+
+Composer version 2.11.2 2026-11-10 10:09:37
+4108853bc9798e384a764bbaa7ebe36731e6e6699142d70e195d205470b6fe19  /usr/local/bin/php
+dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028  /usr/bin/composer
+
+[Inputs and code]
+{
+    "generator-200":  "2cdc585cf22af13f2a6676d55850406a00bb3e6b",
+    "generator-candidate":  "1fd6c8fb9e671ff1e21a84da40d3761b79c1b3ee",
+    "runtime-200":  "7627a2a6765a157db30268bb9b471975cf1f198a",
+    "runtime-candidate":  "5848aa85ef9d65334fbaef53782f66df897e8fa7",
+    "contract":  "6872378a0b0e7db9619f5527300197cf7efccb48",
+    "docker_image":  "sha256:849c75abbe54937912b3b12792a4a2fdab9e5a4395375e67f3b44dc52c93e83b",
+    "docker_server":  "29.9.3",
+    "composer_image":  "sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93"
+}
+7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776  stripe-spec3.json
+b2438ffffd450a30ffec6e3f6e785b53648fcf1a8dec7a2149a7a8f98f396344  evidence/locks/A.lock
+95effe3e95444cbd6adb1313574d361c9a9bb026db56a04f4fce06538c6e9896  evidence/locks/B.lock
+95effe3e95444cbd6adb1313574d361c9a9bb026db56a04f4fce06538c6e9896  evidence/locks/C.lock
+f2849e4b42f6eab5ad59908fe04f595bfd0cb45cc9d7bc5551a3cde4044a50e5  evidence/locks/generator-200.lock
+7e333dd141a7bd13730dcb1ad89e6b42961163c67516267c3f5e6a61ff88b0f0  evidence/locks/generator-candidate.lock
+51d9df8a6e7f754c402d5de08ad3532aa17de1bde03eae679e8d008c92ea1277  /measure/harness/call.php
+00295ac9e75d57049c81fff199b9ac1cfefaf44f4fd1f0120ab51d250fea8876  /measure/harness/measure.php
+A
+src files/bytes/sha256: 13564 13577384 49c19352b7a3091b6f177d328d8d5ef6178544b429d8a59eca44bdc457ce3a72  -
+vendor/sdk-generator/sdk-runtime/src files/bytes/sha256: 85 332169 34ed209471426e251ff583f15cb0a6c31e05792e6fbe1133ffa2d0ec7785084b  -
+guzzlehttp/guzzle 7.17.4 12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3
+guzzlehttp/promises 2.6.2 72e93ed2b1f3d8c09d1460c950bd5726face7ccd
+guzzlehttp/psr7 2.13.7 efbd6638fa19e42cefbe89ed4f3467ed473991bb
+opis/json-schema 2.6.3 fa37275e1604aee00d2868a22c432302e4455751
+opis/string 2.2.0 56523d2610f4bf77b7400644b4cadf578b157a11
+opis/uri 1.2.0 d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47
+psr/http-client 1.0.3 bb5906edc1c324c9a05aa0873d40117941e5fa90
+psr/http-factory 1.1.0 2b4765fddfe3b508ac62f829e852b1501d3f6e8a
+psr/http-message 2.0 402d35bcb92c70c026d1a6a9883f06b2ead23d71
+ralouphie/getallheaders 3.0.3 120b605dfeb996808c31b6477290a714d356e822
+sdk-generator/sdk-runtime 2.0.0 687cd67368722e7a6f5fd02aad3e4790d5cc6d14
+sdk-generator/typed-array 1.4.0 03031c5d839e90e056e05e74c49c6c5a941e17d1
+symfony/deprecation-contracts v3.8.1 feb1edf4e546af3b85c5caebe8359a20db230ca3
+symfony/polyfill-php80 v1.43.0 9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74
+B
+src files/bytes/sha256: 13564 13577384 49c19352b7a3091b6f177d328d8d5ef6178544b429d8a59eca44bdc457ce3a72  -
+vendor/sdk-generator/sdk-runtime/src files/bytes/sha256: 92 342482 4bc6266f136b1b5333c76527c29864a48180dae74d1f9c66036c041a4cc011fb  -
+guzzlehttp/guzzle 7.17.4 12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3
+guzzlehttp/promises 2.6.2 72e93ed2b1f3d8c09d1460c950bd5726face7ccd
+guzzlehttp/psr7 2.13.7 efbd6638fa19e42cefbe89ed4f3467ed473991bb
+opis/json-schema 2.6.3 fa37275e1604aee00d2868a22c432302e4455751
+opis/string 2.2.0 56523d2610f4bf77b7400644b4cadf578b157a11
+opis/uri 1.2.0 d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47
+psr/http-client 1.0.3 bb5906edc1c324c9a05aa0873d40117941e5fa90
+psr/http-factory 1.1.0 2b4765fddfe3b508ac62f829e852b1501d3f6e8a
+psr/http-message 2.0 402d35bcb92c70c026d1a6a9883f06b2ead23d71
+ralouphie/getallheaders 3.0.3 120b605dfeb996808c31b6477290a714d356e822
+sdk-generator/sdk-runtime 2.1.0 294fd723de591c26eb2729f6500ce40f5918f58d
+sdk-generator/typed-array 1.4.0 03031c5d839e90e056e05e74c49c6c5a941e17d1
+symfony/deprecation-contracts v3.8.1 feb1edf4e546af3b85c5caebe8359a20db230ca3
+symfony/polyfill-php80 v1.43.0 9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74
+C
+src files/bytes/sha256: 13564 13807454 dfdb4e732902f5329e48df19fcd165d931ca74f966ed737769748cc04d16cdab  -
+vendor/sdk-generator/sdk-runtime/src files/bytes/sha256: 92 342482 4bc6266f136b1b5333c76527c29864a48180dae74d1f9c66036c041a4cc011fb  -
+guzzlehttp/guzzle 7.17.4 12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3
+guzzlehttp/promises 2.6.2 72e93ed2b1f3d8c09d1460c950bd5726face7ccd
+guzzlehttp/psr7 2.13.7 efbd6638fa19e42cefbe89ed4f3467ed473991bb
+opis/json-schema 2.6.3 fa37275e1604aee00d2868a22c432302e4455751
+opis/string 2.2.0 56523d2610f4bf77b7400644b4cadf578b157a11
+opis/uri 1.2.0 d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47
+psr/http-client 1.0.3 bb5906edc1c324c9a05aa0873d40117941e5fa90
+psr/http-factory 1.1.0 2b4765fddfe3b508ac62f829e852b1501d3f6e8a
+psr/http-message 2.0 402d35bcb92c70c026d1a6a9883f06b2ead23d71
+ralouphie/getallheaders 3.0.3 120b605dfeb996808c31b6477290a714d356e822
+sdk-generator/sdk-runtime 2.1.0 294fd723de591c26eb2729f6500ce40f5918f58d
+sdk-generator/typed-array 1.4.0 03031c5d839e90e056e05e74c49c6c5a941e17d1
+symfony/deprecation-contracts v3.8.1 feb1edf4e546af3b85c5caebe8359a20db230ca3
+symfony/polyfill-php80 v1.43.0 9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74

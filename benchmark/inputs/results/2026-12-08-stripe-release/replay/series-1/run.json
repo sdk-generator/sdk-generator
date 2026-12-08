@@ -1,0 +1,94 @@
+{
+    "php": "8.4.28",
+    "zend": "4.4.28",
+    "os": "Linux 5aea6a01cce7 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64",
+    "extensions": [
+        "Core",
+        "date",
+        "libxml",
+        "openssl",
+        "pcre",
+        "sqlite3",
+        "zlib",
+        "ctype",
+        "curl",
+        "dom",
+        "fileinfo",
+        "filter",
+        "hash",
+        "iconv",
+        "json",
+        "mbstring",
+        "SPL",
+        "session",
+        "PDO",
+        "pdo_sqlite",
+        "standard",
+        "posix",
+        "random",
+        "readline",
+        "Reflection",
+        "Phar",
+        "SimpleXML",
+        "tokenizer",
+        "xml",
+        "xmlreader",
+        "xmlwriter",
+        "mysqlnd",
+        "intl",
+        "sodium",
+        "zip",
+        "Zend OPcache"
+    ],
+    "cpus_allowed": "Cpus_allowed_list:\t6",
+    "seed": 20261208,
+    "blocks": 60,
+    "warm_calls_per_process": 100,
+    "php_flags": {
+        "A": {
+            "plain": [
+                "opcache.enable_cli=0",
+                "opcache.jit=disable"
+            ],
+            "file-cache": [
+                "opcache.enable=1",
+                "opcache.enable_cli=1",
+                "opcache.file_cache_only=1",
+                "opcache.file_update_protection=0",
+                "opcache.validate_timestamps=0",
+                "opcache.jit=disable",
+                "opcache.file_cache=/measure/series-1/cache/A"
+            ]
+        },
+        "B": {
+            "plain": [
+                "opcache.enable_cli=0",
+                "opcache.jit=disable"
+            ],
+            "file-cache": [
+                "opcache.enable=1",
+                "opcache.enable_cli=1",
+                "opcache.file_cache_only=1",
+                "opcache.file_update_protection=0",
+                "opcache.validate_timestamps=0",
+                "opcache.jit=disable",
+                "opcache.file_cache=/measure/series-1/cache/B"
+            ]
+        },
+        "C": {
+            "plain": [
+                "opcache.enable_cli=0",
+                "opcache.jit=disable"
+            ],
+            "file-cache": [
+                "opcache.enable=1",
+                "opcache.enable_cli=1",
+                "opcache.file_cache_only=1",
+                "opcache.file_update_protection=0",
+                "opcache.validate_timestamps=0",
+                "opcache.jit=disable",
+                "opcache.file_cache=/measure/series-1/cache/C"
+            ]
+        }
+    }
+}
