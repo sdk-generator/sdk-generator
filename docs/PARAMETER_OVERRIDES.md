@@ -1,5 +1,8 @@
 # Parameter inheritance and overrides (v0.26.1)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 For supported Swagger 2.0 and OpenAPI 3.0/3.1 parameter schemas, identity is the exact pair `(in, name)`. A declaration on an operation replaces the complete declaration at the Path Item level. Fields are not merged: omitted styles return to their normal defaults and old types, constraints and required flags do not leak into the replacement. Names in different locations remain independent.
 
 An absent operation parameter list or `parameters: []` retains Path Item declarations. Operations cannot remove inherited parameters by clearing their own list. Local reusable Parameter references are resolved before identity comparison. Existing reference sibling and alias rules still apply. Reusable component maps can contain distinct declarations with the same identity; this is legal until both are used in one parameter list.

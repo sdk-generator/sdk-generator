@@ -12,9 +12,9 @@ use SDKGenerator\Runtime\ApiException;
 use SDKGenerator\Runtime\Transport\RedirectPolicy;
 use Example\Httpbin\Client;
 use Example\Httpbin\Configuration;
-use Example\Httpbin\GetParams\Bearer as BearerParams;
+use Example\Httpbin\Headers\Bearer\Get as BearerParams;
 use Example\Httpbin\PathParams\BasicAuth\ByUser\ByPasswd;
-use Example\Httpbin\Requests\RedirectTo\Post as RedirectPost;
+use Example\Httpbin\Bodies\Form\RedirectTo\Post as RedirectPost;
 use Example\Httpbin\Resources\BasicAuth\ByUser as BasicAuth;
 use Example\Httpbin\Resources\Bearer;
 use Example\Httpbin\Resources\Delay;
@@ -54,7 +54,7 @@ $bearer = $client->resource(Bearer::class);
 check(status(fn () => $bearer->get()) === 401, 'GET /bearer without the header is a 401');
 $params = new BearerParams();
 $params->Authorization = 'Bearer demo-token';
-$bearer->get($params);
+$bearer->get(headers: $params);
 check(true, 'GET /bearer with the header parameter is accepted');
 
 $basic = new Configuration();
@@ -66,9 +66,7 @@ Client::connect($basic)->resource(BasicAuth::class)->getByPasswd($identifier);
 check(true, 'GET /basic-auth/{user}/{passwd} with the default Authorization header is accepted');
 check(status(fn () => $client->resource(BasicAuth::class)->getByPasswd($identifier)) === 401, 'the same call without the header is a 401');
 
-$form = new RedirectPost();
-$form->url = 'https://httpbin.org/get';
-$form->status_code = 302;
+$form = new RedirectPost(url: 'https://httpbin.org/get', status_code: 302);
 // The contract lists 302 as a status, and a client follows no redirect unless it is given a policy: the 302 is reported.
 check(status(fn () => $client->resource(RedirectTo::class)->post($form)) === 302, 'POST /redirect-to (a form with no consumes declared) answers its 302, which is reported by default');
 

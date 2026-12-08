@@ -1,5 +1,8 @@
 # OpenAPI label and matrix paths (v0.25.0 / runtime v0.19.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 path parameters support `style: label` and `style: matrix` for non-null primitive scalars, primitive lists and flat typed DTO/Map objects. Both explode modes are supported; omitted explode defaults to false. Existing required-path validation and model constraints run before transport, including after mutations.
 
 | Value | label | label, explode | matrix (`id`) | matrix, explode |

@@ -11,7 +11,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -148,12 +147,11 @@ def measure():
                 for mode in modes:
                     base = OUT / "cold" / mode
                     sdk = base / (("oag-" if mode == "oag" else "ours-") + spec)
-                    env = os.environ | {"AUDIT_AUTOLOAD": str(sdk / "vendor/autoload.php"), "AUDIT_OUT": str(base), "AUDIT_SPEC": spec}
+                    env = os.environ | {"AUDIT_AUTOLOAD": str(sdk / "vendor/autoload.php"), "AUDIT_OUT": str(base), "AUDIT_SPEC": spec, "AUDIT_JSON": "1"}
                     text = command([PHP, "-d", "opcache.enable_cli=0", RUNTIME / "audit/bench.php", "oag" if mode == "oag" else "ours", "20000"], env=env)
-                    match = re.search(r": ([0-9.]+) us/call, init ([0-9.]+) ms, peak ([0-9.]+) MiB", text)
-                    if not match:
-                        raise RuntimeError(text)
-                    output.write(json.dumps(dict(tool=mode, scenario=spec + "/warm", trial=trial + 1, calls=20000, us_per_call=float(match[1]), init_ms=float(match[2]), php_peak_kib=float(match[3]) * 1024)) + "\n")
+                    row = json.loads(text)
+                    row.update(tool=mode, scenario=spec + "/warm", trial=trial + 1)
+                    output.write(json.dumps(row) + "\n")
 
     sizes = {}
     sdks = {api: {mode: OUT / api / mode for mode in MODES} for api in ("casafari", "metno", "wikimedia")}

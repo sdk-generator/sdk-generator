@@ -1,5 +1,8 @@
 # Typed parameter content (v0.29.0 / runtime v0.22.1)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 parameters may declare one content representation instead of a root schema/style. This SDK supports application/json for path/query/header parameters and text/plain for path/query/header/cookie parameters. The media name is case-insensitive. Unsupported MIME variants/parameters, multiple representations and schema/style conflicts fail explicitly in normal and strict generation; no representation is silently chosen.
 
 JSON parameters reuse native scalar types, existing DTOs, typed collections and Maps. Inline objects/arrays and references to supported object/collection models are reused rather than converted into a JSON-string wrapper type. Existing nested validation and request direction apply: readOnly fields are excluded, JSON names and numeric map keys are preserved. Serialization uses the common Serializer and native json_encode with the same flags as JSON bodies.

@@ -1,5 +1,8 @@
 # Flat HTTP parameter objects — v0.24.0 / runtime v0.18.0
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 flat objects now share typed DTO/Map validation across query
 `form`/`deepObject` and path/header `simple`. Reuse referenced object models,
 inline closed objects and maps whose additional values have a primitive schema.

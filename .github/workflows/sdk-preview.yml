@@ -23,6 +23,10 @@ on:
 permissions:
   contents: read
 
+env:
+  SDK_RUNTIME_REF: main
+  SDK_RUNTIME_ALIAS: 2.1.0
+
 concurrency:
   group: sdk-previews-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -74,8 +78,11 @@ jobs:
         run: |
           set -euo pipefail
           composer validate --no-check-lock
+          cp composer.json "$RUNNER_TEMP/preview-composer.json"
+          bash ../../ci/use-runtime.sh .
           composer install --no-interaction --prefer-dist --no-progress
           php ../../tests/preview-smoke.php "$PREVIEW_API"
+          cp "$RUNNER_TEMP/preview-composer.json" composer.json
 
       - name: Package the generated PHP source without vendor dependencies
         run: |

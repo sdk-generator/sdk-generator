@@ -1,5 +1,8 @@
 # Query arrays (generator v0.11.0 / runtime v0.8.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 Query parameters with non-null primitive items generate native PHP `array`
 properties, documented as `list<string>`, `list<int>`, `list<bool>` or
 `list<int|float>`. No collection wrapper is required.

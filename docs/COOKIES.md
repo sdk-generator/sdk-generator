@@ -1,5 +1,8 @@
 # Scalar cookies and cookie authentication (v0.26.0 / runtime v0.20.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 `in: cookie` parameters support non-null string/integer/number/boolean schemas, constraints and supported enums. `style: form` is the default; explode has no effect on scalars. Optional uninitialized/null fields are omitted, while false, zero and empty strings are explicit. Required fields and mutations are checked by the existing Params DTO validation.
 
 Cookie parameters live in the usual GetParams/PostParams DTOs and declare a cookie location. No transport code is generated. Query parameters (including one named body), headers and JSON/form payloads remain separate. Existing runtime executor and SDK constructor signatures are unchanged.

@@ -1,5 +1,8 @@
 # JSON request bodies — v0.35.0
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 JSON bodies may be DTOs, maps, typed collections, native arrays, primitive values
 or null. Local named array schemas and their alias chains reuse the same array
 or collection representation used by inline schemas. Scalar aliases keep native

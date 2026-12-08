@@ -1,6 +1,6 @@
-# Generate, install and use a PHP SDK (v0.1.0)
+# Generate, install and use a PHP SDK
 
-**Runtime prerequisites:** PHP 8.3+, Composer 2. The generated SDK is a distinct Composer package; it does not require the sdk-generator code at runtime.
+**Runtime prerequisites:** PHP 8.4+, Composer 2. The generated SDK is a distinct Composer package; it does not require the sdk-generator code at runtime.
 
 ## 1. Build from a supported JSON or YAML specification
 
@@ -27,20 +27,22 @@ cd build/accounts-sdk
 composer install
 ~~~
 
-The generated package depends on sdk-generator/typed-array and a real Guzzle 7/PSR-18 HTTP transport. It does **not** depend on sdk-generator itself.
+The generated package requires sdk-generator/sdk-runtime ^2.1.0 by default (publish that runtime before distributing regenerated SDKs); the runtime provides sdk-generator/typed-array and a real Guzzle 7/PSR-18 HTTP transport. It does **not** depend on sdk-generator itself.
 
 ## 3. Use typed endpoint methods with no HTTP setup
 
 ~~~php
 require '/path/to/build/accounts-sdk/vendor/autoload.php';
 
-$client = \Example\AccountsSdk\Client::connect('https://api.example.com/v1');
-$user = $client->resource(\Example\AccountsSdk\Api\Users\User::class)->getById(88); // Example contract's GET /users/{id}
+$config = new \Example\AccountsSdk\Configuration();
+$config->baseUrl = 'https://api.example.com/v1';
+$client = \Example\AccountsSdk\Client::connect($config);
+$user = $client->resource(\Example\AccountsSdk\Resources\Users::class)->getById(88); // Example contract's GET /users/{id}
 echo $user->name;                 // Native PHP string property
 
-$new = new \Example\AccountsSdk\Requests\NewUser();
+$new = new \Example\AccountsSdk\DTOs\NewUser();
 $new->name = 'Grace';
-$created = $client->resource(\Example\AccountsSdk\Api\Users::class)->post($new); // Example contract's POST /users
+$created = $client->resource(\Example\AccountsSdk\Resources\Users::class)->post($new); // Example contract's POST /users
 ~~~
 
 This example specification is **synthetic**. Replace the host with a real API compatible with the specification before performing live requests. In offline CI, a mock Guzzle handler is used instead of real HTTP.
@@ -61,7 +63,7 @@ The credential keys are security scheme names from the OpenAPI document. API key
 
 API operations are instance methods grouped by route. Every client has independent connection state. `resource(Type::class)` explicitly shares a client's transport, credentials and middleware; DTOs remain ordinary instances.
 
-Route classes are under `Api`, mirror the route hierarchy, and extend `Client` to reuse request construction and the shared transport. HTTP errors identify the method and route (for example, `GET /users/{id}`), not an arbitrary OpenAPI `operationId`. Request-only schemas are under `Requests`, response-only schemas under `Responses`, and shared or neutral schemas under `DTOs`. Enums and typed collections are nested in folders derived from their owning schema. Schema identifiers flattened with `__` become folders under the documented [naming policy](SDK_DESIGN.md). Provider prefixes and numbered variants remain distinct; referenced schemas keep their identity even when used by one field. Simple unions with `null` map to PHP nullable types.
+Instance route classes are under `Resources`, mirror the route hierarchy, and extend `Client` to reuse request construction and the shared transport. HTTP errors identify the method and route (for example, `GET /users/{id}`), not an arbitrary OpenAPI `operationId`. Named schemas keep their hierarchy under `DTOs` and are reused for requests and responses. Inline JSON bodies use `DTOs/<route>/<Verb>.php`, inline form bodies use `Bodies/Form/<route>/<Verb>.php`, and inline responses use `Responses`. See [the full location table and optional query/header arguments](SEPARATE_INPUTS.md). Use `--legacy-inputs` when regenerating callers that still expect combined parameter objects and inline `Requests` bodies. Enums and typed collections are nested in folders derived from their owning schema. Schema identifiers flattened with `__` become folders under the documented [naming policy](SDK_DESIGN.md). Provider prefixes and numbered variants remain distinct; referenced schemas keep their identity even when used by one field. Simple unions with `null` map to PHP nullable types.
 
 **Authentication:** `oauth2` and `openIdConnect` schemes are supported: pass a token (string) or a token provider (`OAuth2ClientCredentials`, `OAuth2AuthorizationCode`) under the scheme's name in `SecurityCredentials`; the runtime sends it as a Bearer token, renews it and replays a request once after a 401. **Limitations:** the generator does not read the scheme's endpoints or scopes into the SDK, so the provider is built by you with the URLs and scopes you need. Required fields and supported constraints are validated before sending, including modified nested DTOs. This is not complete JSON Schema validation. Consult [SUPPORTED_SCOPE.md](SUPPORTED_SCOPE.md).
 

@@ -17,6 +17,16 @@ final class SeparateInputsTest extends TestCase
         return (new PhpExecutableEmitter('SeparateSdk', 'example/separate'))->emit($contract);
     }
 
+    public function testLegacyOptionalNullableBodyProducesALoadableParameterClass(): void
+    {
+        $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/separate-inputs-openapi31.json'));
+        $files = (new PhpExecutableEmitter('LegacyNullableSdk', 'example/legacy-nullable', separateInputs: false))->emit($contract);
+        eval(substr($files['src/PostParams/Things/ByQuery.php'], strlen('<?php')));
+        $params = new \LegacyNullableSdk\PostParams\Things\ByQuery((object) ['on-behalf-of' => 'subuser', 'body' => null]);
+        self::assertNull($params->body);
+        self::assertSame('?string', (string) (new \ReflectionProperty($params, 'body'))->getType());
+    }
+
     public function testSeparateInputsDescribeTheNewPublicApi(): void
     {
         $files = $this->files();

@@ -12,7 +12,7 @@ final class PhpParameterTypeResolver
 {
     public static function nullableType(string $type, bool $nullable): string
     {
-        if (!$nullable || in_array($type, ['mixed', 'null'], true)) { return $type; }
+        if (!$nullable || str_starts_with($type, '?') || in_array($type, ['mixed', 'null'], true)) { return $type; }
         return str_contains($type, '|') ? implode('|', array_unique([...explode('|', $type), 'null'])) : '?' . $type;
     }
 

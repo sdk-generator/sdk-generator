@@ -69,7 +69,7 @@ What a contract describes becomes ordinary PHP 8.4, without getters, setters or 
 | Type sets (`[string, integer]`) | Native PHP union types (`int\|string`) |
 | `readOnly` / `writeOnly` | Not required or not sent in the direction where they do not apply |
 | An operation | A static method on the class of its route (`Users::getById(88)`) and the same method on an instance client (`Client::connect($config)->resource(Users::class)`) |
-| Parameters | `GetParams`, `PostParams`, `PathParams`... with hooks, so a parameter is checked like a model property |
+| Parameters | `Params\Query`, `Headers`, `Params\Cookie` and `PathParams`, with typed constructors/hooks; `--legacy-inputs` retains `GetParams`/`PostParams` |
 | An error body | A typed `ApiException::$error`; identical error bodies across operations are one shared class (Casafari: 79 error classes became 7) |
 | Servers and variables | Named servers you choose in `Configuration`, variables validated against their enum |
 

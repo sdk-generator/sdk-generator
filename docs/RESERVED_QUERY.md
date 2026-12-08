@@ -1,5 +1,8 @@
 # Reserved query expansion (v0.27.0 / runtime v0.21.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 schema-based query parameters support `allowReserved: true` for the already-supported primitive scalars/lists and flat typed DTO/Map objects. Form defaults/explode, CSV, space/pipe-delimited lists, form objects and deepObject retain their own shapes and constraints. Omitted/false flags produce the existing output. Swagger, other locations, content-based parameters and form-body encoding are outside this change.
 
 The generator declares queryAllowReserved names in Operation metadata; the runtime reuses QuerySerializer, native percent encoding and Guzzle Query assembly. No URI-template engine or generated transport is added. Existing constructor positions and executor signatures are retained.
