@@ -33,4 +33,4 @@ Inline JSON bodies live under `DTOs/<route>/<Verb>.php`. Inline URL-encoded bodi
 
 An optional `AnyOf::MAP` indexes object tags when every object variant declares disjoint string values for the same property. The selector still checks the selected branch. Missing or unknown tags and overlapping variants use the ordinary union selector. `--union-schemas` keeps full-schema matching.
 
-The runtime candidate must be released before publishing SDKs generated in this mode. The generator CI includes a paired-runtime job for this development branch. Replace that candidate dependency with the published runtime when preparing the coordinated release.
+The runtime candidate must be released before publishing SDKs generated in this mode. The generator CI includes a paired-runtime job that installs the runtime from `main`, aliased as 2.1.0 until that release is published. This keeps the check valid after feature branches are merged and removed. Replace that candidate dependency with the published runtime when preparing the coordinated release.
