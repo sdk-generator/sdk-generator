@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-# Until runtime 2.1 is published, test generated defaults against its main candidate.
+# Until runtime 2.1 is published, test against the corrected candidate in runtime PR #64.
 env:
-  SDK_RUNTIME_REF: main
+  SDK_RUNTIME_REF: benchmark/default-inputs
   SDK_RUNTIME_ALIAS: 2.1.0
 
 concurrency:

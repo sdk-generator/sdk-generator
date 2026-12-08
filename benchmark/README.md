@@ -11,7 +11,7 @@ To repeat (PHP 8.4 with intl, Composer, Java 17 and Python 3; no Docker is neede
 ```bash
 export WORK=/tmp/bench-inputs
 export SDK_RUNTIME_CHECKOUT=/path/to/sdk-runtime # audit scripts supporting both input layouts
-export SDK_RUNTIME_REF=main SDK_RUNTIME_ALIAS=2.1.0 # until the stable runtime is published
+export SDK_RUNTIME_REF=benchmark/default-inputs SDK_RUNTIME_ALIAS=2.1.0 # until the stable runtime is published
 SKIP_FERN=1 bash benchmark/competitors/setup.sh
 python3 benchmark/inputs/run.py prepare
 
@@ -27,6 +27,8 @@ python3 benchmark/inputs/report.py "$WORK" /tmp/input-results
 For a local runtime package, use `SDK_RUNTIME_PATH` instead of `SDK_RUNTIME_REF` and point it at a clean `git archive` export of the runtime, not a development checkout containing its own vendor directory. The package is installed with production dependencies only. The runtime checkout for audit scripts stays separate from that exported package.
 
 The generation workflow runs [`generation/run.sh`](generation/run.sh) and publishes its own raw CSV and environment; it can also be run locally after dependencies are installed. Its timings describe generation, independently of the runtime loops above.
+
+The [send-path follow-up](inputs/results/2026-12-08-send-path/REPORT.md) isolates and removes unintended model revalidation during requests. After the correction, isolated form preparation is at legacy cost; JSON/query/header and query/header/cookie remain +12.7% and +13.6% in that controlled run. Earlier raw data is preserved.
 
 **Last full run: 2026-12-04**, sdk-generator 1.19.0 and sdk-runtime 1.16.0 against OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`) and Fern 2.31.5 (`fernapi/fern-php-sdk`, CLI 5.238.1).
 

@@ -81,7 +81,7 @@ X-Request-Id: alta-001
 {"name":"Ana","email":"ana@example.com"}
 ```
 
-These names and fields illustrate the contract described above; each generated SDK follows its own contract. Parameter aliases preserve the original letter case while removing hyphens: the declared header `X-Request-Id` becomes PHP field `XRequestId`, whereas `on-behalf-of` becomes `onBehalfOf`. Serialization restores the original wire name. Normal client configuration and authentication still apply (see [the ready-to-use client](READY_TO_USE_CLIENT.md)). The SDK serializes and validates the DTO when sending it. JSON DTOs retain their hydration constructor; assign their properties as shown rather than using the named-field constructors of parameter objects.
+These names and fields illustrate the contract described above; each generated SDK follows its own contract. Parameter aliases preserve the original letter case while removing hyphens: the declared header `X-Request-Id` becomes PHP field `XRequestId`, whereas `on-behalf-of` becomes `onBehalfOf`. Serialization restores the original wire name. Normal client configuration and authentication still apply (see [the ready-to-use client](READY_TO_USE_CLIENT.md)). Validation belongs to model construction and property assignment hooks; sending serializes current values without validating those models again. JSON DTOs retain their hydration constructor; assign their properties as shown rather than using the named-field constructors of parameter objects. Call `validate()` explicitly when you need a whole-model check, including the documented native-array mutation cases.
 
 ## When query and headers can be omitted
 

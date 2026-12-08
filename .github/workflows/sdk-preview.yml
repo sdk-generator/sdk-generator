@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  SDK_RUNTIME_REF: main
+  SDK_RUNTIME_REF: benchmark/default-inputs
   SDK_RUNTIME_ALIAS: 2.1.0
 
 concurrency:
