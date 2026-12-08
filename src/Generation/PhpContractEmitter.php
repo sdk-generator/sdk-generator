@@ -2162,7 +2162,8 @@ final class PhpContractEmitter
         if ($this->separateInputs && $body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
             $path = 'src/' . str_replace('\\', '/', substr(ltrim($type, '\\'), strlen($this->namespace) + 1)) . '.php';
             $formats = \SDKGenerator\Generator\Parsing\FormSupport::formats($body, array_values($this->modelDefinitions));
-            if ($formats !== null && $formats !== [] && isset($files[$path])) {
+            if ($formats === null) { throw new InvalidArgumentException("Unsupported form body schema or encoding at $operation->operationId."); }
+            if ($formats !== [] && isset($files[$path])) {
                 $files[$path] = str_replace("\n{\n", "\n{\n    protected const array SERIALIZATION = " . PhpLiteral::export($formats) . ";\n\n", $files[$path]);
             }
         }

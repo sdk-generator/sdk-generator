@@ -140,3 +140,10 @@ Optional input fields remain uninitialized until supplied. Constructor defaults 
 An optional `AnyOf::MAP` indexes object tags when every object variant declares disjoint string values for the same property. The selector still checks the selected branch. Missing or unknown tags and overlapping variants use the ordinary union selector. `--union-schemas` keeps full-schema matching.
 
 The runtime candidate must be released before publishing SDKs generated in this mode. The generator CI includes a paired-runtime job that installs the runtime from `main`, aliased as 2.1.0 until that release is published. This keeps the check valid after feature branches are merged and removed. Replace that candidate dependency with the published runtime when preparing the coordinated release.
+
+
+## Who serializes each input
+
+The HTTP call uses the input object's own serializer. `QueryParams::__toString()` produces the query string; security query overrides use its `toQueryString()` method so existing encoding and credential precedence are preserved. `Headers::toArray()` produces the string-valued PSR-7 map; its `__toString()` is a textual header block. `CookieParams::__toString()` produces the Cookie value. `FormBody::__toString()` produces the form body. DTOs own request JSON, form and multipart output through `toJsonForRequest()`, `toFormForRequest()` and `toMultipartForRequest()`; request-direction serialization omits read-only properties.
+
+The generator stores query/header/cookie encoding metadata on those input classes. Inline form classes own their form formats. Referenced schema DTOs remain shared: operation-specific form/multipart encoding is passed to the same DTO. No extra DTO is generated for another media type. `ApiClient` delegates input, URL and request preparation to the existing builders. Sending or serializing does not invoke model validation. Model construction and property hooks provide the automatic checks.

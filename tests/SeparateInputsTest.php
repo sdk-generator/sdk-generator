@@ -132,4 +132,44 @@ final class SeparateInputsTest extends TestCase
             spl_autoload_unregister($autoload);
         }
     }
+
+    public function testGeneratedTypesOwnTheirContentEncodingInActualRequests(): void
+    {
+        $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/parameter-content-openapi31.json'));
+        $files = (new PhpExecutableEmitter('OwnedContentSdk', 'example/owned-content'))->emit($contract);
+        $autoload = static function (string $class) use ($files): void {
+            if (str_starts_with($class, 'OwnedContentSdk\\')) {
+                $path = 'src/' . str_replace('\\', '/', substr($class, strlen('OwnedContentSdk\\'))) . '.php';
+                if (isset($files[$path])) { eval(substr($files[$path], strlen('<?php'))); }
+            }
+        };
+        spl_autoload_register($autoload);
+        try {
+            $transport = new class implements TransportInterface {
+                public array $calls = [];
+                public function send(string $method, string $url, array $headers, ?string $body): HttpResponse
+                {
+                    $this->calls[] = compact('url', 'headers', 'body');
+                    return new HttpResponse(204, '');
+                }
+            };
+            $client = \OwnedContentSdk\Client::connect(Support\Cfg::make('https://example.test', transport: $transport,
+                securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => 'auth-token'])));
+            $path = new \OwnedContentSdk\PathParams\Items\BySelector\ByToken((object) ['selector' => (object) ['code' => 'path/x', 'flag' => false], 'token' => 'a/b%']);
+            $body = new \OwnedContentSdk\DTOs\Payload((object) ['id' => 7, 'name' => 'query/x']);
+            $query = new \OwnedContentSdk\Params\Query\Items\BySelector\ByToken\Get(active: false, body: $body, plain: '100% / ñ');
+            $headers = new \OwnedContentSdk\Headers\Items\BySelector\ByToken\Get(
+                XJSON: new \OwnedContentSdk\DTOs\Filter((object) ['code' => 'header/x', 'flag' => false]), XTrace: 'h,/=x');
+            $cookies = new \OwnedContentSdk\Params\Cookie\Items\BySelector\ByToken\Get(session: 'a+/b==', theme: 'a/b');
+            $client->resource(\OwnedContentSdk\Resources\Items\BySelector::class)->getByToken($path, $query, $headers, $cookies);
+            self::assertSame('https://example.test/items/%7B%22code%22%3A%22path%5C%2Fx%22%2C%22flag%22%3Afalse%7D/a%2Fb%25?active=false&body=%7B%22name%22%3A%22query%5C%2Fx%22%7D&plain=100%25%20%2F%20%C3%B1', $transport->calls[0]['url']);
+            self::assertSame('{"code":"header\/x","flag":false}', $transport->calls[0]['headers']['X-JSON']);
+            self::assertSame('h,/=x', $transport->calls[0]['headers']['X-Trace']);
+            self::assertSame('session=a+/b==; theme=a%2Fb; auth=auth-token', $transport->calls[0]['headers']['Cookie']);
+            self::assertNull($transport->calls[0]['body']);
+        } finally {
+            spl_autoload_unregister($autoload);
+        }
+    }
+
 }

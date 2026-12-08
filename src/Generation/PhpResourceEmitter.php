@@ -295,7 +295,8 @@ PHP;
         $headerSerialization = [];
         $bodySerialization = [];
         $bodyParts = [];
-        if ($operation->requestBody?->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
+        $formOwnedByType = $separated !== null && $operation->requestBody?->schema->kind === SchemaKind::Object;
+        if (!$formOwnedByType && $operation->requestBody?->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
             $bodySerialization = \SDKGenerator\Generator\Parsing\FormSupport::formats($operation->requestBody, $this->formModels);
             if ($bodySerialization === null) {
                 throw new InvalidArgumentException("Unsupported form body schema or encoding at $operation->operationId.");
@@ -308,6 +309,8 @@ PHP;
             }
         }
         foreach ($operation->parameters as $parameter) {
+            // Separate input types own their query/header/cookie encoding metadata.
+            if ($separated !== null && $parameter->location !== 'path') { continue; }
             if ($parameter->location === 'query' && $parameter->serialization->allowReserved === true) {
                 $queryAllowReserved[] = $parameter->wireName;
             }

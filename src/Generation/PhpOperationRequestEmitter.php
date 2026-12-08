@@ -142,7 +142,7 @@ final readonly class PhpOperationRequestEmitter
                 $identifier['name'] = 'identifier';
             }
             $payload = null;
-            if ($otherParameters !== []) {
+            if (!$separateInputs && $otherParameters !== []) {
                 $verb = ucfirst(strtolower($operation->method));
                 $root = $verb . 'Params';
                 $fullType = '\\' . $this->namespace . '\\' . $root . '\\' . $namespace;
@@ -174,10 +174,6 @@ final readonly class PhpOperationRequestEmitter
             }
             $separated = [];
             if ($separateInputs) {
-                // The old envelope has been rendered above only to reuse its collision checks.
-                if ($otherParameters !== []) {
-                    unset($files["src/" . ucfirst(strtolower($operation->method)) . "Params/$path.php"]);
-                }
                 foreach (['query' => ['Params/Query', 'QueryParams'], 'header' => ['Headers', 'Headers'], 'cookie' => ['Params/Cookie', 'CookieParams']] as $location => [$folder, $base]) {
                     $parameters = array_values(array_filter($otherParameters, static fn ($p): bool => $p->location === $location));
                     if ($parameters === []) { continue; }
@@ -186,6 +182,7 @@ final readonly class PhpOperationRequestEmitter
                     $type = '\\' . $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . implode('\\', $segmentsWithVerb);
                     $file = "src/$folder/$path/$verb.php";
                     $ns = $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . $namespace;
+                    if (isset($files[$file])) { throw new InvalidArgumentException("Duplicate operation parameters: $file"); }
                     $files[$file] = $this->render($operation, $verb, $ns, $contract, $parameters, false, $base, true);
                     $separated[$location] = ['type' => $type, 'required' => count(array_filter($parameters, static fn ($p): bool => $p->required)) > 0];
                 }
@@ -225,15 +222,17 @@ final readonly class PhpOperationRequestEmitter
         $arguments = [];
         $constructorDocs = [];
         $assignments = [];
-        $queryFormats = [];
-        $queryContent = [];
-        $queryReserved = [];
+        $formats = [];
+        $content = [];
+        $reserved = [];
         $fields = [];
         $required = [];
         $validation = [];
         $propertyMap = [];
         $wirePropertyMap = [];
-        $locations = ['path' => [], 'query' => [], 'header' => []];
+        $locations = $constructor
+            ? array_fill_keys(array_unique(array_map(static fn ($parameter): string => $parameter->location, $parameters)), [])
+            : ['path' => [], 'query' => [], 'header' => []];
         if (count(array_filter($parameters, static fn ($p): bool => $p->location === 'cookie')) > 0) {
             $locations['cookie'] = [];
         }
@@ -282,15 +281,15 @@ final readonly class PhpOperationRequestEmitter
                 $resolved['type'] = $enumType; // the enum already refuses any other value, so no rule repeats the list
                 $resolved['enumValues'] = [];
             }
-            if ($baseClass === 'QueryParams') {
+            if (in_array($baseClass, ['QueryParams', 'Headers', 'CookieParams'], true)) {
                 if ($parameter->content !== []) {
-                    $queryContent[$parameter->wireName] = strtolower($parameter->content[0]->mediaType);
+                    $content[$parameter->wireName] = strtolower($parameter->content[0]->mediaType);
                 } elseif ($parameterType !== null) {
-                    $queryFormats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryObjectSupport::format($parameter->serialization, 'query', $parameter, $contract->models);
+                    $formats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryObjectSupport::format($parameter->serialization, $parameter->location, $parameter, $contract->models);
                 } elseif ($resolved['type'] === 'array') {
-                    $queryFormats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryArraySupport::format($parameter->serialization);
+                    $formats[$parameter->wireName] = \SDKGenerator\Generator\Parsing\QueryArraySupport::format($parameter->serialization, $parameter->location);
                 }
-                if ($parameter->serialization->allowReserved === true) { $queryReserved[] = $parameter->wireName; }
+                if ($baseClass === 'QueryParams' && $parameter->serialization->allowReserved === true) { $reserved[] = $parameter->wireName; }
             }
             $nullable = !$parameter->required || $resolved['nullable'];
             if (isset($resolved['phpDoc'])) {
@@ -358,8 +357,8 @@ final readonly class PhpOperationRequestEmitter
             . "final class $class extends \\SDKGenerator\\Runtime\\$baseClass\n{\n"
             . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n")
             . '    public const array OPERATION_FIELDS = ' . PhpLiteral::export($locations) . ";\n\n";
-        if ($baseClass === 'QueryParams') {
-            foreach (['SERIALIZATION' => $queryFormats, 'CONTENT' => $queryContent, 'ALLOW_RESERVED' => $queryReserved] as $constant => $value) {
+        if (in_array($baseClass, ['QueryParams', 'Headers', 'CookieParams'], true)) {
+            foreach (['SERIALIZATION' => $formats, 'CONTENT' => $content, 'ALLOW_RESERVED' => $reserved] as $constant => $value) {
                 if ($value !== []) { $source .= "    protected const array $constant = " . PhpLiteral::export($value) . ";\n\n"; }
             }
         }
