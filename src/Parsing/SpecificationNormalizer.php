@@ -19,7 +19,6 @@ use SDKGenerator\Generator\Contract\SecuritySchemeDefinition;
 use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
 
 /**
  * First, intentionally small cross-dialect normalization slice.
