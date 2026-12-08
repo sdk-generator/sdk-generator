@@ -152,7 +152,7 @@ $list = Pokemon::get($filters);
 
 Details, method and limits: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), the [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md) and the comparison with Fern, Speakeasy and APIMatic in [docs/COMPARISON.md](docs/COMPARISON.md). **Every benchmark, its scripts, its last results and how to repeat it: [benchmark/README.md](benchmark/README.md).**
 
-The [2026-12-08 candidate benchmark](benchmark/inputs/results/2026-12-08/REPORT.md) compares default and legacy inputs against OpenAPI Generator on the same host, with raw samples. In the five real APIs, source-file counts stay the same and generated PHP size changes by up to +5.5%; the initial request-preparation regression was traced mainly to repeated model validation at send time. The [controlled correction](benchmark/inputs/results/2026-12-08-send-path/REPORT.md) restores form preparation to legacy cost, with JSON/query/header and query/header/cookie remaining +12.7% and +13.6% in that run. These candidate results are separate from the released-version figures above.
+The [object-owned serialization rerun](benchmark/inputs/results/2026-12-08-owned-serialization/REPORT.md) retains 798 installed-SDK samples, 252 controlled samples and 18 generation samples. The controlled warm path improves 8.2–19.8% over the previous separate-input implementation. Real-API default/legacy warm differences range from -11.1% to +3.4%; Stripe cold startup without OPcache remains +7.9% in this run and is reported explicitly. Original and released-version measurements remain dated separately.
 
 ## Documentation
 

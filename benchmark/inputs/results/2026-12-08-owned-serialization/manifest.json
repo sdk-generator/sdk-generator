@@ -1,0 +1,115 @@
+{
+  "php": "PHP 8.4.27 (cli) (built: Oct 21 2026 07:53:46) (NTS)",
+  "java": "7.26.0",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_count": 9,
+  "generator_head": "1a48a203c2dbbed84cbcfab6f22daa7900c0d95e",
+  "generator_diff_sha256": "7050683d5bd411b0859450881064e2bebe0cbddce4a7a828b81d2375b7452bfb",
+  "runtime_head": "a61e4ae5ec26041377839d76cb692027f695fb77",
+  "runtime_audit_revision": "a61e4ae5ec26041377839d76cb692027f695fb77",
+  "runs": 7,
+  "cold_runs": 41,
+  "inputs": {
+    "input-audit/specs/metno.json": "c0c32a5bcff572ec98789173eb9fb0ecf4526763a6d49a341f20c65f571e2550",
+    "input-audit/specs/wikimedia.json": "e9ea0bb1dc8e936c08eab2b20542189155df1934b3679563a769c6ad6cf9b333",
+    "input-audit/specs/casafari.json": "ca7c4f6b7c55c7145dcab3328e99070847216ecb5d3fed52a5f40a81a7362ebc",
+    "input-audit/specs/write.json": "490b6e64586650d3dda0e16beb92934fa2c681ef9640e63946ecadb9b6163be9",
+    "input-audit/answers/wikimedia/top.json": "43b3dd9271ae7c134bfeba56a1ced4bd267c1751782a00e263dbdc33ba6a69cb",
+    "input-audit/answers/wikimedia/article.json": "c92185ae8aacf282065e1fee85139f2a1c9947e673918a7e5eee07c66af5ded0",
+    "input-audit/answers/metno/complete.json": "4a7600a92f6a9337ffecacb1b9881d88c234fdf6fcbb17bbce2905cc41f58a55",
+    "input-audit/answers/metno/compact.json": "f1703627ce2988b21f37f3dc1463121b5c19f5402b12c802d6dd38ad606fdca4",
+    "openapi.yml": "497e8c4aec10e259a93c5c61f79daf418cee65c1f5e1c748ce1e4cc7c4a7805c",
+    "answers/pokemon.json": "95104be535677e22df45b41e467f75dca4d85347e6f669784bc5290204599f48",
+    "answers/list.json": "7b9312814574320ee6a7e5aa4675db8b76c407071f8a8e89d7673caf9a13bb90",
+    "stripe-sdk/contract/stripe-spec3.json": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776"
+  },
+  "sizes": {
+    "casafari": {
+      "ours": {
+        "php_files": 928,
+        "php_bytes": 1150581,
+        "installed_bytes": 3885463
+      },
+      "legacy": {
+        "php_files": 928,
+        "php_bytes": 1142847,
+        "installed_bytes": 3877729
+      },
+      "oag": {
+        "php_files": 218,
+        "php_bytes": 4743937,
+        "installed_bytes": 6258469
+      }
+    },
+    "metno": {
+      "ours": {
+        "php_files": 56,
+        "php_bytes": 61166,
+        "installed_bytes": 2796035
+      },
+      "legacy": {
+        "php_files": 56,
+        "php_bytes": 58256,
+        "installed_bytes": 2793125
+      },
+      "oag": {
+        "php_files": 23,
+        "php_bytes": 386262,
+        "installed_bytes": 1861783
+      }
+    },
+    "wikimedia": {
+      "ours": {
+        "php_files": 308,
+        "php_bytes": 263316,
+        "installed_bytes": 2998202
+      },
+      "legacy": {
+        "php_files": 308,
+        "php_bytes": 263415,
+        "installed_bytes": 2998301
+      },
+      "oag": {
+        "php_files": 100,
+        "php_bytes": 1819377,
+        "installed_bytes": 3317199
+      }
+    },
+    "pokeapi": {
+      "ours": {
+        "php_files": 788,
+        "php_bytes": 940908,
+        "installed_bytes": 3675750
+      },
+      "legacy": {
+        "php_files": 788,
+        "php_bytes": 910650,
+        "installed_bytes": 3645492
+      },
+      "oag": {
+        "php_files": 301,
+        "php_bytes": 5149007,
+        "installed_bytes": 6665141
+      }
+    },
+    "stripe": {
+      "ours": {
+        "php_files": 13564,
+        "php_bytes": 13807454,
+        "installed_bytes": 16542289
+      },
+      "legacy": {
+        "php_files": 13564,
+        "php_bytes": 13577384,
+        "installed_bytes": 16312219
+      },
+      "oag": {
+        "php_files": 3005,
+        "php_bytes": 66836032,
+        "installed_bytes": 68806987
+      }
+    }
+  },
+  "package_export_commit": "a61e4ae5ec26041377839d76cb692027f695fb77",
+  "package_note": "Runtime source was identical during timing. After timing, complete git-archive packages were mirrored to include final docs/tests; only installed package byte counts were recomputed."
+}

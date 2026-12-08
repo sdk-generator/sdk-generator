@@ -4,6 +4,8 @@ Every measurement this project publishes, where its numbers appear, how to repea
 
 ## Separate inputs by default: candidate regression check
 
+The [completed ownership review and rerun](inputs/results/2026-12-08-owned-serialization/REPORT.md) is the latest candidate measurement: 798 installed-SDK samples, 252 controlled samples and 18 local generation samples. Earlier reports below remain historical. See [input lifecycle](../docs/INPUT_LIFECYCLE.md) for examples, validation timing and constructor choices. TIME_BIN can select a GNU time binary outside /usr/bin/time.
+
 The paired input-mode benchmark compares freshly generated default and `--legacy-inputs` SDKs on the same host and runtime. It covers PokeAPI, Stripe, Casafari, Wikimedia, met.no, synthetic accounts/orders cold calls (plain and OPcache), and form/JSON/query-header-cookie request preparation. Generation CPU/RSS also compares both modes with OpenAPI Generator on accounts/catalog. Results and raw samples are kept under [`inputs/results/2026-12-08/`](inputs/results/2026-12-08/REPORT.md); these candidate results are separate from the released-version figures below.
 
 To repeat (PHP 8.4 with intl, Composer, Java 17 and Python 3; no Docker is needed when Fern is omitted):

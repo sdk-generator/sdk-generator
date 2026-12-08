@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-08",
+  "host": "local execution environment",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "php": "PHP 8.4.27 (cli) (built: Oct 21 2026 07:53:46) (NTS)",
+  "generator_source_commit": "1a48a203c2dbbed84cbcfab6f22daa7900c0d95e",
+  "runtime_commit": "a61e4ae5ec26041377839d76cb692027f695fb77",
+  "trials": 3,
+  "source_hashes": {
+    "tests/fixtures/accounts-openapi30.json": "9138027bf4960cf51581ce2dd5817c20a0967b9eef3276a6aa5c83ad1b99e7ad",
+    "tests/fixtures/catalog-openapi30.json": "7c838e90fd0e343dff0ee8c00c2c12e7a87cc4e40b1bf8a2579a649e685ad40f"
+  }
+}

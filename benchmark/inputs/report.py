@@ -86,7 +86,7 @@ lines += ["", "## Scope and evidence", "",
           "- This is a candidate regression comparison on one host. Small timing differences can be noise; inspect the raw samples rather than treating decimal precision as certainty.",
           "- Legacy mode is generated from the same candidate and uses the same runtime. Historical measurements of older released runtimes remain separately dated in benchmark/README.md.",
           "- Fern was not regenerated or remeasured in this run; its historical figures are not used in the ratios above.",
-          "- `raw.jsonl` contains every retained runtime sample. `manifest.json` pins environment, source revisions, contract/answer hashes and exact sizes. `generation.md` and `generation.csv` contain the separate generation CPU/RSS comparison on accounts/catalog, measured on a GitHub Actions runner, not the local runtime host. [Generation run](https://github.com/sdk-generator/sdk-generator/actions/runs/48048383699).", ""]
+          "- `raw.jsonl` contains every retained runtime sample. `manifest.json` pins environment, source revisions, contract/answer hashes and exact sizes. `generation.md` and `generation.csv` contain the separate generation CPU/RSS comparison on accounts/catalog, with its own environment recorded alongside those files.", ""]
 (destination / "REPORT.md").write_text("\n".join(lines))
 (destination / "raw.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
 (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

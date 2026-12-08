@@ -3,6 +3,7 @@ set -Eeuo pipefail
 trap 'echo "Benchmark failed at line $LINENO (exit $?)" >&2' ERR
 cd "$(dirname "$0")/../.."
 VERSION=7.26.0
+TIME_BIN="${TIME_BIN:-/usr/bin/time}"
 OUT=benchmark-output
 mkdir -p "$OUT/logs" "$OUT/comparison"
 JAR=$(bash benchmark/oag-jar.sh "$VERSION")
@@ -18,10 +19,10 @@ measure() {
   if [[ "$impl" == ours || "$impl" == legacy ]]; then
     local -a options=()
     if [[ "$impl" == legacy ]]; then options+=(--legacy-inputs); fi
-    /usr/bin/time -f '%e,%U,%S,%M' -o "$tim" php bin/generate-sdk.php "${options[@]}" "$spec" "$dest" \
+    "$TIME_BIN" -f '%e,%U,%S,%M' -o "$tim" php bin/generate-sdk.php "${options[@]}" "$spec" "$dest" \
       "Benchmark\\${api}Sdk" "benchmark/$api-sdk" > "$log" 2>&1
   else
-    /usr/bin/time -f '%e,%U,%S,%M' -o "$tim" java -Xms64m -Xmx1g -jar "$JAR" generate \
+    "$TIME_BIN" -f '%e,%U,%S,%M' -o "$tim" java -Xms64m -Xmx1g -jar "$JAR" generate \
       -g php -i "$spec" -o "$dest" \
       --additional-properties="invokerPackage=OpenAPI\Client,composerPackageName=benchmark/$api-sdk,library=guzzle,modern=true" \
       --global-property='modelDocs=false,apiDocs=false,modelTests=false,apiTests=false' > "$log" 2>&1
