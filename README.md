@@ -81,6 +81,8 @@ $created = Users::post($body);
 
 Static route classes (`Users::...`) mirror the URL structure and share one configuration. For several independent connections use `Client::connect($config)` and `$client->resource(Users::class)`. Endpoints above exist in the example Accounts specification; yours come from your contract.
 
+To generate separate body, query and header arguments, use [`--separate-inputs`](docs/SEPARATE_INPUTS.md) (runtime `^2.1.0`). Referenced schemas keep their DTO path and are reused across operations: `Users::post($body)` sends that DTO as the body. Query and header objects are separate arguments and can be omitted when their contract parameters are optional. The guide explains [where each object is generated](docs/SEPARATE_INPUTS.md#where-generated-objects-live) and [when query and headers are required](docs/SEPARATE_INPUTS.md#when-query-and-headers-can-be-omitted).
+
 ## Options
 
 | Option | Effect |
@@ -91,6 +93,7 @@ Static route classes (`Users::...`) mirror the URL structure and share one confi
 | `--postman-environment=env.json` | Resolve the variables of a Postman collection (or a HAR) with an exported Postman environment. |
 | `--validate-formats` | Assert declared formats (`date-time`, `uuid`, …). |
 | `--inspect` / `--dry-run` | Report what would be generated without writing files. See [contract inspection](docs/CONTRACT_INSPECTION.md). |
+| `--separate-inputs` | Generate separate body, query, header and cookie arguments; reuse referenced schema DTOs. Requires runtime `^2.1.0`. See [locations and call examples](docs/SEPARATE_INPUTS.md). |
 | `--resolve-local-references`, `--reference-root=DIR` | Follow `$ref` to local files. See [file references](docs/FILE_REFERENCES.md). |
 
 ## Defective documents
@@ -168,5 +171,3 @@ CI runs PHPUnit on PHP 8.4 and 8.5, minimum compatible dependencies, an advisory
 ## License
 
 MIT — [LICENSE](LICENSE).
-
-Separate body, query and header arguments are available through [`--separate-inputs`](docs/SEPARATE_INPUTS.md), requiring runtime ^2.1.0.
