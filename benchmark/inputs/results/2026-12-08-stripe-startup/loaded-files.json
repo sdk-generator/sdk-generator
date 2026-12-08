@@ -1,0 +1,908 @@
+{
+  "runtime-2.0": [
+    {
+      "path": "diagnostic-wrapper.php",
+      "bytes": 1145
+    },
+    {
+      "path": "sdk/vendor/autoload.php",
+      "bytes": 748
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_real.php",
+      "bytes": 1672
+    },
+    {
+      "path": "sdk/vendor/composer/platform_check.php",
+      "bytes": 917
+    },
+    {
+      "path": "sdk/vendor/composer/ClassLoader.php",
+      "bytes": 16378
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_static.php",
+      "bytes": 4026
+    },
+    {
+      "path": "sdk/vendor/symfony/deprecation-contracts/function.php",
+      "bytes": 1014
+    },
+    {
+      "path": "sdk/vendor/symfony/polyfill-php80/bootstrap.php",
+      "bytes": 1532
+    },
+    {
+      "path": "sdk/vendor/ralouphie/getallheaders/src/getallheaders.php",
+      "bytes": 1640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions_include.php",
+      "bytes": 160
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions.php",
+      "bytes": 10287
+    },
+    {
+      "path": "benchmark/competitors/stripe-call.php",
+      "bytes": 2327
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Client.php",
+      "bytes": 55776
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+      "bytes": 9006
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+      "bytes": 2901
+    },
+    {
+      "path": "sdk/vendor/psr/http-client/src/ClientInterface.php",
+      "bytes": 500
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+      "bytes": 9089
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Middleware.php",
+      "bytes": 11159
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+      "bytes": 756
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+      "bytes": 5259
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+      "bytes": 249
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+      "bytes": 8872
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Utils.php",
+      "bytes": 31832
+    },
+    {
+      "path": "sdk/src/Configuration.php",
+      "bytes": 184
+    },
+    {
+      "path": "runtime/Configuration.php",
+      "bytes": 2623
+    },
+    {
+      "path": "runtime/Security/SecurityCredentials.php",
+      "bytes": 1614
+    },
+    {
+      "path": "sdk/src/Client.php",
+      "bytes": 1005
+    },
+    {
+      "path": "runtime/ApiClient.php",
+      "bytes": 16616
+    },
+    {
+      "path": "runtime/Execution/ServerSelection.php",
+      "bytes": 4276
+    },
+    {
+      "path": "runtime/Transport/Psr18Transport.php",
+      "bytes": 12419
+    },
+    {
+      "path": "runtime/Transport/TransportInterface.php",
+      "bytes": 257
+    },
+    {
+      "path": "runtime/Transport/Psr18Options.php",
+      "bytes": 1159
+    },
+    {
+      "path": "sdk/src/Resources/V1/Customers.php",
+      "bytes": 10462
+    },
+    {
+      "path": "runtime/Operation.php",
+      "bytes": 15126
+    },
+    {
+      "path": "runtime/Execution/InputBuilder.php",
+      "bytes": 5336
+    },
+    {
+      "path": "runtime/RequestInput.php",
+      "bytes": 1056
+    },
+    {
+      "path": "runtime/Execution/RequestBuilder.php",
+      "bytes": 1553
+    },
+    {
+      "path": "runtime/Execution/RequestParameters.php",
+      "bytes": 8624
+    },
+    {
+      "path": "runtime/Execution/OperationPlan.php",
+      "bytes": 1810
+    },
+    {
+      "path": "runtime/Execution/RequestBody.php",
+      "bytes": 5000
+    },
+    {
+      "path": "runtime/MediaType.php",
+      "bytes": 4283
+    },
+    {
+      "path": "runtime/Execution/ResponseDecoder.php",
+      "bytes": 5059
+    },
+    {
+      "path": "runtime/Execution/PreparedRequest.php",
+      "bytes": 765
+    },
+    {
+      "path": "runtime/Security/SecurityApplier.php",
+      "bytes": 8114
+    },
+    {
+      "path": "runtime/Security/AppliedSecurity.php",
+      "bytes": 884
+    },
+    {
+      "path": "runtime/CookieHeader.php",
+      "bytes": 2552
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Request.php",
+      "bytes": 5237
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+      "bytes": 10912
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/RequestInterface.php",
+      "bytes": 4919
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/MessageInterface.php",
+      "bytes": 7102
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Uri.php",
+      "bytes": 27019
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/UriInterface.php",
+      "bytes": 12831
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Utils.php",
+      "bytes": 25293
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+      "bytes": 490
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Stream.php",
+      "bytes": 8969
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/StreamInterface.php",
+      "bytes": 4860
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+      "bytes": 20453
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/Create.php",
+      "bytes": 2640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+      "bytes": 3136
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Response.php",
+      "bytes": 5880
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/ResponseInterface.php",
+      "bytes": 2634
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+      "bytes": 2108
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+      "bytes": 2825
+    },
+    {
+      "path": "runtime/Transport/HttpResponse.php",
+      "bytes": 963
+    },
+    {
+      "path": "runtime/JsonHydrator.php",
+      "bytes": 690
+    },
+    {
+      "path": "runtime/DTO.php",
+      "bytes": 18309
+    },
+    {
+      "path": "runtime/Hydrator.php",
+      "bytes": 13518
+    },
+    {
+      "path": "sdk/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+      "bytes": 1093
+    },
+    {
+      "path": "runtime/AnyOf.php",
+      "bytes": 17141
+    },
+    {
+      "path": "runtime/SchemaValidator.php",
+      "bytes": 6423
+    },
+    {
+      "path": "sdk/src/DTOs/Customer.php",
+      "bytes": 12994
+    },
+    {
+      "path": "sdk/src/Enums/Customer/ObjectEnum.php",
+      "bytes": 130
+    },
+    {
+      "path": "sdk/src/DTOs/Customer/MetadataMap.php",
+      "bytes": 362
+    },
+    {
+      "path": "runtime/Map.php",
+      "bytes": 4487
+    }
+  ],
+  "current-legacy": [
+    {
+      "path": "diagnostic-wrapper.php",
+      "bytes": 1145
+    },
+    {
+      "path": "sdk/vendor/autoload.php",
+      "bytes": 748
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_real.php",
+      "bytes": 1672
+    },
+    {
+      "path": "sdk/vendor/composer/platform_check.php",
+      "bytes": 917
+    },
+    {
+      "path": "sdk/vendor/composer/ClassLoader.php",
+      "bytes": 16378
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_static.php",
+      "bytes": 4026
+    },
+    {
+      "path": "sdk/vendor/symfony/deprecation-contracts/function.php",
+      "bytes": 1014
+    },
+    {
+      "path": "sdk/vendor/symfony/polyfill-php80/bootstrap.php",
+      "bytes": 1532
+    },
+    {
+      "path": "sdk/vendor/ralouphie/getallheaders/src/getallheaders.php",
+      "bytes": 1640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions_include.php",
+      "bytes": 160
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions.php",
+      "bytes": 10287
+    },
+    {
+      "path": "benchmark/competitors/stripe-call.php",
+      "bytes": 2327
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Client.php",
+      "bytes": 55776
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+      "bytes": 9006
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+      "bytes": 2901
+    },
+    {
+      "path": "sdk/vendor/psr/http-client/src/ClientInterface.php",
+      "bytes": 500
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+      "bytes": 9089
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Middleware.php",
+      "bytes": 11159
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+      "bytes": 756
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+      "bytes": 5259
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+      "bytes": 249
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+      "bytes": 8872
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Utils.php",
+      "bytes": 31832
+    },
+    {
+      "path": "sdk/src/Configuration.php",
+      "bytes": 184
+    },
+    {
+      "path": "runtime/Configuration.php",
+      "bytes": 2623
+    },
+    {
+      "path": "runtime/Security/SecurityCredentials.php",
+      "bytes": 1614
+    },
+    {
+      "path": "sdk/src/Client.php",
+      "bytes": 1005
+    },
+    {
+      "path": "runtime/ApiClient.php",
+      "bytes": 16398
+    },
+    {
+      "path": "runtime/Execution/ServerSelection.php",
+      "bytes": 4276
+    },
+    {
+      "path": "runtime/Transport/Psr18Transport.php",
+      "bytes": 12423
+    },
+    {
+      "path": "runtime/Transport/TransportInterface.php",
+      "bytes": 259
+    },
+    {
+      "path": "runtime/Transport/Psr18Options.php",
+      "bytes": 1159
+    },
+    {
+      "path": "sdk/src/Resources/V1/Customers.php",
+      "bytes": 10462
+    },
+    {
+      "path": "runtime/Operation.php",
+      "bytes": 15126
+    },
+    {
+      "path": "runtime/Execution/InputBuilder.php",
+      "bytes": 6256
+    },
+    {
+      "path": "runtime/RequestInput.php",
+      "bytes": 1148
+    },
+    {
+      "path": "runtime/Execution/RequestBuilder.php",
+      "bytes": 3016
+    },
+    {
+      "path": "runtime/Execution/RequestParameters.php",
+      "bytes": 7615
+    },
+    {
+      "path": "runtime/Execution/OperationPlan.php",
+      "bytes": 1965
+    },
+    {
+      "path": "runtime/Execution/RequestBody.php",
+      "bytes": 5284
+    },
+    {
+      "path": "runtime/MediaType.php",
+      "bytes": 4283
+    },
+    {
+      "path": "runtime/Execution/ResponseDecoder.php",
+      "bytes": 5059
+    },
+    {
+      "path": "runtime/Execution/PreparedRequest.php",
+      "bytes": 837
+    },
+    {
+      "path": "runtime/Security/SecurityApplier.php",
+      "bytes": 8127
+    },
+    {
+      "path": "runtime/Security/AppliedSecurity.php",
+      "bytes": 886
+    },
+    {
+      "path": "runtime/CookieHeader.php",
+      "bytes": 2558
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Request.php",
+      "bytes": 5237
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+      "bytes": 10912
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/RequestInterface.php",
+      "bytes": 4919
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/MessageInterface.php",
+      "bytes": 7102
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Uri.php",
+      "bytes": 27019
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/UriInterface.php",
+      "bytes": 12831
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Utils.php",
+      "bytes": 25293
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+      "bytes": 490
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Stream.php",
+      "bytes": 8969
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/StreamInterface.php",
+      "bytes": 4860
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+      "bytes": 20453
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/Create.php",
+      "bytes": 2640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+      "bytes": 3136
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Response.php",
+      "bytes": 5880
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/ResponseInterface.php",
+      "bytes": 2634
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+      "bytes": 2108
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+      "bytes": 2825
+    },
+    {
+      "path": "runtime/Transport/HttpResponse.php",
+      "bytes": 963
+    },
+    {
+      "path": "runtime/JsonHydrator.php",
+      "bytes": 690
+    },
+    {
+      "path": "runtime/DTO.php",
+      "bytes": 1364
+    },
+    {
+      "path": "runtime/Model.php",
+      "bytes": 17276
+    },
+    {
+      "path": "runtime/Hydrator.php",
+      "bytes": 13530
+    },
+    {
+      "path": "sdk/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+      "bytes": 1093
+    },
+    {
+      "path": "runtime/AnyOf.php",
+      "bytes": 17970
+    },
+    {
+      "path": "runtime/SchemaValidator.php",
+      "bytes": 6423
+    },
+    {
+      "path": "sdk/src/DTOs/Customer.php",
+      "bytes": 12994
+    },
+    {
+      "path": "sdk/src/Enums/Customer/ObjectEnum.php",
+      "bytes": 130
+    },
+    {
+      "path": "sdk/src/DTOs/Customer/MetadataMap.php",
+      "bytes": 362
+    },
+    {
+      "path": "runtime/Map.php",
+      "bytes": 4487
+    }
+  ],
+  "current-separate": [
+    {
+      "path": "diagnostic-wrapper.php",
+      "bytes": 1145
+    },
+    {
+      "path": "sdk/vendor/autoload.php",
+      "bytes": 748
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_real.php",
+      "bytes": 1672
+    },
+    {
+      "path": "sdk/vendor/composer/platform_check.php",
+      "bytes": 917
+    },
+    {
+      "path": "sdk/vendor/composer/ClassLoader.php",
+      "bytes": 16378
+    },
+    {
+      "path": "sdk/vendor/composer/autoload_static.php",
+      "bytes": 4026
+    },
+    {
+      "path": "sdk/vendor/symfony/deprecation-contracts/function.php",
+      "bytes": 1014
+    },
+    {
+      "path": "sdk/vendor/symfony/polyfill-php80/bootstrap.php",
+      "bytes": 1532
+    },
+    {
+      "path": "sdk/vendor/ralouphie/getallheaders/src/getallheaders.php",
+      "bytes": 1640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions_include.php",
+      "bytes": 160
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/functions.php",
+      "bytes": 10287
+    },
+    {
+      "path": "benchmark/competitors/stripe-call.php",
+      "bytes": 2327
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Client.php",
+      "bytes": 55776
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+      "bytes": 9006
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+      "bytes": 2901
+    },
+    {
+      "path": "sdk/vendor/psr/http-client/src/ClientInterface.php",
+      "bytes": 500
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+      "bytes": 9089
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Middleware.php",
+      "bytes": 11159
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+      "bytes": 756
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+      "bytes": 5259
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+      "bytes": 249
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+      "bytes": 8872
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/Utils.php",
+      "bytes": 31832
+    },
+    {
+      "path": "sdk/src/Configuration.php",
+      "bytes": 184
+    },
+    {
+      "path": "runtime/Configuration.php",
+      "bytes": 2623
+    },
+    {
+      "path": "runtime/Security/SecurityCredentials.php",
+      "bytes": 1614
+    },
+    {
+      "path": "sdk/src/Client.php",
+      "bytes": 1005
+    },
+    {
+      "path": "runtime/ApiClient.php",
+      "bytes": 16398
+    },
+    {
+      "path": "runtime/Execution/ServerSelection.php",
+      "bytes": 4276
+    },
+    {
+      "path": "runtime/Transport/Psr18Transport.php",
+      "bytes": 12423
+    },
+    {
+      "path": "runtime/Transport/TransportInterface.php",
+      "bytes": 259
+    },
+    {
+      "path": "runtime/Transport/Psr18Options.php",
+      "bytes": 1159
+    },
+    {
+      "path": "sdk/src/Resources/V1/Customers.php",
+      "bytes": 9728
+    },
+    {
+      "path": "runtime/Omitted.php",
+      "bytes": 169
+    },
+    {
+      "path": "runtime/Operation.php",
+      "bytes": 15126
+    },
+    {
+      "path": "runtime/Execution/InputBuilder.php",
+      "bytes": 6256
+    },
+    {
+      "path": "runtime/RequestInput.php",
+      "bytes": 1148
+    },
+    {
+      "path": "runtime/Execution/RequestBuilder.php",
+      "bytes": 3016
+    },
+    {
+      "path": "runtime/Execution/RequestParameters.php",
+      "bytes": 7615
+    },
+    {
+      "path": "runtime/Execution/OperationPlan.php",
+      "bytes": 1965
+    },
+    {
+      "path": "runtime/Execution/RequestBody.php",
+      "bytes": 5284
+    },
+    {
+      "path": "runtime/MediaType.php",
+      "bytes": 4283
+    },
+    {
+      "path": "runtime/Execution/ResponseDecoder.php",
+      "bytes": 5059
+    },
+    {
+      "path": "runtime/Execution/PreparedRequest.php",
+      "bytes": 837
+    },
+    {
+      "path": "runtime/Security/SecurityApplier.php",
+      "bytes": 8127
+    },
+    {
+      "path": "runtime/Security/AppliedSecurity.php",
+      "bytes": 886
+    },
+    {
+      "path": "runtime/CookieHeader.php",
+      "bytes": 2558
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Request.php",
+      "bytes": 5237
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+      "bytes": 10912
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/RequestInterface.php",
+      "bytes": 4919
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/MessageInterface.php",
+      "bytes": 7102
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Uri.php",
+      "bytes": 27019
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/UriInterface.php",
+      "bytes": 12831
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Utils.php",
+      "bytes": 25293
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+      "bytes": 490
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Stream.php",
+      "bytes": 8969
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/StreamInterface.php",
+      "bytes": 4860
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+      "bytes": 20453
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/Create.php",
+      "bytes": 2640
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+      "bytes": 3136
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/psr7/src/Response.php",
+      "bytes": 5880
+    },
+    {
+      "path": "sdk/vendor/psr/http-message/src/ResponseInterface.php",
+      "bytes": 2634
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+      "bytes": 2108
+    },
+    {
+      "path": "sdk/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+      "bytes": 2825
+    },
+    {
+      "path": "runtime/Transport/HttpResponse.php",
+      "bytes": 963
+    },
+    {
+      "path": "runtime/JsonHydrator.php",
+      "bytes": 690
+    },
+    {
+      "path": "runtime/DTO.php",
+      "bytes": 1364
+    },
+    {
+      "path": "runtime/Model.php",
+      "bytes": 17276
+    },
+    {
+      "path": "runtime/Hydrator.php",
+      "bytes": 13530
+    },
+    {
+      "path": "sdk/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+      "bytes": 1093
+    },
+    {
+      "path": "runtime/AnyOf.php",
+      "bytes": 17970
+    },
+    {
+      "path": "runtime/SchemaValidator.php",
+      "bytes": 6423
+    },
+    {
+      "path": "sdk/src/DTOs/Customer.php",
+      "bytes": 12994
+    },
+    {
+      "path": "sdk/src/Enums/Customer/ObjectEnum.php",
+      "bytes": 130
+    },
+    {
+      "path": "sdk/src/DTOs/Customer/MetadataMap.php",
+      "bytes": 362
+    },
+    {
+      "path": "runtime/Map.php",
+      "bytes": 4487
+    }
+  ]
+}

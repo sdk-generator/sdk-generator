@@ -49,3 +49,7 @@ RUNS=21 CALLS=20000 python3 benchmark/inputs/serialization.py /path/runtime-c17 
 ```
 
 No VERSION change or publication is included.
+
+## Follow-up: historical Stripe startup
+
+[The focused startup investigation](../2026-12-08-stripe-startup/REPORT.md) retains 63 additional samples comparing runtime 2.0.0 and current on the same current legacy SDK. It does not reproduce the apparent historical OPcache slowdown; overlapping IQRs also prevent claiming a reliable improvement. This is separate from the complete measurements above and does not replace them. The investigation documents the narrower runtime-only comparison and a post-timing mutation of the old cache artifacts, which prevents inferring original cache coverage from those surviving directories.
