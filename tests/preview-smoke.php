@@ -30,7 +30,7 @@ if ($api === 'accounts') {
         }
     };
     $client = \Preview\AccountsSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-    $user = $client->resource(\Preview\AccountsSdk\Resources\Users::class)->getById(27, new \Preview\AccountsSdk\GetParams\Users\ById((object) ['verbose' => true]));
+    $user = $client->resource(\Preview\AccountsSdk\Resources\Users::class)->getById(27, new \Preview\AccountsSdk\Params\Query\Users\ById\Get(verbose: true));
     checkPreview($user instanceof \Preview\AccountsSdk\DTOs\User, 'Accounts DTO type mismatch');
     checkPreview($user->role === \Preview\AccountsSdk\Enums\User\RoleEnum::Admin, 'Accounts enum mismatch');
     checkPreview($user->profile->visits === 4, 'Accounts nested model mismatch');
@@ -64,7 +64,7 @@ if ($api === 'accounts') {
         }
     };
     $client = \Preview\CatalogSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://catalog.example.test/api/v2', transport: $transport));
-    $book = $client->resource(\Preview\CatalogSdk\Resources\Books::class)->getBySku('BOOK-09', new \Preview\CatalogSdk\GetParams\Books\BySku((object) ['expand' => false]));
+    $book = $client->resource(\Preview\CatalogSdk\Resources\Books::class)->getBySku('BOOK-09', new \Preview\CatalogSdk\Params\Query\Books\BySku\Get(expand: false));
     checkPreview($book instanceof \Preview\CatalogSdk\DTOs\Book, 'Catalog DTO type mismatch');
     checkPreview($book->price === 19.75, 'Catalog float mismatch');
     checkPreview($book->genre === \Preview\CatalogSdk\Enums\Book\GenreEnum::Fiction, 'Catalog enum mismatch');

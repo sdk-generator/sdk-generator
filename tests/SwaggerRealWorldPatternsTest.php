@@ -49,7 +49,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
     /** @return array<string, string> */
     private static function files(): array
     {
-        return (new PhpExecutableEmitter('Example\\SwaggerReal', 'example/swagger-real', []))
+        return (new PhpExecutableEmitter('Example\\SwaggerReal', 'example/swagger-real', [], separateInputs: false))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode(self::document(), JSON_THROW_ON_ERROR)));
     }
 
@@ -116,7 +116,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         ], null);
         $errors = array_filter((new ContractAuditor())->audit($document, 'forms.json'), static fn ($issue): bool => $issue->severity === 'error');
         self::assertSame([], array_values($errors));
-        $files = (new PhpExecutableEmitter('Example\\FormDefault', 'example/form-default', []))
+        $files = (new PhpExecutableEmitter('Example\\FormDefault', 'example/form-default', [], separateInputs: false))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
         self::assertStringContainsString('application/x-www-form-urlencoded', implode("\n", $files));
     }
@@ -124,7 +124,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
     public function testAFileFieldWithNoConsumesIsMultipart(): void
     {
         $document = self::formDocument([['in' => 'formData', 'name' => 'upload', 'type' => 'file', 'required' => true]], null);
-        $files = (new PhpExecutableEmitter('Example\\FormFile', 'example/form-file', []))
+        $files = (new PhpExecutableEmitter('Example\\FormFile', 'example/form-file', [], separateInputs: false))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
         self::assertStringContainsString('multipart/form-data', implode("\n", $files));
     }

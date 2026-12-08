@@ -1,8 +1,11 @@
 # Supported scope and known limitations
 
+Generated SDKs use [separate operation inputs](SEPARATE_INPUTS.md) by default. References below to GetParams/PostParams describe the compatible `--legacy-inputs` API; the same parameter locations and wire rules are retained in default query/header/cookie groups.
+
+
 For an overview of everything the generator and the runtime do, read [Everything it can do](CAPABILITIES.md) first; this page is the detailed boundary.
 
-**Runtime dependency: sdk-runtime ^2.0.0. Support remains bounded today; this is not yet full OpenAPI/JSON Schema conformance. Full coverage is the goal: the remaining boundaries below are pending work, not design choices.**
+**Runtime dependency: sdk-runtime ^2.1.0 by default or ^2.0.0 with the legacy input mode. Support remains bounded today; this is not yet full OpenAPI/JSON Schema conformance. Full coverage is the goal: the remaining boundaries below are pending work, not design choices.**
 
 ## Current verified coverage
 

@@ -13,7 +13,6 @@ use SDKGenerator\Generator\Parsing\LocalReferenceException;
 use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\Yaml\Exception\ParseException;
-use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**

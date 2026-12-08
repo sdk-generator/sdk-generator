@@ -1,5 +1,8 @@
 # Flat query objects (v0.11.0 / runtime v0.8.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI query parameters with `style: deepObject` and explicit `explode: true`
 serialize an object such as `{ "city": "Madrid", "active": false }` as
 `filter%5Bcity%5D=Madrid&filter%5Bactive%5D=false`. Parameter/property names and
@@ -35,7 +38,7 @@ the actual JSON payload field. A GET query named body never becomes a JSON body.
 Static facades delegate to the same instance executor.
 
 This implements part of the agreed getParameters/postParameters review through
-the current GetParams/PostParams API. Method and parameter location are distinct:
+the legacy GetParams/PostParams API. Method and parameter location are distinct:
 POST may carry query, headers and body simultaneously. There are no literal
 getParameters/postParameters symbols in the current emitter. Form-urlencoded and
 multipart bodies, and their equivalent mixed-parameter tests, remain pending.

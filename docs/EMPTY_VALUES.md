@@ -1,5 +1,8 @@
 # Empty query and form values (v0.28.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 The generator accepts boolean allowEmptyValue for supported OpenAPI 3.0/3.1 and Swagger 2.0 query parameters, and for supported Swagger formData fields. It reuses the existing typed DTOs, constraints and query/form serializers. No runtime metadata, union, wrapper or transport code is needed; stable runtime ^0.21.0 already preserves these distinctions.
 
 ## Schema-authoritative policy

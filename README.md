@@ -81,6 +81,8 @@ $created = Users::post($body);
 
 Static route classes (`Users::...`) mirror the URL structure and share one configuration. For several independent connections use `Client::connect($config)` and `$client->resource(Users::class)`. Endpoints above exist in the example Accounts specification; yours come from your contract.
 
+Body, query, header and cookie arguments are [separate by default](docs/SEPARATE_INPUTS.md) (runtime `^2.1.0`). Referenced schemas keep their DTO path and are reused across operations: `Users::post($body)` sends that DTO as the body. Query and header objects are separate arguments and can be omitted when their contract parameters are optional. Use `--legacy-inputs` to retain the previous combined input signatures. The guide explains [where each object is generated](docs/SEPARATE_INPUTS.md#where-generated-objects-live) and [when query and headers are required](docs/SEPARATE_INPUTS.md#when-query-and-headers-can-be-omitted).
+
 ## Options
 
 | Option | Effect |
@@ -91,6 +93,7 @@ Static route classes (`Users::...`) mirror the URL structure and share one confi
 | `--postman-environment=env.json` | Resolve the variables of a Postman collection (or a HAR) with an exported Postman environment. |
 | `--validate-formats` | Assert declared formats (`date-time`, `uuid`, …). |
 | `--inspect` / `--dry-run` | Report what would be generated without writing files. See [contract inspection](docs/CONTRACT_INSPECTION.md). |
+| `--legacy-inputs` | Generate the previous combined input signatures and parameter classes (runtime `^2.0.0`). Separate inputs are the default (runtime `^2.1.0`); `--separate-inputs` remains an explicit alias. See [locations, migration and call examples](docs/SEPARATE_INPUTS.md). |
 | `--resolve-local-references`, `--reference-root=DIR` | Follow `$ref` to local files. See [file references](docs/FILE_REFERENCES.md). |
 
 ## Defective documents
@@ -149,6 +152,8 @@ $list = Pokemon::get($filters);
 
 Details, method and limits: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), the [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md) and the comparison with Fern, Speakeasy and APIMatic in [docs/COMPARISON.md](docs/COMPARISON.md). **Every benchmark, its scripts, its last results and how to repeat it: [benchmark/README.md](benchmark/README.md).**
 
+The [object-owned serialization rerun](benchmark/inputs/results/2026-12-08-owned-serialization/REPORT.md) retains 798 installed-SDK samples, 252 controlled samples and 18 generation samples. The controlled warm path improves 8.2–19.8% over the previous separate-input implementation. Real-API default/legacy warm differences range from -11.1% to +3.4%; Stripe cold startup without OPcache remains +7.9% in this run and is reported explicitly. Original and released-version measurements remain dated separately.
+
 ## Documentation
 
 **[Everything it can do](docs/CAPABILITIES.md)** · [Supported scope](docs/SUPPORTED_SCOPE.md) · [Postman collections](docs/POSTMAN.md) · [RAML](docs/RAML.md) · [HTTP Archives](docs/HAR.md) · [Design and naming](docs/SDK_DESIGN.md) · [Public API](docs/PUBLIC_API.md) · [Ready-to-use client](docs/READY_TO_USE_CLIENT.md) · [Try without local PHP](docs/TRY_WITHOUT_LOCAL_PHP.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md) · [Roadmap](pendientes.md)
@@ -168,5 +173,3 @@ CI runs PHPUnit on PHP 8.4 and 8.5, minimum compatible dependencies, an advisory
 ## License
 
 MIT — [LICENSE](LICENSE).
-
-Separate body, query and header arguments are available through [`--separate-inputs`](docs/SEPARATE_INPUTS.md), requiring runtime ^2.1.0.

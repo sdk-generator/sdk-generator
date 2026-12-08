@@ -31,7 +31,7 @@ final class DelimitedQueryGenerationTest extends TestCase
     private static function files(array $document, string $namespace = 'Example\\DelimitedQuery'): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter($namespace, 'example/delimited-query'))->emit($contract);
+        return (new PhpExecutableEmitter($namespace, 'example/delimited-query', separateInputs: false))->emit($contract);
     }
 
     private static function load(array $files): void

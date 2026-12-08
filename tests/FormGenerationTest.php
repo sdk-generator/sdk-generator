@@ -31,7 +31,7 @@ final class FormGenerationTest extends TestCase
     private static function files(array $document, string $namespace = 'Example\\Forms'): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter($namespace, 'example/forms'))->emit($contract);
+        return (new PhpExecutableEmitter($namespace, 'example/forms', separateInputs: false))->emit($contract);
     }
 
     private static function load(array $files): void
@@ -57,7 +57,7 @@ final class FormGenerationTest extends TestCase
         $document = self::document();
         $expected = self::files($document);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Forms', 'example/forms'))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Forms', 'example/forms', separateInputs: false))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];

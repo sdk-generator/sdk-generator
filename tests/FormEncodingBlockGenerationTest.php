@@ -12,7 +12,7 @@ final class FormEncodingBlockGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/form-block-' . ($swagger ? 'swagger2' : 'openapi31') . '.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document, bool $swagger = false): array {
-        return (new PhpExecutableEmitter($swagger ? 'Example\\SwaggerFormBlockSdk' : 'Example\\FormBlockSdk', 'example/form-block'))->emit(
+        return (new PhpExecutableEmitter($swagger ? 'Example\\SwaggerFormBlockSdk' : 'Example\\FormBlockSdk', 'example/form-block', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -25,7 +25,7 @@ final class FormEncodingBlockGenerationTest extends TestCase {
     public function testJsonYamlDialectsAndMetadataReuse(): void {
         foreach ([false, true] as $swagger) {
             $document = self::document($swagger); $expected = self::files($document, $swagger);
-            self::assertSame($expected, (new PhpExecutableEmitter($swagger ? 'Example\\SwaggerFormBlockSdk' : 'Example\\FormBlockSdk', 'example/form-block'))->emit(
+            self::assertSame($expected, (new PhpExecutableEmitter($swagger ? 'Example\\SwaggerFormBlockSdk' : 'Example\\FormBlockSdk', 'example/form-block', separateInputs: false))->emit(
                 (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
             if (!$swagger) { $document['openapi'] = '3.0.3'; self::assertSame($expected, self::files($document)); }
         }

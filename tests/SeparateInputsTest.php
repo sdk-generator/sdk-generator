@@ -14,7 +14,17 @@ final class SeparateInputsTest extends TestCase
     private function files(): array
     {
         $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/separate-inputs-openapi31.json'));
-        return (new PhpExecutableEmitter('SeparateSdk', 'example/separate', separateInputs: true))->emit($contract);
+        return (new PhpExecutableEmitter('SeparateSdk', 'example/separate'))->emit($contract);
+    }
+
+    public function testLegacyOptionalNullableBodyProducesALoadableParameterClass(): void
+    {
+        $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/separate-inputs-openapi31.json'));
+        $files = (new PhpExecutableEmitter('LegacyNullableSdk', 'example/legacy-nullable', separateInputs: false))->emit($contract);
+        eval(substr($files['src/PostParams/Things/ByQuery.php'], strlen('<?php')));
+        $params = new \LegacyNullableSdk\PostParams\Things\ByQuery((object) ['on-behalf-of' => 'subuser', 'body' => null]);
+        self::assertNull($params->body);
+        self::assertSame('?string', (string) (new \ReflectionProperty($params, 'body'))->getType());
     }
 
     public function testSeparateInputsDescribeTheNewPublicApi(): void
@@ -23,6 +33,9 @@ final class SeparateInputsTest extends TestCase
         self::assertArrayHasKey('src/Params/Query/V1/Customers/Get.php', $files);
         self::assertArrayHasKey('src/Headers/V3/Senders/Post.php', $files);
         self::assertArrayHasKey('src/DTOs/V3/Senders/Post.php', $files);
+        self::assertArrayHasKey('src/DTOs/User.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/V1/Users/Post.php', $files);
+        self::assertStringContainsString('\\SeparateSdk\\DTOs\\User $body', $files['src/Resources/V1/Users.php']);
         self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\FormBody', $files['src/Bodies/Form/V1/Customers/Post.php']);
         self::assertStringContainsString('Omitted::Value', $files['src/Headers/V3/Senders/Post.php']);
         self::assertStringContainsString('body: $body, headers: $headers', $files['src/Resources/V3/Senders.php']);
@@ -31,9 +44,6 @@ final class SeparateInputsTest extends TestCase
 
     public function testSeparateInputsSendQueryFormHeadersAndExplicitJsonNull(): void
     {
-        if (!class_exists(\SDKGenerator\Runtime\Model::class)) {
-            self::markTestSkipped('Requires the paired runtime 2.1 branch. The separate-inputs CI job installs it.');
-        }
         $files = $this->files();
         $autoload = static function (string $class) use ($files): void {
             if (str_starts_with($class, 'SeparateSdk\\')) {
@@ -105,8 +115,61 @@ final class SeparateInputsTest extends TestCase
             self::assertNull($transport->calls[5]['body']);
             self::assertSame('static-subuser', $transport->calls[5]['headers']['on-behalf-of']);
             self::assertSame('null', $transport->calls[6]['body']);
+            $user = new \SeparateSdk\DTOs\User();
+            $user->name = 'Ana';
+            $user->email = 'a@b.com';
+            \SeparateSdk\V1\Users::post($user);
+            \SeparateSdk\V1\Users::post(
+                $user,
+                query: new \SeparateSdk\Params\Query\V1\Users\Post(notify: true),
+                headers: new \SeparateSdk\Headers\V1\Users\Post(XRequestId: 'alta-001'),
+            );
+            self::assertJsonStringEqualsJsonString('{"name":"Ana","email":"a@b.com"}', $transport->calls[7]['body']);
+            self::assertSame('https://example.test/v1/users', $transport->calls[7]['url']);
+            self::assertSame('https://example.test/v1/users?notify=true', $transport->calls[8]['url']);
+            self::assertSame('alta-001', $transport->calls[8]['headers']['X-Request-Id']);
         } finally {
             spl_autoload_unregister($autoload);
         }
     }
+
+    public function testGeneratedTypesOwnTheirContentEncodingInActualRequests(): void
+    {
+        $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/parameter-content-openapi31.json'));
+        $files = (new PhpExecutableEmitter('OwnedContentSdk', 'example/owned-content'))->emit($contract);
+        $autoload = static function (string $class) use ($files): void {
+            if (str_starts_with($class, 'OwnedContentSdk\\')) {
+                $path = 'src/' . str_replace('\\', '/', substr($class, strlen('OwnedContentSdk\\'))) . '.php';
+                if (isset($files[$path])) { eval(substr($files[$path], strlen('<?php'))); }
+            }
+        };
+        spl_autoload_register($autoload);
+        try {
+            $transport = new class implements TransportInterface {
+                public array $calls = [];
+                public function send(string $method, string $url, array $headers, ?string $body): HttpResponse
+                {
+                    $this->calls[] = compact('url', 'headers', 'body');
+                    return new HttpResponse(204, '');
+                }
+            };
+            $client = \OwnedContentSdk\Client::connect(Support\Cfg::make('https://example.test', transport: $transport,
+                securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => 'auth-token'])));
+            $path = new \OwnedContentSdk\PathParams\Items\BySelector\ByToken((object) ['selector' => (object) ['code' => 'path/x', 'flag' => false], 'token' => 'a/b%']);
+            $body = new \OwnedContentSdk\DTOs\Payload((object) ['id' => 7, 'name' => 'query/x']);
+            $query = new \OwnedContentSdk\Params\Query\Items\BySelector\ByToken\Get(active: false, body: $body, plain: '100% / ñ');
+            $headers = new \OwnedContentSdk\Headers\Items\BySelector\ByToken\Get(
+                XJSON: new \OwnedContentSdk\DTOs\Filter((object) ['code' => 'header/x', 'flag' => false]), XTrace: 'h,/=x');
+            $cookies = new \OwnedContentSdk\Params\Cookie\Items\BySelector\ByToken\Get(session: 'a+/b==', theme: 'a/b');
+            $client->resource(\OwnedContentSdk\Resources\Items\BySelector::class)->getByToken($path, $query, $headers, $cookies);
+            self::assertSame('https://example.test/items/%7B%22code%22%3A%22path%5C%2Fx%22%2C%22flag%22%3Afalse%7D/a%2Fb%25?active=false&body=%7B%22name%22%3A%22query%5C%2Fx%22%7D&plain=100%25%20%2F%20%C3%B1', $transport->calls[0]['url']);
+            self::assertSame('{"code":"header\/x","flag":false}', $transport->calls[0]['headers']['X-JSON']);
+            self::assertSame('h,/=x', $transport->calls[0]['headers']['X-Trace']);
+            self::assertSame('session=a+/b==; theme=a%2Fb; auth=auth-token', $transport->calls[0]['headers']['Cookie']);
+            self::assertNull($transport->calls[0]['body']);
+        } finally {
+            spl_autoload_unregister($autoload);
+        }
+    }
+
 }

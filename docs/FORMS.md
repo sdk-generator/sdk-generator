@@ -1,5 +1,8 @@
 # HTTP forms and multipart (v0.19.0 / runtime v0.14.0)
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 request bodies declared as application/x-www-form-urlencoded can
 use an object with explicit `additionalProperties: false`, scalar properties and
 primitive lists. Inline objects generate request DTOs; named schemas reuse their
@@ -42,7 +45,7 @@ bytes with the form Content-Type. Required fields and supported scalar/item
 constraints are checked where a value is assigned or a model is built; a call only serializes the form.
 
 This completes the URL-encoded subset of the agreed getParameters/postParameters
-review through the actual GetParams/PostParams API. Tests exercise GET query,
+review through the legacy GetParams/PostParams API. Tests exercise GET query,
 POST query + headers + form, coincident names, empty/null values and mutations.
 A cloud-local HTTP server verifies real request bytes; release verification
 installs the generated SDK separately from the generator.

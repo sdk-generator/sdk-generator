@@ -23,7 +23,7 @@ final class ParameterOverrideTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides'))->emit(self::contract($document));
+        return (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides', separateInputs: false))->emit(self::contract($document));
     }
     private static function swagger(): array
     {
@@ -76,7 +76,7 @@ final class ParameterOverrideTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.4';
         self::assertSame($expected, self::files($document));
         foreach (['parameters', 'get', 'post'] as $level) {

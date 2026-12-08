@@ -16,7 +16,7 @@ final class ObjectParameterGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/object-parameters-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters'))->emit(
+        return (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -28,7 +28,7 @@ final class ObjectParameterGenerationTest extends TestCase {
     }
     public function testVersionsYamlReferencesDefaultsAndExplicitFormats(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -82,7 +82,7 @@ final class ObjectParameterGenerationTest extends TestCase {
             $document['paths']['/items/{selector}'][$verb]['parameters'][1]['explode'] = false;
             $document['paths']['/items/{selector}'][$verb]['parameters'][2]['explode'] = true;
         }
-        $files = (new PhpExecutableEmitter('Example\\ExplodedObjectSdk', 'example/exploded-objects'))->emit(
+        $files = (new PhpExecutableEmitter('Example\\ExplodedObjectSdk', 'example/exploded-objects', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
         foreach (['src/Client.php', 'src/Configuration.php', 'src/ObjectParametersAPISDK.php'] as $path) {
             eval(substr($files[$path], strlen('<?php'))); unset($files[$path]);

@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class RequestBodiesGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/request-bodies-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/RequestBodiesAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -22,7 +22,7 @@ final class RequestBodiesGenerationTest extends TestCase {
         return [\Example\BodySdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http)), $http];
     }
     public function testJsonYamlAndNamedArraysReuseExistingCollectionTypes(): void {
-        self::assertSame(self::files(self::document()), (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
+        self::assertSame(self::files(self::document()), (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
         $files = self::files(self::document());
         foreach (['Users', 'UsersAlias', 'Text', 'TextAlias', 'Choice', 'Anything', 'Impossible', 'LooseList'] as $name) { self::assertArrayNotHasKey('src/DTOs/' . $name . '.php', $files); }
         self::assertStringContainsString('public function post(mixed $payload = null)', $files['src/Resources/NeverResource.php'] ?? '');
@@ -64,7 +64,7 @@ final class RequestBodiesGenerationTest extends TestCase {
             $files = self::files($document);
             self::assertStringContainsString('public function post(int $payload)', $files['src/Resources/Number.php']);
             self::assertStringContainsString("'minimum' => 0", $files['src/Resources/Number.php']);
-            self::assertSame($files, (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+            self::assertSame($files, (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         }
     }
     public function testListMapQueryHeaderAndMutations(): void {

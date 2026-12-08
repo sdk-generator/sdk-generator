@@ -32,7 +32,7 @@ final class EnumParametersGenerationTest extends TestCase
     /** @return array<string, string> */
     private static function files(): array
     {
-        return (new PhpExecutableEmitter('Example\\ParamEnums', 'example/param-enums'))->emit(
+        return (new PhpExecutableEmitter('Example\\ParamEnums', 'example/param-enums', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode(self::document(), JSON_THROW_ON_ERROR)),
         );
     }

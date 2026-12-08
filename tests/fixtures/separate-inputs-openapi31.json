@@ -182,6 +182,42 @@
                     }
                 }
             }
+        },
+        "/v1/users": {
+            "post": {
+                "operationId": "createUser",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "notify",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "X-Request-Id",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "ok"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -205,6 +241,21 @@
                         "enum": [
                             "bank_account"
                         ]
+                    }
+                }
+            },
+            "User": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "email"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
                     }
                 }
             }

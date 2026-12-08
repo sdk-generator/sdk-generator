@@ -17,7 +17,7 @@ final class GroupedApiGenerationTest extends TestCase
         );
         $routes = PhpRouteNameResolver::resolve($contract);
         self::assertCount(46, $routes['operationNodes']);
-        $files = (new PhpExecutableEmitter('Casafari\\RouteSdk', 'preview/casafari-route'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Casafari\\RouteSdk', 'preview/casafari-route', separateInputs: false))->emit($contract);
 
         self::assertArrayHasKey('src/CasafariAPISDK.php', $files);
         self::assertArrayHasKey('src/Api/V1/References/Types.php', $files);
@@ -62,7 +62,7 @@ final class GroupedApiGenerationTest extends TestCase
         $get['parameters'][0]['name'] = 'num';
         $spec['paths']['/user/{num}'] = ['get' => $get];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\NumSdk', 'example/num'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NumSdk', 'example/num', separateInputs: false))->emit($contract);
         self::assertStringContainsString('public static function getByNum(int $num', $files['src/User.php']);
         self::assertStringNotContainsString('getById', $files['src/User.php']);
     }
@@ -74,7 +74,7 @@ final class GroupedApiGenerationTest extends TestCase
         $spec['paths']['/users']['post']['operationId'] = 'strange-post-operation';
         $spec['paths']['/users/{id}']['get']['operationId'] = 'different-id';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\DeterministicSdk', 'example/deterministic'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\DeterministicSdk', 'example/deterministic', separateInputs: false))->emit($contract);
 
         self::assertArrayHasKey('src/Users.php', $files);
         self::assertArrayHasKey('src/Resources/Users.php', $files);
@@ -91,7 +91,7 @@ final class GroupedApiGenerationTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(
             (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json'),
         );
-        $files = (new PhpExecutableEmitter('Example\\GroupSdk', 'example/group'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\GroupSdk', 'example/group', separateInputs: false))->emit($contract);
         $autoload = static function (string $class) use ($files): void {
             if (str_starts_with($class, 'Example\\GroupSdk\\')) {
                 $path = 'src/' . str_replace('\\', '/', substr($class, strlen('Example\\GroupSdk\\'))) . '.php';

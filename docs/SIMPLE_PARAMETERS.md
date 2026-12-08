@@ -1,5 +1,8 @@
 # Simple path/header primitive lists — v0.23.0 / runtime v0.17.1
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 arrays of nonnullable primitive items can use `style: simple` in
 path and header parameters, including the location default. For arrays, explode
 true and false have the same comma-separated expansion. Swagger 2.0 arrays in

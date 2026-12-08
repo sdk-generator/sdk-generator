@@ -10,7 +10,7 @@ $handler = static fn ($request, $options) => GuzzleHttp\Promise\Create::promiseF
 $http = new GuzzleHttp\Client(['handler' => GuzzleHttp\HandlerStack::create($handler)]);
 $memBefore = memory_get_usage();
 $t0 = hrtime(true);
-if ($tool === 'ours') {
+if ($tool !== 'oag') {
     $c = new StripeSDK\Configuration(); $c->baseUrl = 'https://api.stripe.test'; $c->httpClient = $http;
     $c->securityCredentials = new SDKGenerator\Runtime\Security\SecurityCredentials(['bearerAuth' => 'sk_test_x']);
     $api = StripeSDK\Client::connect($c)->resource(StripeSDK\Resources\V1\Customers::class);
@@ -22,7 +22,7 @@ if ($tool === 'ours') {
 $initMs = (hrtime(true) - $t0) / 1e6;
 $t1 = hrtime(true); $first = $call(); $firstMs = (hrtime(true) - $t1) / 1e6;
 $t2 = hrtime(true); $call(); $secondMs = (hrtime(true) - $t2) / 1e6;
-$email = $tool === 'ours' ? $first->matchedVariants()[0]->email : (method_exists($first, 'getEmail') ? $first->getEmail() : $first->getActualInstance()?->getEmail());
+$email = $tool !== 'oag' ? $first->matchedVariants()[0]->email : (method_exists($first, 'getEmail') ? $first->getEmail() : $first->getActualInstance()?->getEmail());
 if ($email !== 'ada@example.test') { throw new RuntimeException('bad answer: ' . get_class($first)); }
 echo json_encode(['tool' => $tool, 'init_ms' => round($initMs, 3), 'first_ms' => round($firstMs, 3), 'second_ms' => round($secondMs, 3),
   'process_ms' => round((hrtime(true) - $started) / 1e6, 3), 'mem_kb' => intdiv(memory_get_usage() - $memBefore, 1024), 'peak_kb' => intdiv(memory_get_peak_usage(), 1024),

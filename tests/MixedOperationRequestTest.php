@@ -25,7 +25,7 @@ final class MixedOperationRequestTest extends TestCase
         $spec['paths']['/groups/{group}/users'] = ['post' => $post];
 
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        return (new PhpExecutableEmitter('Example\\MixedSdk', 'example/mixed-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\MixedSdk', 'example/mixed-sdk', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void

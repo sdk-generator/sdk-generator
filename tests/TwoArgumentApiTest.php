@@ -32,7 +32,7 @@ final class TwoArgumentApiTest extends TestCase
             ]],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\TwoArgSdk', 'example/two-arg-sdk'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\TwoArgSdk', 'example/two-arg-sdk', separateInputs: false))->emit($contract);
 
         $identifierPath = 'src/PathParams/Companies/ByCompanyId/Users/ByUserId.php';
         $payloadPath = 'src/GetParams/Companies/ByCompanyId/Users/ByUserId.php';

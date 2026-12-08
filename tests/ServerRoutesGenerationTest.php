@@ -10,7 +10,7 @@ use Symfony\Component\Yaml\Yaml;
 final class ServerRoutesGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/server-routes-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
     private static function contract(array $document): \SDKGenerator\Generator\Contract\ApiContract { return (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes'))->emit(self::contract($document)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes', separateInputs: false))->emit(self::contract($document)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/ServerRoutesAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -32,7 +32,7 @@ final class ServerRoutesGenerationTest extends TestCase {
         self::assertSame(['https://audit.us.example.test/v2'], $byId['getItem']->servers);
         self::assertSame(['https://exports.eu.example.test/v3'], $byId['postItem']->servers);
         self::assertSame('us', $byId['getItem']->serverDefinitions[0]['variables']['region']['default']);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($files, self::files($document));
         self::assertStringNotContainsString("'serverUrl'", $files['src/Resources/Equivalent.php']);
     }

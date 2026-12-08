@@ -18,7 +18,7 @@ final class ParameterContentGenerationTest extends TestCase
     }
     private static function files(array $document, bool $strict = true): array
     {
-        return (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
+        return (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
     }
     public static function setUpBeforeClass(): void
     {
@@ -37,7 +37,7 @@ final class ParameterContentGenerationTest extends TestCase
     {
         $document = self::document();
         $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 50), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 50), strict: true)));
         $document['openapi'] = '3.0.4';
         self::assertSame($files, self::files($document));
         $document['components']['parameters']['BodyAlias'] = $document['components']['parameters']['Body'];

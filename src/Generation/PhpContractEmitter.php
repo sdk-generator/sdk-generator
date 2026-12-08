@@ -21,7 +21,8 @@ final class PhpContractEmitter
 {
     /** Namespace of the shared runtime that generated SDKs build on. */
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
-    public const RUNTIME_CONSTRAINT = '^2.0.0';
+    public const RUNTIME_CONSTRAINT = '^2.1.0';
+    public const LEGACY_RUNTIME_CONSTRAINT = '^2.0.0';
     private ?PhpModelNameResolver $modelNames = null;
     /** @var array<string, ModelDefinition> */
     private array $modelDefinitions = [];
@@ -112,7 +113,7 @@ final class PhpContractEmitter
         private readonly string $namespace = 'Generated\\Sdk',
         private readonly string $packageName = 'example/generated-sdk',
         private readonly bool $unionSchemas = false,
-        private readonly bool $separateInputs = false,
+        private readonly bool $separateInputs = true,
     ) {
         $this->policy = new \SDKGenerator\Generator\Parsing\RepairPolicy(false);
         foreach (explode('\\', $this->namespace) as $component) {
@@ -226,7 +227,7 @@ final class PhpContractEmitter
             'name' => $this->packageName,
             'description' => 'Contract-generated PHP SDK built on the shared sdk-generator/sdk-runtime.',
             'type' => 'library',
-            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? '^2.1.0' : self::RUNTIME_CONSTRAINT, 'php' => '^8.4'],
+            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? self::RUNTIME_CONSTRAINT : self::LEGACY_RUNTIME_CONSTRAINT, 'php' => '^8.4'],
             'autoload' => ['psr-4' => [$this->namespace . '\\' => 'src/']],
         ];
         $files['composer.json'] = json_encode(
@@ -2161,7 +2162,8 @@ final class PhpContractEmitter
         if ($this->separateInputs && $body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
             $path = 'src/' . str_replace('\\', '/', substr(ltrim($type, '\\'), strlen($this->namespace) + 1)) . '.php';
             $formats = \SDKGenerator\Generator\Parsing\FormSupport::formats($body, array_values($this->modelDefinitions));
-            if ($formats !== null && $formats !== [] && isset($files[$path])) {
+            if ($formats === null) { throw new InvalidArgumentException("Unsupported form body schema or encoding at $operation->operationId."); }
+            if ($formats !== [] && isset($files[$path])) {
                 $files[$path] = str_replace("\n{\n", "\n{\n    protected const array SERIALIZATION = " . PhpLiteral::export($formats) . ";\n\n", $files[$path]);
             }
         }

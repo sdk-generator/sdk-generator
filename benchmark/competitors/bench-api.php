@@ -59,8 +59,14 @@ switch ("$api/$scenario") {
             $read = $pokemon ? static fn ($m) => $m->getName() : static fn ($m) => count($m->getResults());
         } else {
             $client = $ours('PokeApiSDK')->resource(PokeApiSDK\Resources\Api\V2\Pokemon::class);
-            $params = new PokeApiSDK\GetParams\Api\V2\Pokemon();
-            $params->limit = 20;
+            if (!$pokemon) {
+                if (class_exists(PokeApiSDK\Params\Query\Api\V2\Pokemon\Get::class)) {
+                    $params = new PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
+                } else {
+                    $params = new PokeApiSDK\GetParams\Api\V2\Pokemon();
+                    $params->limit = 20;
+                }
+            }
             $call = $pokemon ? static fn () => $client->getById('25') : static fn () => $client->get($params);
             $read = $pokemon ? static fn ($m) => $m->name : static fn ($m) => count($m->results);
         }
@@ -76,7 +82,11 @@ switch ("$api/$scenario") {
         } else {
             $connection = $ours('MetNoSDK');
             $resource = $connection->resource($compact ? MetNoSDK\Resources\Compact::class : MetNoSDK\Resources\Complete::class);
-            $params = $fill($compact ? new MetNoSDK\GetParams\Compact() : new MetNoSDK\GetParams\Complete(), ['lat' => 41.39, 'lon' => 2.17]);
+            if (class_exists(MetNoSDK\Params\Query\Compact\Get::class)) {
+                $params = $compact ? new MetNoSDK\Params\Query\Compact\Get(lat: 41.39, lon: 2.17) : new MetNoSDK\Params\Query\Complete\Get(lat: 41.39, lon: 2.17);
+            } else {
+                $params = $fill($compact ? new MetNoSDK\GetParams\Compact() : new MetNoSDK\GetParams\Complete(), ['lat' => 41.39, 'lon' => 2.17]);
+            }
             $call = static fn () => $resource->get($params);
             $read = static fn ($m) => count($m->properties->timeseries);
         }

@@ -31,7 +31,7 @@ final class SwaggerFormGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -53,7 +53,7 @@ final class SwaggerFormGenerationTest extends TestCase
         $expected = self::files(self::document('forms-equivalent-openapi31.json'));
         self::assertSame($expected, self::files(self::document()));
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms'))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms', separateInputs: false))->emit($contract));
         self::assertArrayNotHasKey('src/PostParams/BodyOnly.php', $expected);
     }
 

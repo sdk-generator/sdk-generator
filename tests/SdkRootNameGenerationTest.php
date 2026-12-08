@@ -41,7 +41,7 @@ final class SdkRootNameGenerationTest extends TestCase
             '/revenue/' => ['get' => $get],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\Facturas', 'example/facturas'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\Facturas', 'example/facturas', separateInputs: false))->emit($contract);
 
         self::assertArrayHasKey('src/FacturasGuaysSDK.php', $files);
         self::assertArrayHasKey('src/Api/Facturas.php', $files);
@@ -67,7 +67,7 @@ final class SdkRootNameGenerationTest extends TestCase
             '/revenue/' => ['get' => $get],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\FacturasRuntime', 'example/facturas-runtime'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\FacturasRuntime', 'example/facturas-runtime', separateInputs: false))->emit($contract);
         $loader = static function (string $class) use ($files): void {
             $prefix = 'Example\\FacturasRuntime\\';
             if (!str_starts_with($class, $prefix)) {
@@ -118,7 +118,7 @@ final class SdkRootNameGenerationTest extends TestCase
             'schema' => ['type' => 'string'],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\UnicodeQuery', 'example/unicode-query'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\UnicodeQuery', 'example/unicode-query', separateInputs: false))->emit($contract);
         self::assertStringContainsString('public ?string $codigo;', $files['src/GetParams/Users/ById.php']);
         // Executable SDKs inline parameter handling into the resource method;
         // they do not emit the contract-only Api/Requests operation wrapper.
@@ -135,7 +135,7 @@ final class SdkRootNameGenerationTest extends TestCase
             'properties' => ['año' => ['type' => 'integer'], '中文' => ['type' => 'string']],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\Unicode', 'example/unicode'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\Unicode', 'example/unicode', separateInputs: false))->emit($contract);
         self::assertArrayHasKey('src/FacturacionZhongWenSDK.php', $files);
         self::assertArrayHasKey('src/DTOs/Cafe.php', $files);
         self::assertStringContainsString('public int $ano;', $files['src/DTOs/Cafe.php']);

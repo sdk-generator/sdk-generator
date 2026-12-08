@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-08",
+  "php": "8.4.27",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "samples": 252,
+  "calls_per_sample": 20000,
+  "trials": 21,
+  "baseline_runtime_commit": "14a8c74162a81e1dfb6da9df6a267e022de58bea",
+  "generator_commit": "a44724d5f6ef67b5512a324217afb209e019ddf6",
+  "sha256": {
+    "fixture": "490b6e64586650d3dda0e16beb92934fa2c681ef9640e63946ecadb9b6163be9",
+    "before/ApiClient.php": "b4635dee8ea7e20586895c67d680f3111eab2d0c9c79297d8d2da90edb85cb97",
+    "after/ApiClient.php": "a78a4793be70c23cd0cb21d6367cba03420d459631ee32718a80124a93a4a0ec",
+    "after/Model.php": "7c957424c76dcd4d2b055f6823714ef7b8610b48bc567b085f5f11e194952966",
+    "InputBuilder.php": "32bd0caa24b308935c08cad36ef9b144254afaddc99f38a4c833e0f08b186f2b",
+    "Param.php": "ecf55bd9a7567faa432f47fc8ac689551e03b9d9201c657adcfcaa28506f5515"
+  },
+  "corrected_runtime_commit": "c17c75cc3777803a47c806d0bb3e90649a1dac9a"
+}

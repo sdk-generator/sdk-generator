@@ -11,7 +11,7 @@ use SDKGenerator\Runtime\ApiException;
 use Example\Frankfurter\Client;
 use Example\Frankfurter\Configuration;
 use Example\Frankfurter\Enums\Base;
-use Example\Frankfurter\GetParams\Latest as LatestParams;
+use Example\Frankfurter\Params\Query\Latest\Get as LatestParams;
 use Example\Frankfurter\PathParams\StartDateEndDate as PeriodPath;
 use Example\Frankfurter\Resources\Currencies;
 use Example\Frankfurter\Resources\Latest;

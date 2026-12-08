@@ -1,0 +1,14 @@
+{
+    "name": "bench/stripe",
+    "description": "Contract-generated PHP SDK built on the shared sdk-generator/sdk-runtime.",
+    "type": "library",
+    "require": {
+        "sdk-generator/sdk-runtime": "^2.0.0",
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "StripeSDK\\": "src/"
+        }
+    }
+}

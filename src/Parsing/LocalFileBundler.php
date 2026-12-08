@@ -5,7 +5,6 @@ namespace SDKGenerator\Generator\Parsing;
 
 use SDKGenerator\Generator\Diagnostics\Diagnostic;
 use SDKGenerator\Generator\Diagnostics\JsonPointer;
-use Symfony\Component\Yaml\Yaml;
 
 /** Explicit, confined file loading. Never uses a URI stream or makes a network request. */
 final class LocalFileBundler

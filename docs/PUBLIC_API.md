@@ -1,4 +1,4 @@
-# Public API — deterministic route namespaces (0.2.0)
+# Public API — deterministic route namespaces
 
 The URL defines PHP namespaces; the HTTP method defines the PHP method name.
 There is no separate group-name inference or hash suffix in API/parameter names.
@@ -10,19 +10,17 @@ There is no separate group-name inference or hash suffix in API/parameter names.
 | GET /users | NombreSDK\Users::get() |
 | GET /users/{id} | NombreSDK\Users::getById(int $id) |
 | DELETE /users/{id} | NombreSDK\Users::deleteById(int $id) |
-| GET /v1/facturas with filters | NombreSDK\V1\Facturas::get(?GetParams\V1\Facturas $params = null) |
-| POST /v1/facturas with an existing body schema | NombreSDK\V1\Facturas::post(DTOs\Factura $payload) |
-| POST /v1/facturas with query and body | NombreSDK\V1\Facturas::post(PostParams\V1\Facturas $params) |
+| GET /v1/facturas with filters | NombreSDK\V1\Facturas::get(?Params\Query\V1\Facturas\Get $query = null) |
+| POST /v1/facturas with an existing body schema | NombreSDK\V1\Facturas::post(DTOs\Factura $body) |
+| POST /v1/facturas with query and body | NombreSDK\V1\Facturas::post(DTOs\Factura $body, ?Params\Query\V1\Facturas\Post $query = null) |
 | GET /users/{id}/orders | NombreSDK\Users\ById\Orders::get(int $id) |
 | GET /users/{id}/orders/{order_id} | NombreSDK\Users\ById\Orders::getByOrderId(PathParams\Users\ById\Orders\ByOrderId $identifier) |
 
-PHP classes inside GetParams, PostParams, PutParams and DeleteParams mirror
-the full literal route tree, including ById for terminal identifiers.
-For operations with no query, header or other parameters, those classes are
-omitted. More than one path identifier is represented by a PathParams DTO.
+Query, header and cookie classes follow the full route tree, including `ById` for terminal identifiers, and end with the operation verb. A group is omitted when the operation has no parameters in that location. More than one path identifier is represented by a `PathParams` object. Scalar identifier types follow the contract's schema.
 
-Each operation has at most two public arguments: an identifier and
-a typed parameter/body object. An operation without inputs has no arguments.
+Arguments appear in this order: identifier, body, query, headers, cookies, including only arguments relevant to the operation. Query, headers and cookies can be omitted when their contract parameters are optional. A group containing required parameters must be supplied, even though its PHP argument defaults to null. See [locations, required groups and call examples](SEPARATE_INPUTS.md).
+
+Use `--legacy-inputs` to retain the previous combined `GetParams`/`PostParams` signatures. `--separate-inputs` is an explicit alias for the default.
 
 ## Source structure
 
@@ -35,10 +33,10 @@ src/
   Configuration.php
   Users.php                        static facade: getById, post
   Resources/Users.php              instance methods for independent connections
-  GetParams/Users/ById.php         optional GET /users/{id} query/header filters
+  Params/Query/Users/ById/Get.php   GET /users/{id} query parameters
   DTOs/NewUser.php                 referenced OpenAPI body schema
   DTOs/User.php                    referenced OpenAPI response schema
-  Requests/Users/Patch.php         operation-specific inline PATCH body
+  DTOs/Users/Patch.php             operation-specific inline JSON PATCH body
   Responses/Users/Post.php         operation-specific inline POST response
   Collections/...                  runtime TypedArray subclasses
   Enums/...                        typed backed enums
@@ -49,13 +47,13 @@ An intermediate URL placeholder becomes By{placeholder} in the namespace;
 a terminal placeholder becomes By{placeholder} in the function name.
 Existing named OpenAPI schemas preserve their declared or inferred model
 hierarchy under DTOs, rather than being duplicated per operation.
-Inline JSON object bodies are named after the route and verb under `Requests`.
+Inline JSON object bodies are named after the route and verb under `DTOs`. Inline URL-encoded bodies use `Bodies/Form`; named schemas referenced by either media type reuse their schema DTO.
 Inline JSON object responses use `Responses`, also by route and verb; an
 operation's error envelope is under `Responses/Errors` by path, verb and status. An error body that two or more
 operations declare identically for the same status is one class, `Responses/Errors/Status401Response` (a second,
 different shared body of that status is `Status401Variant2Response`): a typed 401 is caught with one class. A body
 only one operation declares, or that differs even by a description, keeps the class named after its operation.
-All three categories extend the same runtime `DTO` base.
+Named object schemas, inline JSON bodies and JSON responses extend the runtime `DTO` base. Inline forms extend `FormBody`, while parameter groups extend their location-specific `Param` base.
 
 The generated static facade delegates to its corresponding instance
 Resource; the Resource extends generated Client and delegates to
@@ -68,16 +66,15 @@ error handling and response hydration.
 use Example\AccountsSdk\Configuration;
 use Example\AccountsSdk\ExampleAccountsSDK;
 use Example\AccountsSdk\Users;
-use Example\AccountsSdk\GetParams\Users\ById as UserFilters;
+use Example\AccountsSdk\Params\Query\Users\ById\Get as UserFilters;
 use Example\AccountsSdk\DTOs\NewUser;
 
 $config = new Configuration();
 $config->baseUrl = 'https://api.example.test/v1';
 ExampleAccountsSDK::configure($config);
 
-$params = new UserFilters();
-$params->verbose = false;
-$user = Users::getById(88, $params);
+$query = new UserFilters(verbose: false);
+$user = Users::getById(88, query: $query);
 
 $body = new NewUser();
 $body->name = 'Grace';

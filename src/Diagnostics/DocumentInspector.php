@@ -6,7 +6,6 @@ namespace SDKGenerator\Generator\Diagnostics;
 use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Generation\PhpModelNameResolver;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
-use Symfony\Component\Yaml\Yaml;
 
 /** String inspection stays in memory; explicit file inspection reads a confined local graph. */
 final class DocumentInspector

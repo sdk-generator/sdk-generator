@@ -6,32 +6,41 @@ set -euo pipefail
 # well typed as hand-written code; any error here is a generator or runtime bug.
 cd "$(dirname "$0")/.."
 OUT="${1:-build/analysis}"
+INPUT_MODE=""
+ANALYSE_ONLY=false
+for option in "${@:2}"; do
+  case "$option" in
+    --legacy-inputs) INPUT_MODE="$option" ;;
+    --analyse-only) ANALYSE_ONLY=true ;;
+    *) echo 'Usage: analyse-generated.sh [output-directory] [--legacy-inputs] [--analyse-only]' >&2; exit 2 ;;
+  esac
+done
+# Default consumers are covered by SeparateInputsTest and default-inputs-smoke.php;
+# the consumers below use the explicitly selected legacy API.
+if [[ -z "$INPUT_MODE" ]]; then ANALYSE_ONLY=true; fi
 rm -rf "$OUT"
 
 # A smoke script that fails is recorded and the others still run, so one pass shows every failure.
 FAILED_SMOKES=()
 smoke() {
+  # Existing fixture consumers exercise combined legacy signatures. Default
+  # signatures have their own installed-package smoke in the paired-runtime job.
+  if $ANALYSE_ONLY; then return; fi
   "$@" || FAILED_SMOKES+=("$*")
 }
 
-# With SDK_RUNTIME_REF set to a branch of sdk-runtime, a generated SDK installs the runtime from that branch instead of
-# Packagist, so a generator change can be proven against a runtime that is not published yet.
-use_runtime_branch() {
-  [[ -n "${SDK_RUNTIME_REF:-}" ]] || return 0
-  composer config --working-dir="$1" repositories.runtime vcs https://github.com/sdk-generator/sdk-runtime
-  composer config --working-dir="$1" minimum-stability dev
-  composer require --working-dir="$1" "sdk-generator/sdk-runtime:dev-$SDK_RUNTIME_REF as ${SDK_RUNTIME_ALIAS:-1.9.9}" --no-update --no-interaction --quiet
-}
+# SDK_RUNTIME_REF / SDK_RUNTIME_PATH select a runtime candidate via use-runtime.sh.
 
 analyse() {
   local name="$1" spec="$2" namespace="$3"
   local -a options=()
+  if [[ -n "$INPUT_MODE" ]]; then options+=("$INPUT_MODE"); fi
   if [[ "${4:-}" == 'resolve-local' ]]; then
-    options=(--resolve-local-references)
+    options+=(--resolve-local-references)
   fi
   echo "== $name"
   php bin/generate-sdk.php "${options[@]}" "tests/fixtures/$spec" "$OUT/$name" "$namespace" "example/$name" > /dev/null
-  use_runtime_branch "$OUT/$name"
+  bash ci/use-runtime.sh "$OUT/$name"
   composer install --working-dir="$OUT/$name" --no-interaction --prefer-dist --no-progress --quiet
   vendor/bin/phpstan analyse "$OUT/$name/src" --level=max \
     --autoload-file="$OUT/$name/vendor/autoload.php" --no-progress --memory-limit=2G

@@ -235,7 +235,7 @@ unconstrained extra properties, ambiguous bracketed/empty names and other
 locations/styles remain unsupported. Runtime also rejects collisions between
 expanded deep keys and explicit query parameters before sending.
 
-Generated GetParams and PostParams use typed query DTOs/Maps; query objects may
+Generated query groups (legacy GetParams/PostParams with `--legacy-inputs`) use typed query DTOs/Maps; query objects may
 coexist with a JSON body. A query named body has a distinct operation field;
 actual bodies are marked explicitly. Forms and multipart remain pending.
 See [query objects](QUERY_OBJECTS.md).

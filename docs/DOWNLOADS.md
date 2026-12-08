@@ -1,5 +1,8 @@
 # Binary downloads — v0.20.0 / runtime v0.15.0
 
+> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+
+
 OpenAPI 3.0/3.1 JSON or YAML operations can return a native
 `Psr\Http\Message\ResponseInterface` for a successful
 `application/octet-stream` representation with an inline

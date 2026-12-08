@@ -17,7 +17,7 @@ final class PhpExecutableEmitterTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/' . $fixture);
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        return (new PhpExecutableEmitter('Example\\ExecutableSdk', 'example/executable-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\ExecutableSdk', 'example/executable-sdk', separateInputs: false))->emit($contract);
     }
 
     private function loadGeneratedClasses(): void
@@ -54,7 +54,7 @@ final class PhpExecutableEmitterTest extends TestCase
         );
         $raw['paths']['/users']['post']['operationId'] = 'operation-with-hyphens';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter())->emit($contract);
+        $files = (new PhpExecutableEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString("public function post(", $files['src/Resources/Users.php']);
         self::assertStringContainsString("'method' => 'POST'", $files['src/Resources/Users.php']);
@@ -82,7 +82,7 @@ final class PhpExecutableEmitterTest extends TestCase
             ],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter())->emit($contract);
+        $files = (new PhpExecutableEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString(
             'public ?string $verbose;',
@@ -106,6 +106,7 @@ final class PhpExecutableEmitterTest extends TestCase
         $files = (new PhpExecutableEmitter(
             'Example\\EnumParameterSdk',
             'example/enum-parameter-sdk',
+            separateInputs: false,
         ))->emit($contract);
 
         // The parameter is an enum, which already refuses any other value, so no rule repeats the list.
@@ -174,6 +175,7 @@ final class PhpExecutableEmitterTest extends TestCase
         $files = (new PhpExecutableEmitter(
             'Example\\InlineResponseSdk',
             'example/inline-response-sdk',
+            separateInputs: false,
         ))->emit($contract);
 
         self::assertArrayHasKey('src/Collections/Users/ById/Get/UsersByIdCollection.php', $files);

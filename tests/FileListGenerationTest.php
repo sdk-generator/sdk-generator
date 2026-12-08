@@ -31,7 +31,7 @@ final class FileListGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists'))->emit(
+        return (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -57,7 +57,7 @@ final class FileListGenerationTest extends TestCase
         $document = self::document();
         $expected = self::files($document);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists'))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists', separateInputs: false))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];

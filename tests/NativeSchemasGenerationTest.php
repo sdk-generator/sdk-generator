@@ -12,7 +12,7 @@ final class NativeSchemasGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/native-schemas-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native'))->emit(
+        return (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -25,7 +25,7 @@ final class NativeSchemasGenerationTest extends TestCase {
     }
     public function testNativeAliasesUnionsBooleanNodesAndJsonYaml(): void {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native'))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         self::assertStringContainsString('public string|int|bool|null $value', $files['src/DTOs/Record.php']);
         self::assertStringContainsString('public int $id', $files['src/DTOs/Record.php']);

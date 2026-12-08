@@ -1,0 +1,147 @@
+{
+  "php": "PHP 8.4.27 (cli) (built: Oct 21 2026 07:53:46) (NTS)",
+  "java": "7.26.0",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_count": 9,
+  "generator_head": "8029953eae9bbfacd02f17bf37742298e424f666",
+  "generator_diff_sha256": "9a66f4e1cd97ac49f873f25fd27d5f2fbd81320241a09e4228a732de3f9b847d",
+  "runtime_head": "01feeb1e984d455b79b58a1b575ad6b60c16abee",
+  "runtime_audit_revision": "14a8c74162a81e1dfb6da9df6a267e022de58bea",
+  "runs": 7,
+  "cold_runs": 41,
+  "inputs": {
+    "input-audit/specs/write.json": "490b6e64586650d3dda0e16beb92934fa2c681ef9640e63946ecadb9b6163be9",
+    "input-audit/specs/wikimedia.json": "e9ea0bb1dc8e936c08eab2b20542189155df1934b3679563a769c6ad6cf9b333",
+    "input-audit/specs/metno.json": "c0c32a5bcff572ec98789173eb9fb0ecf4526763a6d49a341f20c65f571e2550",
+    "input-audit/specs/casafari.json": "ca7c4f6b7c55c7145dcab3328e99070847216ecb5d3fed52a5f40a81a7362ebc",
+    "input-audit/answers/wikimedia/article.json": "c92185ae8aacf282065e1fee85139f2a1c9947e673918a7e5eee07c66af5ded0",
+    "input-audit/answers/wikimedia/top.json": "43b3dd9271ae7c134bfeba56a1ced4bd267c1751782a00e263dbdc33ba6a69cb",
+    "input-audit/answers/metno/complete.json": "ecfc945282b9ee741ba4ca54320731a68c86ed5a16f69dee48a93865b7b79a52",
+    "input-audit/answers/metno/compact.json": "99e70caf9015702fb9e4440429e2a1618ba54289798008013ab800fc0a15a8f2",
+    "openapi.yml": "497e8c4aec10e259a93c5c61f79daf418cee65c1f5e1c748ce1e4cc7c4a7805c",
+    "answers/pokemon.json": "95104be535677e22df45b41e467f75dca4d85347e6f669784bc5290204599f48",
+    "answers/list.json": "7b9312814574320ee6a7e5aa4675db8b76c407071f8a8e89d7673caf9a13bb90",
+    "stripe-sdk/contract/stripe-spec3.json": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776"
+  },
+  "sizes": {
+    "casafari": {
+      "ours": {
+        "php_files": 928,
+        "php_bytes": 1151133,
+        "installed_bytes": 3871857
+      },
+      "legacy": {
+        "php_files": 928,
+        "php_bytes": 1142847,
+        "installed_bytes": 3863571
+      },
+      "oag": {
+        "php_files": 218,
+        "php_bytes": 4743937,
+        "installed_bytes": 6258415
+      }
+    },
+    "metno": {
+      "ours": {
+        "php_files": 56,
+        "php_bytes": 61442,
+        "installed_bytes": 2782153
+      },
+      "legacy": {
+        "php_files": 56,
+        "php_bytes": 58256,
+        "installed_bytes": 2778967
+      },
+      "oag": {
+        "php_files": 23,
+        "php_bytes": 386262,
+        "installed_bytes": 1861729
+      }
+    },
+    "wikimedia": {
+      "ours": {
+        "php_files": 308,
+        "php_bytes": 263316,
+        "installed_bytes": 2984044
+      },
+      "legacy": {
+        "php_files": 308,
+        "php_bytes": 263415,
+        "installed_bytes": 2984143
+      },
+      "oag": {
+        "php_files": 100,
+        "php_bytes": 1819377,
+        "installed_bytes": 3317145
+      }
+    },
+    "pokeapi": {
+      "ours": {
+        "php_files": 788,
+        "php_bytes": 943208,
+        "installed_bytes": 3663892
+      },
+      "legacy": {
+        "php_files": 788,
+        "php_bytes": 910650,
+        "installed_bytes": 3631334
+      },
+      "oag": {
+        "php_files": 301,
+        "php_bytes": 5149007,
+        "installed_bytes": 6665087
+      }
+    },
+    "stripe": {
+      "ours": {
+        "php_files": 13564,
+        "php_bytes": 13910297,
+        "installed_bytes": 16630974
+      },
+      "legacy": {
+        "php_files": 13564,
+        "php_bytes": 13577384,
+        "installed_bytes": 16298061
+      },
+      "oag": {
+        "php_files": 3005,
+        "php_bytes": 66836032,
+        "installed_bytes": 68806933
+      }
+    }
+  },
+  "benchmark_source_sha256": {
+    "generator/benchmark/competitors/bench-api.php": "27e25ce1862922a822c191a392ec1c054b300661801d84dc11d44301df1c329e",
+    "generator/benchmark/competitors/stripe-call.php": "0e852332fad4e9207f1e5bfae759b878dc12604b981fd62b95432c34c40cc22c",
+    "generator/benchmark/competitors/run-pokeapi.sh": "bf607e7c7d91962529b3927c19cc9dab35607efd52ee710b97464bfe95d332b2",
+    "generator/benchmark/competitors/run-stripe.sh": "4d85e375412d52fca48782e72cb429b3a038907e69e498c5e216e4f7c9837250",
+    "generator/benchmark/inputs/bench-write.php": "3649b4b4dca0b6a6b2117d93951511c9723b86587dcfaa63ae14e12941edc258",
+    "generator/benchmark/inputs/run.py": "9eb1af96f37c2664ae7cdb0e92194854681febad5ba622f41b806eab22ab777d",
+    "runtime/audit/bench-api.php": "fc878a84093a61d9ee29ca72d45329b26bcbcebe38d45887b9a489669604169c",
+    "runtime/audit/bench-casafari.php": "804227558d53ef6f2b8bdea3dc78db4c9e5ba0f72f7695ed32a3760661ff16f1",
+    "runtime/audit/bench-cold.php": "da07fe31f8a0684440dc4522af537d31c77e685fbcb13ee03fb4c7736a7bd0ab",
+    "runtime/audit/bench.php": "912fb8439e36396601cfcfe91de8cd84a57eb1d1ff7c185c2326e46c4ab1b760"
+  },
+  "production_dependencies": {
+    "guzzlehttp/guzzle": "7.17.4",
+    "guzzlehttp/promises": "2.6.2",
+    "guzzlehttp/psr7": "2.13.7",
+    "opis/json-schema": "2.6.3",
+    "opis/string": "2.2.0",
+    "opis/uri": "1.2.0",
+    "psr/http-client": "1.0.3",
+    "psr/http-factory": "1.1.0",
+    "psr/http-message": "2.0",
+    "ralouphie/getallheaders": "3.0.3",
+    "sdk-generator/sdk-runtime": "2.1.0",
+    "sdk-generator/typed-array": "1.4.0",
+    "symfony/deprecation-contracts": "v3.8.1",
+    "symfony/polyfill-php80": "v1.43.0"
+  },
+  "generation_run": "https://github.com/sdk-generator/sdk-generator/actions/runs/48048383699",
+  "generation_source": "8029953eae9bbfacd02f17bf37742298e424f666",
+  "notes": [
+    "Runtime product sources are fixed at runtime_head. Audit programs are pinned separately by benchmark_source_sha256.",
+    "generator_head pins the product source changes; source hashes above pin the actual benchmark programs, including the PokeAPI initialization correction."
+  ]
+}

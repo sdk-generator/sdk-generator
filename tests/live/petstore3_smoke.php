@@ -15,7 +15,7 @@ use Example\Petstore\Configuration;
 use Example\Petstore\DTOs\Pet;
 use Example\Petstore\Enums\Pet\FindByStatus\Get\Query\StatusEnum as QueryStatus;
 use Example\Petstore\Enums\Pet\StatusEnum;
-use Example\Petstore\GetParams\Pet\FindByStatus;
+use Example\Petstore\Params\Query\Pet\FindByStatus\Get as FindByStatus;
 use Example\Petstore\Resources\Pet as PetResource;
 use Example\Petstore\Resources\Pet\FindByStatus as FindByStatusResource;
 use Example\Petstore\Resources\Store\Inventory;
@@ -37,8 +37,7 @@ $client = Client::connect($configuration);
 $inventory = $client->resource(Inventory::class)->get();
 check($inventory !== null && count($inventory) > 0, 'GET /store/inventory returns a map of integers');
 
-$params = new FindByStatus();
-$params->status = QueryStatus::Available;
+$params = new FindByStatus(status: QueryStatus::Available);
 $available = $client->resource(FindByStatusResource::class)->get($params);
 check($available !== null && count($available) > 0 && $available[0] instanceof Pet, 'GET /pet/findByStatus returns typed pets');
 

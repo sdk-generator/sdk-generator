@@ -1,0 +1,618 @@
+{
+    "A": {
+        "first_profile": {
+            "autoload_ns": 3369042,
+            "outer_autoloads_ns": {
+                "SDKGenerator\\Runtime\\Operation": 107356,
+                "SDKGenerator\\Runtime\\Execution\\InputBuilder": 60053,
+                "SDKGenerator\\Runtime\\RequestInput": 12515,
+                "SDKGenerator\\Runtime\\Execution\\RequestBuilder": 22827,
+                "SDKGenerator\\Runtime\\Execution\\RequestParameters": 134530,
+                "SDKGenerator\\Runtime\\Execution\\OperationPlan": 22760,
+                "SDKGenerator\\Runtime\\Execution\\RequestBody": 71127,
+                "SDKGenerator\\Runtime\\MediaType": 56151,
+                "SDKGenerator\\Runtime\\Execution\\ResponseDecoder": 150586,
+                "SDKGenerator\\Runtime\\Execution\\PreparedRequest": 15190,
+                "SDKGenerator\\Runtime\\Security\\SecurityApplier": 98722,
+                "SDKGenerator\\Runtime\\Security\\AppliedSecurity": 12243,
+                "SDKGenerator\\Runtime\\CookieHeader": 38492,
+                "GuzzleHttp\\Psr7\\Request": 254466,
+                "GuzzleHttp\\Psr7\\Uri": 306087,
+                "GuzzleHttp\\Psr7\\Utils": 269603,
+                "GuzzleHttp\\Psr7\\Rfc3986": 10867,
+                "GuzzleHttp\\Psr7\\Stream": 124517,
+                "GuzzleHttp\\RequestOptions": 39363,
+                "GuzzleHttp\\Promise\\Create": 37279,
+                "GuzzleHttp\\PrepareBodyMiddleware": 37361,
+                "GuzzleHttp\\Psr7\\Response": 73004,
+                "GuzzleHttp\\Promise\\FulfilledPromise": 52318,
+                "SDKGenerator\\Runtime\\Transport\\HttpResponse": 39017,
+                "SDKGenerator\\Runtime\\JsonHydrator": 20521,
+                "SDKGenerator\\Runtime\\DTO": 223375,
+                "SDKGenerator\\Runtime\\Hydrator": 378371,
+                "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response": 303353,
+                "SDKGenerator\\Runtime\\SchemaValidator": 98804,
+                "StripeSDK\\DTOs\\Customer": 154511,
+                "StripeSDK\\Enums\\Customer\\ObjectEnum": 27414,
+                "StripeSDK\\DTOs\\Customer\\MetadataMap": 116259
+            },
+            "phases": {
+                "operation metadata": {
+                    "inclusive_ns": 116353,
+                    "autoload_ns": 107356
+                },
+                "input": {
+                    "inclusive_ns": 75330,
+                    "autoload_ns": 72568
+                },
+                "request preparation": {
+                    "inclusive_ns": 545813,
+                    "autoload_ns": 473171
+                },
+                "security": {
+                    "inclusive_ns": 115935,
+                    "autoload_ns": 110965
+                },
+                "request URL": {
+                    "inclusive_ns": 2134,
+                    "autoload_ns": 0
+                },
+                "PSR-7 and transport": {
+                    "inclusive_ns": 1424165,
+                    "autoload_ns": 1243357
+                },
+                "response classification": {
+                    "inclusive_ns": 51705,
+                    "autoload_ns": 39017
+                },
+                "response decoding and hydration": {
+                    "inclusive_ns": 1388267,
+                    "autoload_ns": 1322608
+                }
+            }
+        },
+        "composer_ns": 462246,
+        "mock_ns": 1388527,
+        "client_ns": 638408,
+        "first_ns": 3732400,
+        "second_ns": 127127,
+        "warm_ns": 5226203,
+        "warm_calls": 100,
+        "client_retained_bytes": 191480,
+        "first_retained_bytes": 1223472,
+        "peak_php_bytes": 2686472,
+        "peak_php_allocated_bytes": 4194304,
+        "max_rss_kib": 32044,
+        "included_files": {
+            "composer": 12,
+            "mock": 23,
+            "client": 33,
+            "first": 74,
+            "second": 74,
+            "warm": 74
+        },
+        "request": {
+            "method": "GET",
+            "uri": "https://api.stripe.test/v1/customers/cus_1",
+            "protocol": "1.1",
+            "headers": {
+                "accept": [
+                    "application/json"
+                ],
+                "authorization": [
+                    "Bearer sk_test_x"
+                ],
+                "host": [
+                    "api.stripe.test"
+                ],
+                "user-agent": [
+                    "GuzzleHttp/7"
+                ]
+            },
+            "body": ""
+        },
+        "hydrated": {
+            "union": "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response",
+            "customer": "StripeSDK\\DTOs\\Customer",
+            "id": "cus_1",
+            "email": "ada@example.test",
+            "name": "Ada",
+            "created": 1700000000,
+            "livemode": false
+        },
+        "fixture_sha256": "1c24dd93b9065ecf92f9ce136fa208c6bc41b9d734361dfcdd6728c96abbb31b",
+        "files": [
+            "/measure/profile-harness/call.php",
+            "/bench/sdk/A/vendor/autoload.php",
+            "/bench/sdk/A/vendor/composer/autoload_real.php",
+            "/bench/sdk/A/vendor/composer/platform_check.php",
+            "/bench/sdk/A/vendor/composer/ClassLoader.php",
+            "/bench/sdk/A/vendor/composer/autoload_static.php",
+            "/bench/sdk/A/vendor/symfony/deprecation-contracts/function.php",
+            "/bench/sdk/A/vendor/symfony/polyfill-php80/bootstrap.php",
+            "/bench/sdk/A/vendor/ralouphie/getallheaders/src/getallheaders.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/functions_include.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/functions.php",
+            "/measure/profile-harness/profile-support.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/Client.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+            "/bench/sdk/A/vendor/psr/http-client/src/ClientInterface.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/Middleware.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/Utils.php",
+            "/bench/sdk/A/src/Configuration.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Configuration.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Security/SecurityCredentials.php",
+            "/bench/sdk/A/src/Client.php",
+            "/measure/profile-harness/A.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/ServerSelection.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Transport.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Transport/TransportInterface.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Options.php",
+            "/bench/sdk/A/src/Resources/V1/Customers.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Operation.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/InputBuilder.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/RequestInput.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBuilder.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/RequestParameters.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/OperationPlan.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBody.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/MediaType.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/ResponseDecoder.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Execution/PreparedRequest.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Security/SecurityApplier.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Security/AppliedSecurity.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/CookieHeader.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Request.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+            "/bench/sdk/A/vendor/psr/http-message/src/RequestInterface.php",
+            "/bench/sdk/A/vendor/psr/http-message/src/MessageInterface.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Uri.php",
+            "/bench/sdk/A/vendor/psr/http-message/src/UriInterface.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Utils.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Stream.php",
+            "/bench/sdk/A/vendor/psr/http-message/src/StreamInterface.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+            "/bench/sdk/A/vendor/guzzlehttp/promises/src/Create.php",
+            "/bench/sdk/A/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+            "/bench/sdk/A/vendor/guzzlehttp/psr7/src/Response.php",
+            "/bench/sdk/A/vendor/psr/http-message/src/ResponseInterface.php",
+            "/bench/sdk/A/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+            "/bench/sdk/A/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Transport/HttpResponse.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/JsonHydrator.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/DTO.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Hydrator.php",
+            "/bench/sdk/A/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/AnyOf.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/SchemaValidator.php",
+            "/bench/sdk/A/src/DTOs/Customer.php",
+            "/bench/sdk/A/src/Enums/Customer/ObjectEnum.php",
+            "/bench/sdk/A/src/DTOs/Customer/MetadataMap.php",
+            "/bench/sdk/A/vendor/sdk-generator/sdk-runtime/src/Map.php"
+        ],
+        "process_entry_ns": 8515054,
+        "process_to_first_ns": 14745407,
+        "whole_process_ns": 21878994,
+        "cached_php_files": 74,
+        "cache_missing_paths": []
+    },
+    "B": {
+        "first_profile": {
+            "autoload_ns": 3029277,
+            "outer_autoloads_ns": {
+                "SDKGenerator\\Runtime\\Operation": 116313,
+                "SDKGenerator\\Runtime\\Execution\\InputBuilder": 73427,
+                "SDKGenerator\\Runtime\\RequestInput": 14216,
+                "SDKGenerator\\Runtime\\Execution\\RequestBuilder": 42985,
+                "SDKGenerator\\Runtime\\Execution\\RequestParameters": 116807,
+                "SDKGenerator\\Runtime\\Execution\\OperationPlan": 23022,
+                "SDKGenerator\\Runtime\\Execution\\RequestBody": 73164,
+                "SDKGenerator\\Runtime\\MediaType": 56100,
+                "SDKGenerator\\Runtime\\Execution\\ResponseDecoder": 79201,
+                "SDKGenerator\\Runtime\\Execution\\PreparedRequest": 12197,
+                "SDKGenerator\\Runtime\\Security\\SecurityApplier": 92664,
+                "SDKGenerator\\Runtime\\Security\\AppliedSecurity": 10588,
+                "SDKGenerator\\Runtime\\CookieHeader": 58149,
+                "GuzzleHttp\\Psr7\\Request": 244588,
+                "GuzzleHttp\\Psr7\\Uri": 304173,
+                "GuzzleHttp\\Psr7\\Utils": 275418,
+                "GuzzleHttp\\Psr7\\Rfc3986": 10756,
+                "GuzzleHttp\\Psr7\\Stream": 128047,
+                "GuzzleHttp\\RequestOptions": 34372,
+                "GuzzleHttp\\Promise\\Create": 36973,
+                "GuzzleHttp\\PrepareBodyMiddleware": 38546,
+                "GuzzleHttp\\Psr7\\Response": 71691,
+                "GuzzleHttp\\Promise\\FulfilledPromise": 51873,
+                "SDKGenerator\\Runtime\\Transport\\HttpResponse": 23362,
+                "SDKGenerator\\Runtime\\JsonHydrator": 15879,
+                "SDKGenerator\\Runtime\\DTO": 244660,
+                "SDKGenerator\\Runtime\\Hydrator": 187790,
+                "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response": 239540,
+                "SDKGenerator\\Runtime\\SchemaValidator": 82713,
+                "StripeSDK\\DTOs\\Customer": 159028,
+                "StripeSDK\\Enums\\Customer\\ObjectEnum": 15567,
+                "StripeSDK\\DTOs\\Customer\\MetadataMap": 95468
+            },
+            "phases": {
+                "operation metadata": {
+                    "inclusive_ns": 126329,
+                    "autoload_ns": 116313
+                },
+                "input": {
+                    "inclusive_ns": 91304,
+                    "autoload_ns": 87643
+                },
+                "request preparation": {
+                    "inclusive_ns": 472104,
+                    "autoload_ns": 403476
+                },
+                "security": {
+                    "inclusive_ns": 107991,
+                    "autoload_ns": 103252
+                },
+                "request URL": {
+                    "inclusive_ns": 2709,
+                    "autoload_ns": 0
+                },
+                "PSR-7 and transport": {
+                    "inclusive_ns": 1435735,
+                    "autoload_ns": 1254586
+                },
+                "response classification": {
+                    "inclusive_ns": 33964,
+                    "autoload_ns": 23362
+                },
+                "response decoding and hydration": {
+                    "inclusive_ns": 1087317,
+                    "autoload_ns": 1040645
+                }
+            }
+        },
+        "composer_ns": 475775,
+        "mock_ns": 1395898,
+        "client_ns": 671560,
+        "first_ns": 3369075,
+        "second_ns": 105396,
+        "warm_ns": 4834593,
+        "warm_calls": 100,
+        "client_retained_bytes": 190880,
+        "first_retained_bytes": 1242248,
+        "peak_php_bytes": 2704680,
+        "peak_php_allocated_bytes": 4194304,
+        "max_rss_kib": 31776,
+        "included_files": {
+            "composer": 12,
+            "mock": 23,
+            "client": 33,
+            "first": 75,
+            "second": 75,
+            "warm": 75
+        },
+        "request": {
+            "method": "GET",
+            "uri": "https://api.stripe.test/v1/customers/cus_1",
+            "protocol": "1.1",
+            "headers": {
+                "accept": [
+                    "application/json"
+                ],
+                "authorization": [
+                    "Bearer sk_test_x"
+                ],
+                "host": [
+                    "api.stripe.test"
+                ],
+                "user-agent": [
+                    "GuzzleHttp/7"
+                ]
+            },
+            "body": ""
+        },
+        "hydrated": {
+            "union": "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response",
+            "customer": "StripeSDK\\DTOs\\Customer",
+            "id": "cus_1",
+            "email": "ada@example.test",
+            "name": "Ada",
+            "created": 1700000000,
+            "livemode": false
+        },
+        "fixture_sha256": "1c24dd93b9065ecf92f9ce136fa208c6bc41b9d734361dfcdd6728c96abbb31b",
+        "files": [
+            "/measure/profile-harness/call.php",
+            "/bench/sdk/B/vendor/autoload.php",
+            "/bench/sdk/B/vendor/composer/autoload_real.php",
+            "/bench/sdk/B/vendor/composer/platform_check.php",
+            "/bench/sdk/B/vendor/composer/ClassLoader.php",
+            "/bench/sdk/B/vendor/composer/autoload_static.php",
+            "/bench/sdk/B/vendor/symfony/deprecation-contracts/function.php",
+            "/bench/sdk/B/vendor/symfony/polyfill-php80/bootstrap.php",
+            "/bench/sdk/B/vendor/ralouphie/getallheaders/src/getallheaders.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/functions_include.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/functions.php",
+            "/measure/profile-harness/profile-support.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/Client.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+            "/bench/sdk/B/vendor/psr/http-client/src/ClientInterface.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/Middleware.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/Utils.php",
+            "/bench/sdk/B/src/Configuration.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Configuration.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Security/SecurityCredentials.php",
+            "/bench/sdk/B/src/Client.php",
+            "/measure/profile-harness/B.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/ServerSelection.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Transport.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Transport/TransportInterface.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Options.php",
+            "/bench/sdk/B/src/Resources/V1/Customers.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Operation.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/InputBuilder.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/RequestInput.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBuilder.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/RequestParameters.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/OperationPlan.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBody.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/MediaType.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/ResponseDecoder.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Execution/PreparedRequest.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Security/SecurityApplier.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Security/AppliedSecurity.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/CookieHeader.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Request.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+            "/bench/sdk/B/vendor/psr/http-message/src/RequestInterface.php",
+            "/bench/sdk/B/vendor/psr/http-message/src/MessageInterface.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Uri.php",
+            "/bench/sdk/B/vendor/psr/http-message/src/UriInterface.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Utils.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Stream.php",
+            "/bench/sdk/B/vendor/psr/http-message/src/StreamInterface.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+            "/bench/sdk/B/vendor/guzzlehttp/promises/src/Create.php",
+            "/bench/sdk/B/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+            "/bench/sdk/B/vendor/guzzlehttp/psr7/src/Response.php",
+            "/bench/sdk/B/vendor/psr/http-message/src/ResponseInterface.php",
+            "/bench/sdk/B/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+            "/bench/sdk/B/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Transport/HttpResponse.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/JsonHydrator.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/DTO.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Model.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Hydrator.php",
+            "/bench/sdk/B/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/AnyOf.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/SchemaValidator.php",
+            "/bench/sdk/B/src/DTOs/Customer.php",
+            "/bench/sdk/B/src/Enums/Customer/ObjectEnum.php",
+            "/bench/sdk/B/src/DTOs/Customer/MetadataMap.php",
+            "/bench/sdk/B/vendor/sdk-generator/sdk-runtime/src/Map.php"
+        ],
+        "process_entry_ns": 8168399,
+        "process_to_first_ns": 14089089,
+        "whole_process_ns": 20799534,
+        "cached_php_files": 75,
+        "cache_missing_paths": []
+    },
+    "C": {
+        "first_profile": {
+            "autoload_ns": 3295056,
+            "outer_autoloads_ns": {
+                "SDKGenerator\\Runtime\\Omitted": 12644,
+                "SDKGenerator\\Runtime\\Operation": 115846,
+                "SDKGenerator\\Runtime\\Execution\\InputBuilder": 71111,
+                "SDKGenerator\\Runtime\\RequestInput": 15390,
+                "SDKGenerator\\Runtime\\Execution\\RequestBuilder": 45023,
+                "SDKGenerator\\Runtime\\Execution\\RequestParameters": 120285,
+                "SDKGenerator\\Runtime\\Execution\\OperationPlan": 18623,
+                "SDKGenerator\\Runtime\\Execution\\RequestBody": 68665,
+                "SDKGenerator\\Runtime\\MediaType": 55769,
+                "SDKGenerator\\Runtime\\Execution\\ResponseDecoder": 84195,
+                "SDKGenerator\\Runtime\\Execution\\PreparedRequest": 112819,
+                "SDKGenerator\\Runtime\\Security\\SecurityApplier": 177502,
+                "SDKGenerator\\Runtime\\Security\\AppliedSecurity": 16216,
+                "SDKGenerator\\Runtime\\CookieHeader": 53234,
+                "GuzzleHttp\\Psr7\\Request": 287706,
+                "GuzzleHttp\\Psr7\\Uri": 341451,
+                "GuzzleHttp\\Psr7\\Utils": 308908,
+                "GuzzleHttp\\Psr7\\Rfc3986": 13858,
+                "GuzzleHttp\\Psr7\\Stream": 129295,
+                "GuzzleHttp\\RequestOptions": 40354,
+                "GuzzleHttp\\Promise\\Create": 44465,
+                "GuzzleHttp\\PrepareBodyMiddleware": 40989,
+                "GuzzleHttp\\Psr7\\Response": 73703,
+                "GuzzleHttp\\Promise\\FulfilledPromise": 53977,
+                "SDKGenerator\\Runtime\\Transport\\HttpResponse": 24731,
+                "SDKGenerator\\Runtime\\JsonHydrator": 16628,
+                "SDKGenerator\\Runtime\\DTO": 230117,
+                "SDKGenerator\\Runtime\\Hydrator": 196983,
+                "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response": 237800,
+                "SDKGenerator\\Runtime\\SchemaValidator": 82719,
+                "StripeSDK\\DTOs\\Customer": 110484,
+                "StripeSDK\\Enums\\Customer\\ObjectEnum": 15411,
+                "StripeSDK\\DTOs\\Customer\\MetadataMap": 78155
+            },
+            "phases": {
+                "operation metadata": {
+                    "inclusive_ns": 122874,
+                    "autoload_ns": 115846
+                },
+                "input": {
+                    "inclusive_ns": 89337,
+                    "autoload_ns": 86501
+                },
+                "request preparation": {
+                    "inclusive_ns": 647080,
+                    "autoload_ns": 505379
+                },
+                "security": {
+                    "inclusive_ns": 203659,
+                    "autoload_ns": 193718
+                },
+                "request URL": {
+                    "inclusive_ns": 5057,
+                    "autoload_ns": 0
+                },
+                "PSR-7 and transport": {
+                    "inclusive_ns": 1625039,
+                    "autoload_ns": 1387940
+                },
+                "response classification": {
+                    "inclusive_ns": 36277,
+                    "autoload_ns": 24731
+                },
+                "response decoding and hydration": {
+                    "inclusive_ns": 1013073,
+                    "autoload_ns": 968297
+                }
+            }
+        },
+        "composer_ns": 489661,
+        "mock_ns": 1641621,
+        "client_ns": 695194,
+        "first_ns": 3775581,
+        "second_ns": 96287,
+        "warm_ns": 4807648,
+        "warm_calls": 100,
+        "client_retained_bytes": 187416,
+        "first_retained_bytes": 1244840,
+        "peak_php_bytes": 2703808,
+        "peak_php_allocated_bytes": 4194304,
+        "max_rss_kib": 31824,
+        "included_files": {
+            "composer": 12,
+            "mock": 23,
+            "client": 33,
+            "first": 76,
+            "second": 76,
+            "warm": 76
+        },
+        "request": {
+            "method": "GET",
+            "uri": "https://api.stripe.test/v1/customers/cus_1",
+            "protocol": "1.1",
+            "headers": {
+                "accept": [
+                    "application/json"
+                ],
+                "authorization": [
+                    "Bearer sk_test_x"
+                ],
+                "host": [
+                    "api.stripe.test"
+                ],
+                "user-agent": [
+                    "GuzzleHttp/7"
+                ]
+            },
+            "body": ""
+        },
+        "hydrated": {
+            "union": "StripeSDK\\Responses\\V1\\Customers\\ByCustomer\\GetStatus200\\ByCustomerGetStatus200Response",
+            "customer": "StripeSDK\\DTOs\\Customer",
+            "id": "cus_1",
+            "email": "ada@example.test",
+            "name": "Ada",
+            "created": 1700000000,
+            "livemode": false
+        },
+        "fixture_sha256": "1c24dd93b9065ecf92f9ce136fa208c6bc41b9d734361dfcdd6728c96abbb31b",
+        "files": [
+            "/measure/profile-harness/call.php",
+            "/bench/sdk/C/vendor/autoload.php",
+            "/bench/sdk/C/vendor/composer/autoload_real.php",
+            "/bench/sdk/C/vendor/composer/platform_check.php",
+            "/bench/sdk/C/vendor/composer/ClassLoader.php",
+            "/bench/sdk/C/vendor/composer/autoload_static.php",
+            "/bench/sdk/C/vendor/symfony/deprecation-contracts/function.php",
+            "/bench/sdk/C/vendor/symfony/polyfill-php80/bootstrap.php",
+            "/bench/sdk/C/vendor/ralouphie/getallheaders/src/getallheaders.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/functions_include.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/functions.php",
+            "/measure/profile-harness/profile-support.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/Client.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/ClientTrait.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/ClientInterface.php",
+            "/bench/sdk/C/vendor/psr/http-client/src/ClientInterface.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/HandlerStack.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/Middleware.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/Multiplexing.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/Handler/CurlShareHandleState.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/TransportSharing.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/RedirectMiddleware.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/Utils.php",
+            "/bench/sdk/C/src/Configuration.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Configuration.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Security/SecurityCredentials.php",
+            "/bench/sdk/C/src/Client.php",
+            "/measure/profile-harness/C.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/ServerSelection.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Transport.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Transport/TransportInterface.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Transport/Psr18Options.php",
+            "/bench/sdk/C/src/Resources/V1/Customers.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Omitted.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Operation.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/InputBuilder.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/RequestInput.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBuilder.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/RequestParameters.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/OperationPlan.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/RequestBody.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/MediaType.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/ResponseDecoder.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Execution/PreparedRequest.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Security/SecurityApplier.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Security/AppliedSecurity.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/CookieHeader.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Request.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/MessageTrait.php",
+            "/bench/sdk/C/vendor/psr/http-message/src/RequestInterface.php",
+            "/bench/sdk/C/vendor/psr/http-message/src/MessageInterface.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Uri.php",
+            "/bench/sdk/C/vendor/psr/http-message/src/UriInterface.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Utils.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Rfc3986.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Stream.php",
+            "/bench/sdk/C/vendor/psr/http-message/src/StreamInterface.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/RequestOptions.php",
+            "/bench/sdk/C/vendor/guzzlehttp/promises/src/Create.php",
+            "/bench/sdk/C/vendor/guzzlehttp/guzzle/src/PrepareBodyMiddleware.php",
+            "/bench/sdk/C/vendor/guzzlehttp/psr7/src/Response.php",
+            "/bench/sdk/C/vendor/psr/http-message/src/ResponseInterface.php",
+            "/bench/sdk/C/vendor/guzzlehttp/promises/src/FulfilledPromise.php",
+            "/bench/sdk/C/vendor/guzzlehttp/promises/src/PromiseInterface.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Transport/HttpResponse.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/JsonHydrator.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/DTO.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Model.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Hydrator.php",
+            "/bench/sdk/C/src/Responses/V1/Customers/ByCustomer/GetStatus200/ByCustomerGetStatus200Response.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/AnyOf.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/SchemaValidator.php",
+            "/bench/sdk/C/src/DTOs/Customer.php",
+            "/bench/sdk/C/src/Enums/Customer/ObjectEnum.php",
+            "/bench/sdk/C/src/DTOs/Customer/MetadataMap.php",
+            "/bench/sdk/C/vendor/sdk-generator/sdk-runtime/src/Map.php"
+        ],
+        "process_entry_ns": 8231665,
+        "process_to_first_ns": 14843320,
+        "whole_process_ns": 21658960,
+        "cached_php_files": 76,
+        "cache_missing_paths": []
+    }
+}

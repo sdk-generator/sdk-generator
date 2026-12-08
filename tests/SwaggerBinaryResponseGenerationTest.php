@@ -21,7 +21,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads'))->emit(
+        return (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -39,7 +39,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $oas = json_decode(file_get_contents(__DIR__ . '/fixtures/downloads-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
         unset($oas['paths']['/download']['get']['responses']['404']['content']);
