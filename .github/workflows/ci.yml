@@ -64,8 +64,12 @@ jobs:
       - name: Lint PHP, validate autoloading and run real tests if source exists
         run: bash ci/run-tests.sh --coverage
       - name: Generate default SDKs, install and analyse all fixture sources
+        env:
+          SDK_RUNTIME_PATH: ${{ github.workspace }}/vendor/sdk-generator/sdk-runtime
         run: bash ci/analyse-generated.sh build/analysis --analyse-only
       - name: Preserve legacy SDK installation and smoke coverage
+        env:
+          SDK_RUNTIME_PATH: ${{ github.workspace }}/vendor/sdk-generator/sdk-runtime
         run: bash ci/analyse-generated.sh build/legacy-analysis --legacy-inputs
       - name: Preserve code coverage, when available
         if: always()
