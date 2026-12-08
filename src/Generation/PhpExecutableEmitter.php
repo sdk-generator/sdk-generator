@@ -30,7 +30,7 @@ final class PhpExecutableEmitter
         private readonly array $apiGroups = [],
         /** Embed each union branch's whole schema instead of its marks (see PhpContractEmitter). */
         private readonly bool $unionSchemas = false,
-        private readonly bool $separateInputs = false,
+        private readonly bool $separateInputs = true,
     ) {}
 
     /** @var list<array{where: string, message: string}> */

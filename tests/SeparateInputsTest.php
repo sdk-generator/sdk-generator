@@ -14,7 +14,7 @@ final class SeparateInputsTest extends TestCase
     private function files(): array
     {
         $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/separate-inputs-openapi31.json'));
-        return (new PhpExecutableEmitter('SeparateSdk', 'example/separate', separateInputs: true))->emit($contract);
+        return (new PhpExecutableEmitter('SeparateSdk', 'example/separate'))->emit($contract);
     }
 
     public function testSeparateInputsDescribeTheNewPublicApi(): void
@@ -23,6 +23,9 @@ final class SeparateInputsTest extends TestCase
         self::assertArrayHasKey('src/Params/Query/V1/Customers/Get.php', $files);
         self::assertArrayHasKey('src/Headers/V3/Senders/Post.php', $files);
         self::assertArrayHasKey('src/DTOs/V3/Senders/Post.php', $files);
+        self::assertArrayHasKey('src/DTOs/User.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/V1/Users/Post.php', $files);
+        self::assertStringContainsString('\\SeparateSdk\\DTOs\\User $body', $files['src/Resources/V1/Users.php']);
         self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\FormBody', $files['src/Bodies/Form/V1/Customers/Post.php']);
         self::assertStringContainsString('Omitted::Value', $files['src/Headers/V3/Senders/Post.php']);
         self::assertStringContainsString('body: $body, headers: $headers', $files['src/Resources/V3/Senders.php']);
@@ -31,9 +34,6 @@ final class SeparateInputsTest extends TestCase
 
     public function testSeparateInputsSendQueryFormHeadersAndExplicitJsonNull(): void
     {
-        if (!class_exists(\SDKGenerator\Runtime\Model::class)) {
-            self::markTestSkipped('Requires the paired runtime 2.1 branch. The separate-inputs CI job installs it.');
-        }
         $files = $this->files();
         $autoload = static function (string $class) use ($files): void {
             if (str_starts_with($class, 'SeparateSdk\\')) {
@@ -105,6 +105,19 @@ final class SeparateInputsTest extends TestCase
             self::assertNull($transport->calls[5]['body']);
             self::assertSame('static-subuser', $transport->calls[5]['headers']['on-behalf-of']);
             self::assertSame('null', $transport->calls[6]['body']);
+            $user = new \SeparateSdk\DTOs\User();
+            $user->name = 'Ana';
+            $user->email = 'a@b.com';
+            \SeparateSdk\V1\Users::post($user);
+            \SeparateSdk\V1\Users::post(
+                $user,
+                query: new \SeparateSdk\Params\Query\V1\Users\Post(notify: true),
+                headers: new \SeparateSdk\Headers\V1\Users\Post(XRequestId: 'alta-001'),
+            );
+            self::assertJsonStringEqualsJsonString('{"name":"Ana","email":"a@b.com"}', $transport->calls[7]['body']);
+            self::assertSame('https://example.test/v1/users', $transport->calls[7]['url']);
+            self::assertSame('https://example.test/v1/users?notify=true', $transport->calls[8]['url']);
+            self::assertSame('alta-001', $transport->calls[8]['headers']['X-Request-Id']);
         } finally {
             spl_autoload_unregister($autoload);
         }

@@ -16,7 +16,7 @@ final class CatalogApiGenerationTest extends TestCase
         $spec = file_get_contents(__DIR__ . '/fixtures/' . $filename);
         self::assertIsString($spec);
         $contract = (new SpecificationNormalizer())->fromJson($spec);
-        return (new PhpExecutableEmitter('Preview\\CatalogSdk', 'preview/catalog-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Preview\\CatalogSdk', 'preview/catalog-sdk', separateInputs: false))->emit($contract);
     }
 
     public function testUnrelatedCatalogSpecProducesTheSamePhpForThreeDialects(): void

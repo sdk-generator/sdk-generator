@@ -12,7 +12,7 @@ final class ResponseSelectionGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/response-selection-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection'))->emit(
+        return (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -24,7 +24,7 @@ final class ResponseSelectionGenerationTest extends TestCase {
     }
     public function testVersionsAliasesJsonYamlAndNativeUnions(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($expected, self::files($document));
         self::assertStringContainsString('DTOs\\Exact|\\Psr\\Http\\Message\\ResponseInterface|\\Example\\SelectionSdk\\DTOs\\Range|null', $expected['src/Resources/Responses.php']);

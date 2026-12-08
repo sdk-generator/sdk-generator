@@ -16,7 +16,7 @@ final class SimpleParameterGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/simple-parameters-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
+        return (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -28,7 +28,7 @@ final class SimpleParameterGenerationTest extends TestCase {
     }
     public function testDefaultsExplicitSimpleVersionsAndNativeArrayPathDto(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -49,7 +49,7 @@ final class SimpleParameterGenerationTest extends TestCase {
         $expected = self::files(self::document());
         $swagger = json_decode(file_get_contents(__DIR__ . '/fixtures/simple-parameters-swagger2.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($expected, self::files($swagger));
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($swagger, 40), strict: true)));
         foreach (['get', 'post'] as $verb) {
             foreach ([0, 1] as $index) { $swagger['paths']['/items/{ids}'][$verb]['parameters'][$index]['collectionFormat'] = 'csv'; }
@@ -74,7 +74,7 @@ final class SimpleParameterGenerationTest extends TestCase {
         $files = self::files($document);
         self::assertStringContainsString('ByResource0 $identifier', $files['src/Resources/Items.php']);
         self::assertStringContainsString("'pathSerialization' =>", $files['src/Resources/Items.php']);
-        $numericFiles = (new PhpExecutableEmitter('Example\\NumericSimpleSdk', 'example/numeric-simple'))->emit(
+        $numericFiles = (new PhpExecutableEmitter('Example\\NumericSimpleSdk', 'example/numeric-simple', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
         foreach (['src/Client.php', 'src/Configuration.php', 'src/SimpleAPISDK.php'] as $path) {
             eval(substr($numericFiles[$path], strlen('<?php'))); unset($numericFiles[$path]);

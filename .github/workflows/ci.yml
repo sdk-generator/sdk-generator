@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Until runtime 2.1 is published, test generated defaults against its main candidate.
+env:
+  SDK_RUNTIME_REF: main
+  SDK_RUNTIME_ALIAS: 2.1.0
+
 concurrency:
   group: package-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,7 +45,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -52,12 +57,16 @@ jobs:
         with:
           path: ~/.cache/composer/files
           key: composer-php83-${{ runner.os }}-${{ hashFiles('composer.json') }}
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install dependencies with the paired runtime
+        run: |
+          bash ci/use-runtime.sh .
+          composer install --no-interaction --prefer-dist --no-progress
       - name: Lint PHP, validate autoloading and run real tests if source exists
         run: bash ci/run-tests.sh --coverage
-      - name: Generate the fixture SDKs, install them and analyse them at PHPStan max
-        run: bash ci/analyse-generated.sh
+      - name: Generate default SDKs, install and analyse all fixture sources
+        run: bash ci/analyse-generated.sh build/analysis --analyse-only
+      - name: Preserve legacy SDK installation and smoke coverage
+        run: bash ci/analyse-generated.sh build/legacy-analysis --legacy-inputs
       - name: Preserve code coverage, when available
         if: always()
         uses: actions/upload-artifact@v7
@@ -82,7 +91,9 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
-      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          bash ci/use-runtime.sh .
+          composer install --no-interaction --prefer-dist --no-progress
       - run: bash ci/run-tests.sh
 
   minimum-dependencies:
@@ -96,7 +107,9 @@ jobs:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
+      - run: |
+          bash ci/use-runtime.sh .
+          composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
       - run: bash ci/run-tests.sh
 
   security:
@@ -126,13 +139,14 @@ jobs:
           coverage: none
       - name: Install the paired runtime candidate
         run: |
-          composer config repositories.runtime-candidate vcs https://github.com/sdk-generator/sdk-runtime
-          composer require --no-interaction --prefer-dist 'sdk-generator/sdk-runtime:dev-main as 2.1.0'
+          bash ci/use-runtime.sh .
+          composer install --no-interaction --prefer-dist --no-progress
       - name: Test generated separate inputs against the runtime candidate
         run: vendor/bin/phpunit -c phpunit.xml --filter SeparateInputsTest
       - name: Generate, install and analyse the separate-inputs SDK
         run: |
-          php bin/generate-sdk.php --separate-inputs tests/fixtures/separate-inputs-openapi31.json build/separate-inputs Example\\SeparateSdk example/separate-sdk
-          composer config --working-dir=build/separate-inputs repositories.runtime-candidate vcs https://github.com/sdk-generator/sdk-runtime
-          composer require --working-dir=build/separate-inputs --no-interaction --prefer-dist 'sdk-generator/sdk-runtime:dev-main as 2.1.0'
+          php bin/generate-sdk.php tests/fixtures/separate-inputs-openapi31.json build/separate-inputs Example\\SeparateSdk example/separate-sdk
+          bash ci/use-runtime.sh build/separate-inputs
+          composer install --working-dir=build/separate-inputs --no-interaction --prefer-dist --no-progress
           vendor/bin/phpstan analyse build/separate-inputs/src --level=max --autoload-file=build/separate-inputs/vendor/autoload.php --no-progress --memory-limit=1G
+          php tests/default-inputs-smoke.php build/separate-inputs

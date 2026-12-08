@@ -26,7 +26,7 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/casafari-openapi31.json');
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter(self::SDK_NAMESPACE, 'example/casafari-runtime-sdk'))->emit($contract);
+        $files = (new PhpExecutableEmitter(self::SDK_NAMESPACE, 'example/casafari-runtime-sdk', separateInputs: false))->emit($contract);
         foreach ($files as $relative => $contents) {
             $path = $this->directory . '/' . $relative;
             $parent = dirname($path);

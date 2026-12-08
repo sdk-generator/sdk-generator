@@ -18,7 +18,7 @@ final class EmptyValueGenerationTest extends TestCase
     }
     private static function files(array $document, string $namespace = 'Example\\EmptySdk', bool $strict = true): array
     {
-        return (new PhpExecutableEmitter($namespace, 'example/empty'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
+        return (new PhpExecutableEmitter($namespace, 'example/empty', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
     }
     public static function setUpBeforeClass(): void
     {
@@ -40,7 +40,7 @@ final class EmptyValueGenerationTest extends TestCase
         foreach (['empty-values-openapi30.json','empty-values-swagger2.json'] as $fixture) {
             $document = self::document($fixture);
             $expected = self::files($document);
-            self::assertSame($expected, (new PhpExecutableEmitter('Example\\EmptySdk', 'example/empty'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+            self::assertSame($expected, (new PhpExecutableEmitter('Example\\EmptySdk', 'example/empty', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
             $without = $document;
             $parameters = isset($document['swagger']) ? $without['parameters'] : $without['components']['parameters'];
             foreach ($parameters as &$parameter) {

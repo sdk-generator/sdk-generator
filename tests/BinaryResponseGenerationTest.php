@@ -20,7 +20,7 @@ final class BinaryResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads'))->emit(
+        return (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -40,7 +40,7 @@ final class BinaryResponseGenerationTest extends TestCase
         $files = self::files($document);
         $document['openapi'] = '3.0.3';
         self::assertSame($files, self::files($document));
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads'))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
         self::assertStringContainsString('): \\Psr\\Http\\Message\\ResponseInterface', $files['src/Resources/Download.php']);
         self::assertStringNotContainsString('Responses/', implode('\n', array_keys($files)));

@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class RawMediaGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/raw-media-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/RawMediaAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -23,7 +23,7 @@ final class RawMediaGenerationTest extends TestCase {
     }
     public function testJsonYamlAndOpenApi30GenerateTheSameRawContract(): void {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($files, self::files($document));
         self::assertStringContainsString('public string|\\Psr\\Http\\Message\\StreamInterface $body;', $files['src/PostParams/Binary/ById.php']);
     }

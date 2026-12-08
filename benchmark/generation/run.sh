@@ -15,8 +15,10 @@ measure() {
   local tim="$OUT/logs/$api-$impl-$trial.time"
   mkdir -p "$(dirname "$dest")"
   echo "Measuring $api / $impl / trial $trial"
-  if [[ "$impl" == ours ]]; then
-    /usr/bin/time -f '%e,%U,%S,%M' -o "$tim" php bin/generate-sdk.php "$spec" "$dest" \
+  if [[ "$impl" == ours || "$impl" == legacy ]]; then
+    local -a options=()
+    if [[ "$impl" == legacy ]]; then options+=(--legacy-inputs); fi
+    /usr/bin/time -f '%e,%U,%S,%M' -o "$tim" php bin/generate-sdk.php "${options[@]}" "$spec" "$dest" \
       "Benchmark\\${api}Sdk" "benchmark/$api-sdk" > "$log" 2>&1
   else
     /usr/bin/time -f '%e,%U,%S,%M' -o "$tim" java -Xms64m -Xmx1g -jar "$JAR" generate \
@@ -40,9 +42,11 @@ for trial in 1 2 3; do
   for api in accounts catalog; do
     if (( trial % 2 )); then
       measure "$api" ours "$trial"
+      measure "$api" legacy "$trial"
       measure "$api" openapi "$trial"
     else
       measure "$api" openapi "$trial"
+      measure "$api" legacy "$trial"
       measure "$api" ours "$trial"
     fi
   done

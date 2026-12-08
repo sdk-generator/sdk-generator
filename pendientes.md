@@ -35,7 +35,7 @@ Todos están listados en [benchmark/README.md](benchmark/README.md) con dónde s
 
 Y lo que se sabe de la última sesión:
 - [ ] **Listas de parámetros sin hook:** PHP no permite hook en una propiedad que es un array nativo, así que las reglas de una lista de parámetros (`minItems`) no se comprueban al asignar.
-- [ ] **Construir un DTO JSON con argumentos con nombre:** el constructor de `DTO` sigue siendo `__construct(?object $json = null)` para la hidratación; la construcción habitual asigna propiedades. Los parámetros de query, headers y cookies y los formularios inline ya admiten argumentos con nombre al regenerar con [`--separate-inputs`](docs/SEPARATE_INPUTS.md). Queda decidir si extender esa comodidad a los DTO JSON con un constructor compatible con la hidratación o un método aditivo como `User::of(name: 'Ana')`, y revisar validación y PHPStan max antes de hacerlo. Los SDK publicados necesitan regeneración para adoptar las nuevas entradas.
+- [ ] **Construir un DTO JSON con argumentos con nombre:** el constructor de `DTO` sigue siendo `__construct(?object $json = null)` para la hidratación; la construcción habitual asigna propiedades. Los parámetros de query, headers y cookies y los formularios inline ya admiten argumentos con nombre al regenerar con las [entradas separadas por defecto](docs/SEPARATE_INPUTS.md). Queda decidir si extender esa comodidad a los DTO JSON con un constructor compatible con la hidratación o un método aditivo como `User::of(name: 'Ana')`, y revisar validación y PHPStan max antes de hacerlo. Los SDK publicados necesitan regeneración para adoptar las nuevas entradas.
 - [ ] **Nombres de las clases de error de varios SDKs ya generados:** quien regenere con la 1.14.0 verá las clases de error idénticas compartidas (`Responses/Errors/Status401Response`); el cambio de nombre está documentado en el CHANGELOG.
 
 ## Otros formatos de entrada
@@ -88,4 +88,4 @@ Orden propuesto para los siguientes (2026-12-03), por uso real y por lo que el r
 | 2026-11-24 | Se acepta un `type` repetido junto a un `$ref` y se renombran con sufijo las clases cuyo nombre PHP reserva; DeepL y SendGrid (13 → 46 de 46) se generan, Sendbird con su especificación corregida. Se anota la cobertura medida con especificaciones oficiales. |
 | 2026-11-23 | Se archiva la auditoría de noviembre (desfasada) y se reescribe esta hoja de ruta: solo lo pendiente, más la regla de publicación. |
 
-- Publish the runtime 2.1 candidate before releasing the generator’s separate-inputs mode. Regenerate SDKs explicitly with `--separate-inputs` and review their changed call signatures.
+- Publish the runtime 2.1 candidate before releasing the generator with separate inputs by default, then replace CI's runtime candidate overrides with the published dependency. Regenerate each SDK and migrate its callers; use `--legacy-inputs` when the previous signatures are still needed.

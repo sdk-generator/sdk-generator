@@ -11,6 +11,7 @@ WORK="${WORK:?Set WORK to an empty directory}"; PHP="${PHP:-php}"; COMPOSER_BIN=
 OAG_VERSION=7.26.0; FERN_CLI=5.238.1
 mkdir -p "$WORK" && cd "$WORK"
 install() { (cd "$1" && $COMPOSER_BIN install --no-dev --prefer-dist --no-interaction --no-progress --quiet); }
+install_ours() { bash "$root/ci/use-runtime.sh" "$1"; install "$1"; }
 oag() { # contract, output, package
   java -Xmx3g -jar "$JAR" generate --skip-validate-spec -g php -i "$1" -o "$2" \
     --additional-properties="invokerPackage=OpenAPI\\Client,composerPackageName=$3,library=guzzle,modern=true" \
@@ -36,10 +37,15 @@ page["next"] = "https://pokeapi.co/api/v2/pokemon/?offset=20&limit=20"
 open("answers/list.json", "w").write(json.dumps(page, separators=(",", ":")))
 PY
 
-rm -rf ours oag fern
-(cd "$root" && $COMPOSER_BIN install --no-dev --prefer-dist --no-interaction --no-progress --quiet)
-$PHP "$root/bin/generate-sdk.php" openapi.yml ours PokeApiSDK bench/pokeapi > ours.log
-install ours
+rm -rf ours legacy oag fern
+if [[ ! -f "$root/vendor/autoload.php" ]]; then
+  (cd "$root" && $COMPOSER_BIN install --prefer-dist --no-interaction --no-progress --quiet)
+fi
+for mode in ours legacy; do
+  options=(); [[ "$mode" == legacy ]] && options+=(--legacy-inputs)
+  $PHP "$root/bin/generate-sdk.php" "${options[@]}" openapi.yml "$mode" PokeApiSDK bench/pokeapi > "$mode.log"
+  install_ours "$mode"
+done
 oag openapi.yml oag bench/pokeapi
 
 if [[ -z "${SKIP_FERN:-}" ]]; then
@@ -54,7 +60,7 @@ fi
 
 # The small contract of the validation table (users.yaml), from the three generators, in val/.
 rm -rf val && mkdir -p val
-$PHP "$root/bin/generate-sdk.php" "$here/users.yaml" val/ours Val bench/val > val/ours.log && install val/ours
+$PHP "$root/bin/generate-sdk.php" "$here/users.yaml" val/ours Val bench/val > val/ours.log && install_ours val/ours
 oag "$here/users.yaml" val/oag bench/val
 if [[ -z "${SKIP_FERN:-}" ]]; then
   mkdir -p val/fern && (cd val/fern && FERN_NO_VERSION_REDIRECTION=true fern init --openapi "$here/users.yaml" --organization bench > /dev/null \
@@ -64,9 +70,13 @@ if [[ -z "${SKIP_FERN:-}" ]]; then
 fi
 
 if [[ -z "${SKIP_STRIPE:-}" ]]; then
-  rm -rf stripe stripe-sdk && mkdir -p stripe/ours
+  rm -rf stripe stripe-sdk && mkdir -p stripe
   git clone -q --depth 1 https://github.com/sdk-generator/stripe-sdk stripe-sdk
-  cp -r stripe-sdk/composer.json stripe-sdk/src stripe/ours/ && install stripe/ours
+  for mode in ours legacy; do
+    options=(); [[ "$mode" == legacy ]] && options+=(--legacy-inputs)
+    $PHP "$root/bin/generate-sdk.php" "${options[@]}" stripe-sdk/contract/stripe-spec3.json "stripe/$mode" StripeSDK bench/stripe > "stripe/$mode.log"
+    install_ours "stripe/$mode"
+  done
   oag stripe-sdk/contract/stripe-spec3.json stripe/oag bench/stripe
 fi
 echo "Ready in $WORK"

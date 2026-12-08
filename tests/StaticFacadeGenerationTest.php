@@ -20,7 +20,7 @@ final class StaticFacadeGenerationTest extends TestCase
     {
         $source = (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter('Example\\StaticFacadeSdk', 'example/static-facade-sdk'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\StaticFacadeSdk', 'example/static-facade-sdk', separateInputs: false))->emit($contract);
         foreach ([
             'src/Enums/NewUser/RoleEnum.php', 'src/Enums/User/RoleEnum.php',
             'src/Collections/StringCollection.php', 'src/DTOs/Profile.php',

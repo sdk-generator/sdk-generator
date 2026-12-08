@@ -31,7 +31,7 @@ final class QueryObjectGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -52,7 +52,7 @@ final class QueryObjectGenerationTest extends TestCase
         self::assertStringNotContainsString('OPERATION_BODY', $expected['src/GetParams/Items.php']);
         self::assertStringContainsString('$queryBody;', $expected['src/PostParams/Items.php']);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query'))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query', separateInputs: false))->emit($contract));
         $document['openapi'] = '3.0.3';
         self::assertSame($expected, self::files($document));
     }
@@ -63,7 +63,7 @@ final class QueryObjectGenerationTest extends TestCase
         $document['components']['schemas']['Filter']['type'] = ['object', 'null'];
         $document['paths']['/items']['get']['parameters'][0]['required'] = true;
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        foreach ((new PhpExecutableEmitter('Example\\NullableDeepQuery', 'example/nullable-query'))->emit($contract) as $path => $source) {
+        foreach ((new PhpExecutableEmitter('Example\\NullableDeepQuery', 'example/nullable-query', separateInputs: false))->emit($contract) as $path => $source) {
             if (str_ends_with($path, '.php')) {
                 eval(substr($source, strlen('<?php')));
             }

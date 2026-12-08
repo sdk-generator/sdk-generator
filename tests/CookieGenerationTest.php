@@ -17,7 +17,7 @@ final class CookieGenerationTest extends TestCase
     }
     private static function files(array $document, bool $strict = true): array
     {
-        return (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies'))->emit(
+        return (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict)
         );
     }
@@ -38,7 +38,7 @@ final class CookieGenerationTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)
         ));
         $document['openapi'] = '3.0.4';

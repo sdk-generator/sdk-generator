@@ -71,7 +71,7 @@ final readonly class PhpOperationRequestEmitter
         );
     }
 
-    public function emitExecutable(ApiContract $contract, bool $separateInputs = false): array
+    public function emitExecutable(ApiContract $contract, bool $separateInputs = true): array
     {
         $files = [];
         $relaxedPaths = [];

@@ -86,7 +86,7 @@ final class OperationEnvelopeTest extends TestCase
             ]],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        return (new PhpExecutableEmitter('Example\\EnvelopeSDK', 'example/envelope-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\EnvelopeSDK', 'example/envelope-sdk', separateInputs: false))->emit($contract);
     }
 
     public function testReusableSchemaAndOperationEnvelopesHaveDistinctNamespacesAndSingleBase(): void

@@ -20,7 +20,7 @@ final class StatusResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
+        return (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -44,7 +44,7 @@ final class StatusResponseGenerationTest extends TestCase
     public function testVersionsJsonYamlNativeSignaturesAndDistinctInlineStatusNames(): void
     {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -87,7 +87,7 @@ final class StatusResponseGenerationTest extends TestCase
         }
         $swagger = json_decode(str_replace('#/components/schemas/', '#/definitions/', json_encode($swagger, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(self::files($document), self::files($swagger));
-        self::assertSame(self::files($document), (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
+        self::assertSame(self::files($document), (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($swagger, 40), strict: true)));
     }
     public function testResponseSerializationAndMutationsRetainInheritedRules(): void

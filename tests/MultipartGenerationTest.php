@@ -31,7 +31,7 @@ final class MultipartGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -55,7 +55,7 @@ final class MultipartGenerationTest extends TestCase
         $document['paths']['/items']['post']['requestBody']['content']['multipart/form-data']['encoding']['ids'] = ['style' => 'form', 'explode' => true, 'allowReserved' => false];
         self::assertSame($expected, self::files($document));
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart'))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart', separateInputs: false))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];

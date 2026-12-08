@@ -12,12 +12,12 @@ final class DelimitedParameterGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/delimited-parameters-swagger2.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\DelimitedSdk', 'example/delimited'))->emit(
+        return (new PhpExecutableEmitter('Example\\DelimitedSdk', 'example/delimited', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public function testJsonYamlAliasesAndLocationMetadata(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DelimitedSdk', 'example/delimited'))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DelimitedSdk', 'example/delimited', separateInputs: false))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $resource = $expected['src/Resources/Items/BySpaces/ByTabs.php'];
         foreach (["'spaces' => 'ssv'", "'tabs' => 'tsv'", "'pipes' => 'pipes'", "'X-Spaces' => 'ssv'", "'X-Tabs' => 'tsv'", "'X-Pipes' => 'pipes'"] as $metadata) {

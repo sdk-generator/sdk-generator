@@ -1,10 +1,12 @@
 # Separate operation inputs
 
-Generate this API with `--separate-inputs`, or pass `separateInputs: true` to `PhpExecutableEmitter`. This mode requires runtime `^2.1.0`. It changes generated call signatures, so regenerate and migrate each SDK explicitly.
+Body, query, header and cookie arguments are separate by default, both in the CLI and in `PhpExecutableEmitter`. Generated SDKs require runtime `^2.1.0`. Regenerating an SDK that used combined parameter objects changes its call signatures, so migrate its callers explicitly.
 
 ```sh
-php bin/generate-sdk.php --separate-inputs contract.json output StripeSDK example/stripe-sdk
+php bin/generate-sdk.php contract.json output StripeSDK example/stripe-sdk
 ```
+
+Use `--legacy-inputs` (or `separateInputs: false` in the PHP emitters) to retain the previous combined input signatures, `GetParams`/`PostParams` classes and inline `Requests` bodies. Legacy output requires runtime `^2.0.0`. `--separate-inputs` remains a compatible explicit spelling of the default; combining it with `--legacy-inputs` is an error regardless of flag order. This option affects generation, not how an already generated SDK runs.
 
 ## Where generated objects live
 

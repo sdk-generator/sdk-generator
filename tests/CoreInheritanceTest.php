@@ -19,7 +19,7 @@ final class CoreInheritanceTest extends TestCase
         $json = file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         self::assertIsString($json);
         $contract = (new SpecificationNormalizer())->fromJson($json);
-        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -129,7 +129,7 @@ final class CoreInheritanceTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/typed-collections-openapi31.json');
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk', separateInputs: false))->emit($contract);
         foreach ([
             'src/Enums/Bundle/RolesEnum.php',
             'src/Collections/Bundle/EntriesCollection.php',

@@ -31,7 +31,7 @@ final class QueryArrayGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\QueryLists', 'example/query-lists'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\QueryLists', 'example/query-lists', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void

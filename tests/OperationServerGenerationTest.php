@@ -20,7 +20,7 @@ final class OperationServerGenerationTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         $contract = (new SpecificationNormalizer())->fromJson(self::source(), strict: true);
-        $files = (new PhpExecutableEmitter('Example\\OperationServers', 'example/operation-servers'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\OperationServers', 'example/operation-servers', separateInputs: false))->emit($contract);
         spl_autoload_register(static function (string $class) use ($files): void {
             $prefix = 'Example\\OperationServers\\';
             if (str_starts_with($class, $prefix)) {

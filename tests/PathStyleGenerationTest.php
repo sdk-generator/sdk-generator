@@ -17,7 +17,7 @@ final class PathStyleGenerationTest extends TestCase
     }
     private static function files(array $d): array
     {
-        return(new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles'))->emit((new SpecificationNormalizer())->fromJson(json_encode($d, JSON_THROW_ON_ERROR), strict:true));
+        return(new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($d, JSON_THROW_ON_ERROR), strict:true));
     }
     public static function setUpBeforeClass(): void
     {
@@ -36,7 +36,7 @@ final class PathStyleGenerationTest extends TestCase
     {
         $d = self::document();
         $expected = self::files($d);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($d, 40), strict:true)));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($d, 40), strict:true)));
         $d['openapi'] = '3.0.3';
         self::assertSame($expected, self::files($d));
         foreach (['label','matrix'] as $style) {

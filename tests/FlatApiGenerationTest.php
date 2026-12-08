@@ -14,7 +14,7 @@ final class FlatApiGenerationTest extends TestCase
     {
         $json = (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson($json);
-        return (new PhpExecutableEmitter('Example\\FlatSdk', 'example/flat-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\FlatSdk', 'example/flat-sdk', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -113,7 +113,7 @@ final class FlatApiGenerationTest extends TestCase
         unset($spec['paths']['/users/{id}']);
         $spec['paths']['/user/{num}'] = ['get' => $get];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\NoIdSdk', 'example/no-id-sdk'))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NoIdSdk', 'example/no-id-sdk', separateInputs: false))->emit($contract);
 
         self::assertStringContainsString('public static function getByNum(int $num', $files['src/User.php']);
         self::assertStringNotContainsString('getById', $files['src/User.php']);

@@ -21,7 +21,7 @@ final class PhpContractEmitterTest extends TestCase
     /** @return array<string, string> */
     private function generated(string $format = 'accounts-swagger2.json'): array
     {
-        return (new PhpContractEmitter('Example\\AccountsSdk', 'example/accounts-sdk'))
+        return (new PhpContractEmitter('Example\\AccountsSdk', 'example/accounts-sdk', separateInputs: false))
             ->emit($this->contract($format));
     }
 
@@ -95,7 +95,7 @@ final class PhpContractEmitterTest extends TestCase
         $data = json_decode($this->generated()['composer.json'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('example/accounts-sdk', $data['name']);
         self::assertSame('^8.4', $data['require']['php']);
-        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::RUNTIME_CONSTRAINT, $data['require']['sdk-generator/sdk-runtime']);
+        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::LEGACY_RUNTIME_CONSTRAINT, $data['require']['sdk-generator/sdk-runtime']);
         self::assertSame('src/', $data['autoload']['psr-4']['Example\\AccountsSdk\\']);
         self::assertArrayNotHasKey('version', $data);
     }
@@ -171,7 +171,7 @@ final class PhpContractEmitterTest extends TestCase
         $raw['paths']['/users']['post']['requestBody']['content']['application/json']['schema']['$ref']
             = '#/components/schemas/User';
         $modified = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpContractEmitter('Example\\BothRoles', 'example/both-roles'))->emit($modified);
+        $files = (new PhpContractEmitter('Example\\BothRoles', 'example/both-roles', separateInputs: false))->emit($modified);
         self::assertStringContainsString(
             'final class User extends \\SDKGenerator\\Runtime\\DTO',
             $files['src/DTOs/User.php'],
@@ -196,7 +196,7 @@ final class PhpContractEmitterTest extends TestCase
         );
         $raw['components']['schemas']['User']['properties']['not-valid-name'] = ['type' => 'string'];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpContractEmitter())->emit($contract);
+        $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString('public string $notValidName;', $files['src/DTOs/User.php']);
         self::assertStringContainsString("'not-valid-name' => 'notValidName'", $files['src/DTOs/User.php']);
@@ -212,7 +212,7 @@ final class PhpContractEmitterTest extends TestCase
         );
         $raw['components']['schemas']['User']['properties']['role']['enum'][] = 'class';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpContractEmitter())->emit($contract);
+        $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString("case Class_ = 'class';", $files['src/Enums/User/RoleEnum.php']);
     }
@@ -228,7 +228,7 @@ final class PhpContractEmitterTest extends TestCase
         $raw['components']['schemas']['User']['properties']['role']['enum'][] = 'a';
         $raw['components']['schemas']['User']['properties']['role']['enum'][] = 'a+';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpContractEmitter())->emit($contract);
+        $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString("case A = 'a';", $files['src/Enums/User/RoleEnum.php']);
         self::assertStringContainsString("case A2 = 'a+';", $files['src/Enums/User/RoleEnum.php']);
@@ -247,7 +247,7 @@ final class PhpContractEmitterTest extends TestCase
             'enum' => ['active', 'new'],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpContractEmitter())->emit($contract);
+        $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString("case New_ = 'new';", $files['src/Enums/UserStatus.php']);
     }
@@ -263,7 +263,7 @@ final class PhpContractEmitterTest extends TestCase
         $raw['components']['schemas']['UserId'] = ['type' => 'integer'];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
 
-        $files = (new PhpContractEmitter())->emit($contract);
+        $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
         self::assertArrayNotHasKey('src/DTOs/UserId.php', $files);
     }
 }

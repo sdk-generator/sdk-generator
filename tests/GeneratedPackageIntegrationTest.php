@@ -91,7 +91,7 @@ $fake = new class implements \SDKGenerator\Runtime\Transport\TransportInterface 
     }
 };
 $client = \Acme\PublicSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $fake));
-$user = $client->resource(\Acme\PublicSdk\Resources\Users::class)->getById(88, new \Acme\PublicSdk\GetParams\Users\ById((object) ['verbose' => true]));
+$user = $client->resource(\Acme\PublicSdk\Resources\Users::class)->getById(88, new \Acme\PublicSdk\Params\Query\Users\ById\Get(verbose: true));
 if (!$user instanceof \Acme\PublicSdk\DTOs\User
     || $user->role !== \Acme\PublicSdk\Enums\User\RoleEnum::Viewer
     || $user->profile->city !== 'Bilbao'
@@ -111,6 +111,45 @@ PHP;
         exec($external . ' 2>&1', $lines, $result);
         self::assertSame(0, $result, implode("\n", $lines));
         self::assertContains('GENERATED_CONSUMER_OK', $lines);
+    }
+
+    public function testCliDefaultsToSeparateInputsAndSupportsExplicitLegacyInputs(): void
+    {
+        $fixture = __DIR__ . '/fixtures/separate-inputs-openapi31.json';
+        foreach (['default' => [], 'explicit' => ['--separate-inputs'], 'legacy' => ['--legacy-inputs']] as $mode => $flags) {
+            $dest = $this->directory . '/' . $mode;
+            $command = implode(' ', array_map('escapeshellarg', [
+                PHP_BINARY, dirname(__DIR__) . '/bin/generate-sdk.php', ...$flags,
+                $fixture, $dest, 'Example\\Inputs', 'example/inputs',
+            ]));
+            $output = [];
+            exec($command . ' 2>&1', $output, $exit);
+            self::assertSame(0, $exit, implode("\n", $output));
+            $manifest = json_decode(file_get_contents($dest . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($mode === 'legacy' ? '^2.0.0' : '^2.1.0', $manifest['require']['sdk-generator/sdk-runtime']);
+            self::assertFileExists($dest . ($mode === 'legacy' ? '/src/GetParams/V1/Customers.php' : '/src/Params/Query/V1/Customers/Get.php'));
+            self::assertFileDoesNotExist($dest . ($mode === 'legacy' ? '/src/Params/Query/V1/Customers/Get.php' : '/src/GetParams/V1/Customers.php'));
+        }
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory . '/default', \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $relative = substr($file->getPathname(), strlen($this->directory . '/default/'));
+            self::assertSame(file_get_contents($file->getPathname()), file_get_contents($this->directory . '/explicit/' . $relative));
+        }
+    }
+
+    public function testCliRefusesContradictoryInputFlagsBeforeWritingFiles(): void
+    {
+        foreach ([['--legacy-inputs', '--separate-inputs'], ['--separate-inputs', '--legacy-inputs']] as $flags) {
+            $dest = $this->directory . '/conflict';
+            $command = implode(' ', array_map('escapeshellarg', [
+                PHP_BINARY, dirname(__DIR__) . '/bin/generate-sdk.php', ...$flags,
+                __DIR__ . '/fixtures/accounts-openapi31.json', $dest, 'example/conflict',
+            ]));
+            $output = [];
+            exec($command . ' 2>&1', $output, $exit);
+            self::assertSame(2, $exit);
+            self::assertStringContainsString('cannot be combined', implode("\n", $output));
+            self::assertDirectoryDoesNotExist($dest);
+        }
     }
 
     public function testComposerInstalledBinaryUsesTheConsumerAutoloader(): void

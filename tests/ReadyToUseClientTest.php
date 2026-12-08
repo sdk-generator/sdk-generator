@@ -21,7 +21,7 @@ final class ReadyToUseClientTest extends TestCase
     {
         $json = file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson((string) $json);
-        return (new PhpExecutableEmitter('Example\\ReadySdk', 'example/ready-sdk'))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\ReadySdk', 'example/ready-sdk', separateInputs: false))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -58,7 +58,7 @@ final class ReadyToUseClientTest extends TestCase
             self::assertDoesNotMatchRegularExpression('#^src/(Core|Transport|Support)/#', $path);
         }
         $meta = json_decode($files['composer.json'], true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::RUNTIME_CONSTRAINT, $meta['require']['sdk-generator/sdk-runtime']);
+        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::LEGACY_RUNTIME_CONSTRAINT, $meta['require']['sdk-generator/sdk-runtime']);
         self::assertSame(['sdk-generator/sdk-runtime', 'php'], array_keys($meta['require']));
     }
 
