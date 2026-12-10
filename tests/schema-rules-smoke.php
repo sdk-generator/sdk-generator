@@ -21,9 +21,9 @@ try {
     // The answer is trusted: a value outside the rules of its schema is returned as it came.
     if ($client->resource(\Example\SchemaRulesSdk\Resources\ScalarBad::class)->get() !== 0.31) { throw new RuntimeException('A scalar answer outside its rules was not read.'); }
     $collection = $client->resource(\Example\SchemaRulesSdk\Resources\Collection::class)->get();
-    if ((string) $collection !== '[1,2]') { throw new RuntimeException('Wrong collection shape.'); }
-    $collection[] = 1;
-    try { $collection->validateForMode(); throw new RuntimeException('Duplicate collection mutation accepted.'); } catch (UnexpectedValueException) {}
+    if (!$collection instanceof \TypedArray\IntegerArray || json_encode($collection) !== '[1,2]') { throw new RuntimeException('Wrong collection shape.'); }
+    // The rules of a list that is the whole answer (minItems, uniqueItems) are the operation's; the list itself checks its type.
+    try { $collection[] = 'three'; throw new RuntimeException('A string was added to a list of integers.'); } catch (TypeError) {}
     $result->profile['second'] = 2;
     try { $result->validateForResponse(); throw new RuntimeException('Map count mutation accepted.'); } catch (UnexpectedValueException) {}
     try { $params->body->tag = 8; $resource->post($params); throw new RuntimeException('Const mutation reached HTTP.'); } catch (UnexpectedValueException) {}

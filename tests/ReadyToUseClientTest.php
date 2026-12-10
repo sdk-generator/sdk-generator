@@ -30,7 +30,7 @@ final class ReadyToUseClientTest extends TestCase
         foreach ([
             'src/Enums/NewUser/RoleEnum.php',
             'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/Profile.php', 'src/GetParams/Users/ById.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php',
@@ -59,7 +59,7 @@ final class ReadyToUseClientTest extends TestCase
         }
         $meta = json_decode($files['composer.json'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::LEGACY_RUNTIME_CONSTRAINT, $meta['require']['sdk-generator/sdk-runtime']);
-        self::assertSame(['sdk-generator/sdk-runtime', 'php'], array_keys($meta['require']));
+        self::assertSame(['sdk-generator/sdk-runtime', 'sdk-generator/typed-array', 'php'], array_keys($meta['require']));
     }
 
     public function testDefaultFactoryConstructsGuzzleAutomaticallyWithoutNetwork(): void

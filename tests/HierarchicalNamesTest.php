@@ -126,10 +126,7 @@ final class HierarchicalNamesTest extends TestCase
             'src/Enums/Casafari/Crm/Api/Dtos/Agency/AgencyDto/StatusEnum.php',
             $files,
         );
-        self::assertArrayHasKey(
-            'src/Collections/StringCollection.php',
-            $files,
-        );
+        self::assertArrayNotHasKey('src/Collections/StringCollection.php', $files);
         self::assertStringContainsString(
             '\CasafariCrmApi\DTOs\Casafari\Crm\Api\Dtos\Agency\AgencyDto $payload',
             $files['src/Resources/Agencies.php'],
@@ -147,7 +144,6 @@ final class HierarchicalNamesTest extends TestCase
         $files = $this->generate();
         foreach ([
             'src/Enums/Casafari/Crm/Api/Dtos/Agency/AgencyDto/StatusEnum.php',
-            'src/Collections/StringCollection.php',
             'src/DTOs/Casafari/Crm/Api/Dtos/User/UserDto.php',
             'src/DTOs/Casafari/Crm/Api/Dtos/Agency/AgencyDto.php',
             'src/Client.php',

@@ -141,7 +141,7 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
 
         $feeds = $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\GetParams\Api\V1\ListingAlerts\Feeds((object) ['filter' => true, 'only_self' => false]));
 
-        self::assertInstanceOf(\SDKGenerator\Runtime\TypedArray::class, $feeds);
+        self::assertInstanceOf(\TypedArray\TypedArray::class, $feeds);
         self::assertCount(1, $feeds);
         self::assertInstanceOf(\CasafariRuntimeSdk\DTOs\Api\AlertsFeedV1::class, $feeds[0]);
         self::assertSame(43, $feeds[0]->id);

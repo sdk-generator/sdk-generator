@@ -76,7 +76,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         );
         self::assertSame([], array_values($errors));
         $all = implode("\n", self::files());
-        self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\TypedArray', $all);
+        self::assertStringContainsString('extends \\TypedArray\\TypedArray', $all);
         self::assertMatchesRegularExpression('/function post\(\\\\Example\\\\SwaggerReal\\\\Collections\\\\\w+ \$payload\): void/', $all);
     }
 

@@ -14,7 +14,7 @@ try {
         catch (\SDKGenerator\Runtime\ApiException $error) {
             if ($error->getCode() !== $status || $error->getPrevious() !== null) { throw new RuntimeException('HTTP status or valid error decoding changed.'); }
             $value = $error->payload;
-            if ($value instanceof \SDKGenerator\Runtime\TypedArray || $value instanceof \SDKGenerator\Runtime\Map) { $value = iterator_to_array($value); }
+            if ($value instanceof \TypedArray\TypedArray || $value instanceof \SDKGenerator\Runtime\Map) { $value = iterator_to_array($value); }
             elseif ($value instanceof \BackedEnum) { $value = $value->value; }
             elseif ($value instanceof \SDKGenerator\Runtime\AnyOf) { $value = $value->matchedVariants()[0]; }
             elseif ($value instanceof \SDKGenerator\Runtime\DTO) { $dto = $value; $value = (array) $value->jsonSerializeForResponse(); }

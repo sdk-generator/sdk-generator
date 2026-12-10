@@ -12,7 +12,7 @@ use SDKGenerator\Runtime\ApiException;
 use SDKGenerator\Runtime\Security\SecurityCredentials;
 use Example\PetstoreV2\Client;
 use Example\PetstoreV2\Collections\InputBodyCollection;
-use Example\PetstoreV2\Collections\StringCollection;
+use TypedArray\StringArray;
 use Example\PetstoreV2\Configuration;
 use Example\PetstoreV2\DTOs\Pet;
 use Example\PetstoreV2\DTOs\User;
@@ -41,7 +41,7 @@ $id = random_int(900_000_000, 999_999_999);
 $pet = new Pet();
 $pet->id = $id;
 $pet->name = 'sdk-generator-live-' . $id;
-$pet->photoUrls = new StringCollection(['https://example.com/p.png']);
+$pet->photoUrls = new StringArray(['https://example.com/p.png']);
 $pet->status = StatusEnum::Available;
 
 $pets = $client->resource(PetResource::class);

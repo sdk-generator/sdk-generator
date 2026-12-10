@@ -161,8 +161,8 @@ final class RealWorldPatternsTest extends TestCase
         ]));
         $alerts = implode("\n", array_filter($files, static fn (string $p): bool => str_ends_with($p, 'DTOs/Alerts.php'), ARRAY_FILTER_USE_KEY));
         self::assertStringNotContainsString(' extends \\Example', $alerts);
-        $list = implode("\n", array_filter($files, static fn (string $p): bool => str_contains($p, 'Collections/Alerts/'), ARRAY_FILTER_USE_KEY));
-        self::assertStringContainsString('AlertFeature', $list);
+        // The list of the subtype lives where the subtype does, under Collections.
+        self::assertMatchesRegularExpression('/expected_type = \\\\Example\\\\Real\d+\\\\DTOs\\\\AlertFeature::class/', self::file($files, 'Collections/AlertFeatureArray.php'));
     }
 
     public function testAnImageResponseOfAMediaRangeIsReturnedAsBytes(): void
@@ -245,7 +245,7 @@ final class RealWorldPatternsTest extends TestCase
         self::assertMatchesRegularExpression('/public \\\\Example\\\\Real\d+\\\\DTOs\\\\Alert \$properties;/', $item);
         self::assertMatchesRegularExpression('/public \??\\\\Example\\\\Real\d+\\\\DTOs\\\\GeoJson\\\\Geometry \$geometry;/', $item);
         self::assertStringContainsString('public string $id;', $item);
-        self::assertMatchesRegularExpression('/expected_type = \\\\Example\\\\Real\d+\\\\DTOs\\\\AlertCollectionGeoJson\\\\FeaturesDTO::class/', self::file($files, 'Collections/AlertCollectionGeoJson/FeaturesCollection.php'));
+        self::assertMatchesRegularExpression('/expected_type = \\\\Example\\\\Real\d+\\\\DTOs\\\\AlertCollectionGeoJson\\\\FeaturesDTO::class/', self::file($files, 'Collections/AlertCollectionGeoJson/FeaturesArray.php'));
     }
 
     public function testAnExtensionThatListsItemsAsAnAllOfOfTheListedModelRefinesIt(): void

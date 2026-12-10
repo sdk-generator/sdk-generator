@@ -153,7 +153,7 @@ final class MultipartGenerationTest extends TestCase
             $params->body->ids[] = 0;
             $items->post($params);
             self::fail('Invalid list mutation accepted.');
-        } catch (\UnexpectedValueException) {
+        } catch (\TypedArray\RuleViolation) {
             self::assertSame([], $transport->calls);
         }
         $this->expectException(\UnexpectedValueException::class);

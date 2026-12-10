@@ -153,7 +153,7 @@ final class FormGenerationTest extends TestCase
             $params->body->ids[] = 0;
             $client->resource(\Example\Forms\Resources\Items::class)->post($params);
             self::fail('Invalid form mutation accepted.');
-        } catch (\UnexpectedValueException) {
+        } catch (\TypedArray\RuleViolation) {
             self::assertSame([], $transport->calls);
         }
         try {

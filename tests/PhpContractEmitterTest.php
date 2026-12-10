@@ -36,7 +36,7 @@ final class PhpContractEmitterTest extends TestCase
             'src/Api/OperationCatalog.php',
             'src/Api/Operations.php',
             'src/Api/Requests/GetUserRequest.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/NewUser.php',
             'src/DTOs/Profile.php',
             'src/DTOs/User.php',
@@ -63,12 +63,11 @@ final class PhpContractEmitterTest extends TestCase
         self::assertStringContainsString('public ?string $nickname;', $user);
         self::assertStringContainsString('public \\Example\\AccountsSdk\\DTOs\\Profile $profile;', $user);
         self::assertStringContainsString('public \\Example\\AccountsSdk\\Enums\\User\\RoleEnum $role;', $user);
-        self::assertStringContainsString('public \\Example\\AccountsSdk\\Collections\\StringCollection $labels;', $user);
-        self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\TypedArray', $files['src/Collections/StringCollection.php']);
+        self::assertStringContainsString('public \\TypedArray\\StringArray $labels;', $user);
+        self::assertArrayNotHasKey('src/Collections/StringCollection.php', $files, 'a list of strings without rules is the library class');
         self::assertStringNotContainsString('= null;', $user);
         self::assertStringContainsString("case Admin = 'admin';", $files['src/Enums/User/RoleEnum.php']);
         self::assertStringContainsString("case Viewer = 'viewer';", $files['src/Enums/User/RoleEnum.php']);
-        self::assertStringContainsString("protected string \$expected_type = 'string';", $files['src/Collections/StringCollection.php']);
     }
 
     public function testGeneratedEndpointContractsExposeTypedArgumentsAndRoutes(): void

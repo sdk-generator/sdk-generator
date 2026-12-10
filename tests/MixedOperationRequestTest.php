@@ -34,7 +34,7 @@ final class MixedOperationRequestTest extends TestCase
         foreach ([
             'src/Enums/NewUser/RoleEnum.php',
             'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php', 'src/PostParams/Groups/ByGroup/Users.php',
             'src/DTOs/User.php',

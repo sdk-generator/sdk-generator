@@ -59,7 +59,7 @@ final class DtoValidationTest extends TestCase
         $files = self::generated();
         foreach ([
             'src/Enums/NewUser/RoleEnum.php', 'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/Profile.php', 'src/DTOs/NewUser.php', 'src/DTOs/User.php',
             'src/Client.php', 'src/Resources/Users.php',
             
@@ -269,10 +269,10 @@ final class DtoValidationTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
         $files = (new PhpExecutableEmitter('Example\\UnsupportedSdk', 'example/unsupported-sdk'))->emit($contract);
         self::assertStringContainsString(
-            'protected const array ITEM_VALIDATION',
-            $files['src/Collections/User/LabelsCollection.php'],
+            'protected array $item_rules',
+            $files['src/Collections/StringMinLength2Array.php'],
         );
-        self::assertStringContainsString("'minLength' => 2", $files['src/Collections/User/LabelsCollection.php']);
+        self::assertStringContainsString("'minLength' => 2", $files['src/Collections/StringMinLength2Array.php']);
     }
 
     public function testPhpLiteralUsesSquareBracketsForNestedArrays(): void

@@ -29,7 +29,7 @@ final class PhpExecutableEmitterTest extends TestCase
         foreach ([
             'src/Enums/NewUser/RoleEnum.php',
             'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php',
@@ -178,11 +178,11 @@ final class PhpExecutableEmitterTest extends TestCase
             separateInputs: false,
         ))->emit($contract);
 
-        self::assertArrayHasKey('src/Collections/Users/ById/Get/UsersByIdCollection.php', $files);
+        self::assertArrayHasKey('src/Collections/Responses/Users/ById/Get/UsersByIdResponseArray.php', $files);
         self::assertArrayHasKey('src/Responses/Users/ById/Get/UsersByIdResponse.php', $files);
         self::assertArrayHasKey('src/Responses/Errors/Users/ById/GetStatus404Response.php', $files);
         self::assertStringContainsString(
-            '): ?\\Example\\InlineResponseSdk\\Collections\\Users\\ById\\Get\\UsersByIdCollection',
+            '): ?\\Example\\InlineResponseSdk\\Collections\\Responses\\Users\\ById\\Get\\UsersByIdResponseArray',
             $files['src/Resources/Users.php'],
         );
         self::assertStringContainsString('    204,', $files['src/Resources/Users.php']);
@@ -192,16 +192,16 @@ final class PhpExecutableEmitterTest extends TestCase
 
         foreach ([
             'src/Responses/Users/ById/Get/UsersByIdResponse.php',
-            'src/Collections/Users/ById/Get/UsersByIdCollection.php',
+            'src/Collections/Responses/Users/ById/Get/UsersByIdResponseArray.php',
             'src/Responses/Errors/Users/ById/GetStatus404Response.php',
         ] as $file) {
             eval(substr($files[$file], strlen('<?php')));
         }
         $response = \SDKGenerator\Runtime\JsonHydrator::decode(
             '[{"id":7,"name":"Ada"}]',
-            \Example\InlineResponseSdk\Collections\Users\ById\Get\UsersByIdCollection::class,
+            \Example\InlineResponseSdk\Collections\Responses\Users\ById\Get\UsersByIdResponseArray::class,
         );
-        self::assertInstanceOf(\Example\InlineResponseSdk\Collections\Users\ById\Get\UsersByIdCollection::class, $response);
+        self::assertInstanceOf(\Example\InlineResponseSdk\Collections\Responses\Users\ById\Get\UsersByIdResponseArray::class, $response);
         self::assertInstanceOf(
             \Example\InlineResponseSdk\Responses\Users\ById\Get\UsersByIdResponse::class,
             $response->getArrayCopy()[0],
@@ -274,7 +274,7 @@ final class PhpExecutableEmitterTest extends TestCase
         self::assertSame('Madrid', $user->profile->city);
         self::assertSame(3, $user->profile->visits);
         self::assertSame(\Example\ExecutableSdk\Enums\User\RoleEnum::Admin, $user->role);
-        self::assertInstanceOf(\Example\ExecutableSdk\Collections\StringCollection::class, $user->labels);
+        self::assertInstanceOf(\TypedArray\StringArray::class, $user->labels);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
         self::assertFalse(isset($user->nickname));
         self::assertSame('GET', $fake->calls[0]['method']);

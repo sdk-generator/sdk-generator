@@ -34,7 +34,7 @@ final class SchemaRulesGenerationTest extends TestCase {
         self::assertStringContainsString('MODEL_VALIDATION', $files['src/DTOs/Record.php']);
         self::assertStringContainsString('MAP_VALIDATION', $files['src/DTOs/Profile.php']);
         self::assertStringContainsString('responseValidation', $files['src/Resources/Scalar.php']);
-        self::assertStringContainsString('COLLECTION_VALIDATION', implode('', $files));
+        self::assertStringNotContainsString('COLLECTION_VALIDATION', implode('', $files), 'list rules are rules of the property');
         self::assertStringContainsString('case Value1 = 1;', $files['src/Enums/NumericStatus.php']);
         self::assertStringContainsString('case Value2 = 2;', $files['src/Enums/NumericStatus.php']);
         self::assertStringNotContainsString('case Value0', $files['src/Enums/NumericStatus.php']);

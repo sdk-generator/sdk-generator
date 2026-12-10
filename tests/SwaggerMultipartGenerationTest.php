@@ -130,7 +130,7 @@ final class SwaggerMultipartGenerationTest extends TestCase
         try {
             $params->body->ids[] = 0; // a typed collection checks its items when you change it
             self::fail('Invalid list item accepted.');
-        } catch (\UnexpectedValueException) {
+        } catch (\TypedArray\RuleViolation) {
             self::assertCount(1, $transport->calls);
         }
         $items->post($params);

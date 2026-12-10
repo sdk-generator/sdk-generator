@@ -25,6 +25,8 @@ final class PhpContractEmitter
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
     public const RUNTIME_CONSTRAINT = '^2.1.0';
     public const LEGACY_RUNTIME_CONSTRAINT = '^2.0.0';
+    /** Generated collections extend typed-array's classes directly, so the SDK requires it itself. */
+    public const TYPED_ARRAY_CONSTRAINT = '^1.5.0';
     public const NATIVE_OBJECT = '\\stdClass';
     private ?PhpModelNameResolver $modelNames = null;
     /** @var array<string, ModelDefinition> */
@@ -78,6 +80,8 @@ final class PhpContractEmitter
     private array $routeParameterEnums = [];
     /** @var array<string, string> Collection item type and rules => generated FQCN. */
     private array $collectionTypes = [];
+    /** @var array<string, true> Paths taken by generated list classes, lowercased. */
+    private array $collectionPaths = [];
     /** @var array<int,true> Body schema identities requiring native multipart file lists. */
     private array $multipartSchemas = [];
     private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
@@ -150,6 +154,7 @@ final class PhpContractEmitter
         $this->operationParameterEnums = [];
         $this->routeParameterEnums = [];
         $this->collectionTypes = [];
+        $this->collectionPaths = [];
         foreach ($contract->models as $model) {
             $this->modelDefinitions[$model->name] = $model;
         }
@@ -235,7 +240,7 @@ final class PhpContractEmitter
             'name' => $this->packageName,
             'description' => 'Contract-generated PHP SDK built on the shared sdk-generator/sdk-runtime.',
             'type' => 'library',
-            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? self::RUNTIME_CONSTRAINT : self::LEGACY_RUNTIME_CONSTRAINT, 'php' => '^8.4'],
+            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? self::RUNTIME_CONSTRAINT : self::LEGACY_RUNTIME_CONSTRAINT, 'sdk-generator/typed-array' => self::TYPED_ARRAY_CONSTRAINT, 'php' => '^8.4'],
             'autoload' => ['psr-4' => [$this->namespace . '\\' => 'src/']],
         ];
         $files['composer.json'] = json_encode(
@@ -404,7 +409,7 @@ final class PhpContractEmitter
                     }
                 }
             }
-            $propertyValidation = $originalSchema->validation;
+            $propertyValidation = $fileList ? $originalSchema->validation : $this->withItemRulesOnProperty($propertySchema, $originalSchema->validation);
             if ($fileList) {
                 $propertyValidation['items'] = ['type' => 'binary', 'rules' => []];
             }
@@ -527,10 +532,12 @@ final class PhpContractEmitter
         } elseif (($backing = $this->enumBacking($schema)) !== null) {
             $accepted = 'is_' . $backing . '($value)';
             $converted = $name . '::from($value)';
-        } elseif (($itemTest = $this->scalarItemTest($schema)) !== null && $name !== 'array') {
-            // A list whose items are all of the declared scalar type is wrapped as it is.
-            $accepted = 'is_array($value) && array_is_list($value) && array_all($value, static fn (mixed $item): bool => ' . $itemTest . ')';
-            $converted = 'new ' . $name . '($value)';
+        } elseif (($itemType = $this->scalarItemType($schema)) !== null && $name !== 'array') {
+            // A list whose items are all of the declared scalar type is wrapped as it is; the runtime says whether it is one.
+            $list = '\\SDKGenerator\\Runtime\\Hydrator::scalars($value, ' . $name . "::class, '$itemType')";
+            $set = '($list = ' . $list . ') !== null ? $this->' . $propertyName . ' = $list : parent::assignMember($name, $value)';
+            return '            ' . PhpLiteral::export($wireName) . ' => '
+                . ($nullable ? '$value === null ? $this->' . $propertyName . ' = null : (' . $set . ')' : $set) . ',';
         } elseif (($itemClass = $this->plainModelItemClass($schema)) !== null && $name !== 'array') {
             // A list of plain models: every item is an object, and a model is built from each.
             $accepted = 'is_array($value) && array_is_list($value) && array_all($value, static fn (mixed $item): bool => $item instanceof \\stdClass)';
@@ -550,8 +557,8 @@ final class PhpContractEmitter
             . ' : parent::assignMember($name, $value),';
     }
 
-    /** The test that an item of a list of plain scalars passes (`is_string($item)`), or null when the items are anything else. */
-    private function scalarItemTest(SchemaDefinition $schema): ?string
+    /** The PHP type of the items of a list of plain scalars (`string`), or null when the items are anything else. */
+    private function scalarItemType(SchemaDefinition $schema): ?string
     {
         $array = $this->effectiveSchema($schema);
         if ($array->kind !== SchemaKind::Array || $array->items === null) {
@@ -562,10 +569,10 @@ final class PhpContractEmitter
             return null;
         }
         return match ($items->kind) {
-            SchemaKind::String => 'is_string($item)',
-            SchemaKind::Integer => 'is_int($item)',
-            SchemaKind::Number => 'is_float($item)',
-            SchemaKind::Boolean => 'is_bool($item)',
+            SchemaKind::String => 'string',
+            SchemaKind::Integer => 'int',
+            SchemaKind::Number => 'float',
+            SchemaKind::Boolean => 'bool',
             default => null,
         };
     }
@@ -1903,7 +1910,82 @@ final class PhpContractEmitter
         return $this->modelNames->fqcn($schema->reference);
     }
 
-    /** @param array<string,string> $files */
+    /** Item rules typed-array checks itself; any other item rule is checked on the property that holds the list. */
+    private const TYPED_ARRAY_ITEM_RULES = [
+        'minLength' => true, 'maxLength' => true, 'pattern' => true, 'minimum' => true, 'maximum' => true,
+        'exclusiveMinimum' => true, 'exclusiveMaximum' => true, 'multipleOf' => true,
+    ];
+
+    /** Lists of a scalar without rules use typed-array's own classes: nothing is generated for them. */
+    private const LIBRARY_ARRAYS = [
+        'string' => '\\TypedArray\\StringArray', 'int' => '\\TypedArray\\IntegerArray',
+        'float' => '\\TypedArray\\FloatArray', 'bool' => '\\TypedArray\\BooleanArray',
+    ];
+
+    /**
+     * The rules of a list's items, split into those its typed-array class checks and those it cannot. An enum keeps no
+     * rules: its cases are already the values that satisfy them (renderEnum() drops the rest).
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private function itemRules(SchemaDefinition $listSchema): array
+    {
+        if ($listSchema->items === null) {
+            return [[], []];
+        }
+        $itemSchema = $this->effectiveSchema($listSchema->items);
+        $rules = $itemSchema->validation;
+        if ($listSchema->items->pattern !== null) {
+            $rules['pattern'] = $listSchema->items->pattern;
+        }
+        if ($itemSchema->enumValues !== []) {
+            return [[], []];
+        }
+        ksort($rules);
+        return [array_intersect_key($rules, self::TYPED_ARRAY_ITEM_RULES), array_diff_key($rules, self::TYPED_ARRAY_ITEM_RULES)];
+    }
+
+    /**
+     * Item rules typed-array does not check (`format`, a JSON Schema guard...), as rules of the property holding the
+     * list, so that assigning the list checks them.
+     *
+     * @param array<string, mixed> $propertyRules
+     * @return array<string, mixed>
+     */
+    private function withItemRulesOnProperty(SchemaDefinition $listSchema, array $propertyRules): array
+    {
+        if ($listSchema->kind !== SchemaKind::Array || $listSchema->items === null) {
+            return $propertyRules;
+        }
+        [, $other] = $this->itemRules($listSchema);
+        if ($other === []) {
+            return $propertyRules;
+        }
+        $scalar = match ($this->effectiveSchema($listSchema->items)->kind) {
+            SchemaKind::String => 'string', SchemaKind::Integer => 'int', SchemaKind::Number => 'float',
+            SchemaKind::Boolean => 'bool', default => null,
+        };
+        if ($scalar !== null && !isset($other['jsonSchema']) && !isset($propertyRules['items'])) {
+            $propertyRules['items'] = ['type' => $scalar, 'rules' => $other];
+            return $propertyRules;
+        }
+        $itemGuard = isset($other['jsonSchema']) ? (array) json_decode((string) $other['jsonSchema'], false, 512, JSON_THROW_ON_ERROR) : [];
+        unset($other['jsonSchema']);
+        $guard = (object) ['items' => (object) ($other + $itemGuard)];
+        $propertyRules['jsonSchema'] = json_encode(isset($propertyRules['jsonSchema'])
+            ? (object) ['allOf' => [json_decode((string) $propertyRules['jsonSchema'], false, 512, JSON_THROW_ON_ERROR), $guard]]
+            : $guard, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+        return $propertyRules;
+    }
+
+    /**
+     * The typed-array class of a list. A list of a scalar without rules is typed-array's own class. A list of a class
+     * lives in the same path as its item, under Collections, named after it (`DTOs\Api\Foo\BarDTO` →
+     * `Collections\Api\Foo\BarArray`), so it never clashes and is found next to what it holds. Rules of the list itself
+     * (minItems, uniqueItems...) stay on the property, so that every list of the same item shares one class.
+     *
+     * @param array<string,string> $files
+     */
     private function collectionType(
         SchemaDefinition $schema,
         string $hint,
@@ -1917,29 +1999,16 @@ final class PhpContractEmitter
         $itemSchema = $this->effectiveSchema($schema->items);
         if ($itemSchema->kind === SchemaKind::Mixed || ($itemSchema->kind === SchemaKind::AnyOf && array_key_exists('schema', $itemSchema->validation))) { return 'array'; }
         $itemType = $this->typeFor($itemSchema, $hint . 'Item', $files, $baseClass);
-        $itemValidation = $itemSchema->validation;
-        if ($schema->items->pattern !== null) {
-            $itemValidation['pattern'] = $schema->items->pattern;
-        }
-        $rules = $itemValidation;
-        ksort($rules);
-        // Existing shared collection names describe item types; keep them for old contracts.
-        $collectionRules = array_intersect_key($schema->validation, array_flip(['uniqueItems', 'const', 'jsonSchema']));
-        $key = serialize([$itemType, $schema->items->nullable, $rules, $collectionRules]);
+        [$rules] = $this->itemRules($schema);
+        $nullable = $schema->items->nullable;
+        $key = serialize([$itemType, $nullable, $rules]);
         if (isset($this->collectionTypes[$key])) {
             return $this->collectionTypes[$key];
         }
-        $sharedName = $itemValidation === [] && $collectionRules === [] ? match ($itemType) {
-            'string' => 'StringCollection',
-            'int' => 'IntegerCollection',
-            'float' => 'FloatCollection',
-            'bool' => 'BooleanCollection',
-            default => null,
-        } : null;
-        $entry = $this->modelNames->derived(
-            $sharedName ?? $hint . 'Array', 'Collections', $sharedName,
-        );
-        $name = $entry['class'];
+        if ($rules === [] && !$nullable && isset(self::LIBRARY_ARRAYS[$itemType])) {
+            return $this->collectionTypes[$key] = self::LIBRARY_ARRAYS[$itemType];
+        }
+        $entry = $this->collectionLocation($itemType, $nullable, $rules, $hint);
         $expected = match ($itemType) {
             'string' => "'string'",
             'int' => "'integer'",
@@ -1948,21 +2017,83 @@ final class PhpContractEmitter
             default => $itemType . '::class',
         };
         $file = $this->header(ltrim($entry['namespace'], '\\'))
-            . self::extendsDoc('TypedArray', $itemType, $schema->items->nullable)
-            . "final class $name extends \\" . self::RUNTIME_NAMESPACE . "\\TypedArray\n"
+            . self::extendsDoc('TypedArray', $itemType, $nullable)
+            . "final class {$entry['class']} extends \\TypedArray\\TypedArray\n"
             . "{\n"
             . "    protected string \$expected_type = $expected;\n";
-        if ($collectionRules !== []) {
-            $file .= "    protected const array COLLECTION_VALIDATION = " . PhpLiteral::export($collectionRules) . ";\n";
-        }
-        if ($itemValidation !== []) {
-            $file .= "    protected const array ITEM_VALIDATION = "
-                . PhpLiteral::export($itemValidation) . ";\n";
+        if ($rules !== []) {
+            $file .= "    protected array \$item_rules = " . PhpLiteral::export($rules) . ";\n";
         }
         $file .= "}\n";
         $this->addFile($files, $entry['path'], $file);
-        $this->collectionTypes[$key] = $entry['type'];
-        return $entry['type'];
+        return $this->collectionTypes[$key] = $entry['type'];
+    }
+
+    /**
+     * Where a list class goes. A single generated class as item: its own path under Collections. Anything else (a
+     * scalar with rules, a union): named after the property that first declares it, at the root of Collections.
+     *
+     * @param array<string, mixed> $rules
+     * @return array{path: string, type: string, namespace: string, class: string}
+     */
+    private function collectionLocation(string $itemType, bool $nullable, array $rules, string $hint): array
+    {
+        $root = '\\' . $this->namespace . '\\';
+        $relative = str_starts_with($itemType, $root) && $rules === [] && !$nullable && !str_contains($itemType, '|')
+            ? explode('\\', substr($itemType, strlen($root)))
+            : null;
+        if ($relative !== null) {
+            $item = (string) array_pop($relative);
+            if ($relative !== [] && in_array($relative[0], ['DTOs', 'Enums', 'Collections'], true)) {
+                array_shift($relative);
+            }
+            $class = (str_ends_with($item, 'DTO') && strlen($item) > 3 ? substr($item, 0, -3) : $item) . 'Array';
+        } else {
+            $segments = explode('.', $hint);
+            $class = (self::ruleListName($itemType, $nullable, $rules) ?? self::compactCollectionName((string) end($segments))) . 'Array';
+            $relative = [];
+        }
+        $namespace = '\\' . $this->namespace . '\\Collections' . ($relative === [] ? '' : '\\' . implode('\\', $relative));
+        $path = 'src/Collections/' . ($relative === [] ? '' : implode('/', $relative) . '/') . $class . '.php';
+        if (isset($this->collectionPaths[strtolower($path)])) {
+            // Two items whose names only differ by a DTO suffix, or two properties of the same name with different
+            // rules: the newcomer keeps the generator's own path for derived types.
+            $entry = $this->modelNames->derived($hint . 'Array', 'Collections');
+            $this->collectionPaths[strtolower($entry['path'])] = true;
+            return $entry;
+        }
+        $this->collectionPaths[strtolower($path)] = true;
+        return ['path' => $path, 'type' => $namespace . '\\' . $class, 'namespace' => $namespace, 'class' => $class];
+    }
+
+    /**
+     * The name of a list of a scalar whose items only have numeric rules, from its type and rules (`StringMaxLength5000`,
+     * `IntegerMaximum250MinimumMinus250`), so that every property sharing it reads the same; null for anything else.
+     *
+     * @param array<string, mixed> $rules
+     */
+    private static function ruleListName(string $itemType, bool $nullable, array $rules): ?string
+    {
+        $base = ['string' => 'String', 'int' => 'Integer', 'float' => 'Float', 'bool' => 'Boolean'][$itemType] ?? null;
+        if ($base === null || $nullable || $rules === []) {
+            return null;
+        }
+        $name = $base;
+        foreach ($rules as $rule => $limit) {
+            if ($rule === 'pattern' || (!is_int($limit) && !is_float($limit))) {
+                return null;
+            }
+            $number = is_float($limit) && floor($limit) === $limit && abs($limit) < 1e15 ? (string) (int) $limit : (string) $limit;
+            $name .= ucfirst($rule) . str_replace(['-', '.', '+'], ['Minus', 'Point', ''], $number);
+        }
+        return preg_match(self::IDENTIFIER, $name) === 1 ? $name : null;
+    }
+
+    private static function compactCollectionName(string $name): string
+    {
+        $name = str_replace(' ', '', ucwords(preg_replace('/[^A-Za-z0-9]+/', ' ', $name) ?? $name));
+        $name = preg_replace('/(Item|Collection|Array)$/', '', $name) ?? $name;
+        return $name === '' || preg_match('/^[0-9]/', $name) === 1 ? 'Values' . $name : $name;
     }
 
     private function renderEnum(string $name, SchemaDefinition $schema, string $namespace): string
@@ -2563,7 +2694,8 @@ final class PhpContractEmitter
         if (!in_array($itemType, ['string', 'int', 'float', 'bool'], true) && preg_match('/^\\\\[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $itemType) !== 1) {
             return '';
         }
-        return '/** @extends \\' . self::RUNTIME_NAMESPACE . '\\' . $base . '<' . $itemType . ($nullable ? '|null' : '') . "> */\n";
+        $class = $base === 'TypedArray' ? 'TypedArray\\TypedArray' : self::RUNTIME_NAMESPACE . '\\' . $base;
+        return '/** @extends \\' . $class . '<' . $itemType . ($nullable ? '|null' : '') . "> */\n";
     }
 
     private function header(string $namespace): string

@@ -28,7 +28,7 @@ final class CoreInheritanceTest extends TestCase
         foreach ([
             'src/Enums/NewUser/RoleEnum.php',
             'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php', 'src/GetParams/Users/ById.php',
@@ -50,8 +50,8 @@ final class CoreInheritanceTest extends TestCase
         self::assertTrue(is_subclass_of(\Example\InheritanceSdk\DTOs\Profile::class, \SDKGenerator\Runtime\DTO::class));
         self::assertTrue(is_subclass_of(\SDKGenerator\Runtime\Request::class, \SDKGenerator\Runtime\DTO::class));
         self::assertTrue(is_subclass_of(\SDKGenerator\Runtime\Response::class, \SDKGenerator\Runtime\DTO::class));
-        self::assertTrue(is_subclass_of(\Example\InheritanceSdk\Collections\StringCollection::class, \SDKGenerator\Runtime\TypedArray::class));
-        self::assertSame('string', (new \Example\InheritanceSdk\Collections\StringCollection())->getExpectedType());
+        self::assertTrue(is_subclass_of(\TypedArray\StringArray::class, \TypedArray\TypedArray::class));
+        self::assertSame('string', (new \TypedArray\StringArray())->getExpectedType());
         $property = (new \ReflectionClass(\Example\InheritanceSdk\DTOs\User::class))->getProperty('profile');
         self::assertSame(\Example\InheritanceSdk\DTOs\Profile::class, $property->getType()->getName());
     }
@@ -69,7 +69,7 @@ final class CoreInheritanceTest extends TestCase
         self::assertInstanceOf(\Example\InheritanceSdk\DTOs\Profile::class, $user->profile);
         self::assertSame('Madrid', $user->profile->city);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
-        self::assertSame('["php","sdk"]', (string) $user->labels);
+        self::assertSame('["php","sdk"]', json_encode($user->labels));
         self::assertSame(27, json_decode((string) $user, true, 512, JSON_THROW_ON_ERROR)['id']);
         self::assertFalse(isset($user->nickname));
 
@@ -132,8 +132,8 @@ final class CoreInheritanceTest extends TestCase
         $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk', separateInputs: false))->emit($contract);
         foreach ([
             'src/Enums/Bundle/RolesEnum.php',
-            'src/Collections/Bundle/EntriesCollection.php',
-            'src/Collections/Bundle/RolesCollection.php',
+            'src/Collections/EntryArray.php',
+            'src/Collections/Bundle/RolesEnumArray.php',
             'src/DTOs/Entry.php', 'src/DTOs/Bundle.php',
         ] as $file) {
             eval(substr($files[$file], strlen('<?php')));
