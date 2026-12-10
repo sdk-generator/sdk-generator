@@ -39,7 +39,7 @@ src/
   DTOs/Users/Patch.php             operation-specific inline JSON PATCH body
   Responses/Users/Post.php         operation-specific inline POST response
   Collections/...                  typed-array lists, in the path of their item
-  Enums/...                        typed backed enums
+  Enums/StatusEnum.php             one backed enum per type and set of values, at the root (see ENUMS.md)
 ~~~
 
 Each URL literal becomes one PascalCase directory/class segment.
@@ -98,11 +98,11 @@ Accounts and Catalog fixtures (Swagger 2.0, OpenAPI 3.0 and 3.1).
 
 ### Schema names that PHP reserves
 
-PHP has no class called `Default` or `List`. When the last segment of a schema name is a
+PHP has no class called `Default` or `List`. When the last segment of a DTO's schema name is a
 reserved word, its class takes a suffix: the singular of its category folder at the top level
-(`Enums\Default` becomes `Enums\DefaultEnum`, `DTOs\List` becomes `DTOs\ListDTO`), and the singular
-of the folder that holds it below that (`Enums\Assets\Default` becomes `Enums\Assets\DefaultAsset`,
-`Categories` gives `DefaultCategory`; `Status` and `Address` are kept). The singular is the one the
+(`DTOs\List` becomes `DTOs\ListDTO`), and the singular of the folder that holds it below that
+(`DTOs\Assets\List` becomes `DTOs\Assets\ListAsset`, `Categories` gives `ListCategory`; `Status`
+and `Address` are kept). Enums need none of this: every enum name ends in `Enum` (`Enums\DefaultEnum`). The singular is the one the
 resource names already use. The rule fixes the suffix, so the same document always gives the same
 names: no number, no hash. A rename
 that lands on the name of another schema is the explicit collision error above. Only the PHP

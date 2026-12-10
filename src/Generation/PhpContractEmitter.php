@@ -21,6 +21,7 @@ use InvalidArgumentException;
  */
 final class PhpContractEmitter
 {
+    private const string CLEAR = '\\SDKGenerator\\Runtime\\Clear';
     /** Namespace of the shared runtime that generated SDKs build on. */
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
     public const RUNTIME_CONSTRAINT = '^2.1.0';
@@ -383,6 +384,11 @@ final class PhpContractEmitter
             }
             $addedField = null;
             $originalSchema = $this->effectiveSchema($property->schema);
+            // A value or "" (`anyOf: [{maxLength: 150}, {enum: [""]}]`): the "" is an order to empty the field, `Clear::Value`.
+            $withoutClear = self::withoutClearBranch($originalSchema);
+            if ($withoutClear !== null) {
+                $originalSchema = $withoutClear;
+            }
             $nullableBranch = self::nullableCompositionBranch($originalSchema);
             $propertySchema = $nullableBranch ?? $originalSchema;
             $fileList = $propertySchema->kind === SchemaKind::Array
@@ -396,6 +402,9 @@ final class PhpContractEmitter
                     $baseClass === 'FormBody' ? 'DTO' : $baseClass,
                 );
                 $nullable = $property->schema->nullable || $nullableBranch !== null || $propertySchema->nullable;
+                if ($withoutClear !== null && $type !== 'mixed' && $propertySchema->format !== 'binary') {
+                    $type .= '|' . self::CLEAR;
+                }
                 if ($type === 'string' && $propertySchema->format === 'binary') {
                     $type .= '|\\Psr\\Http\\Message\\UploadedFileInterface' . ($nullable ? '|null' : '');
                 } elseif ($nullable) {
@@ -534,6 +543,21 @@ final class PhpContractEmitter
      */
     private function inlineMemberArm(string $wireName, string $propertyName, string $type, SchemaDefinition $schema): ?string
     {
+        $types = explode('|', $type);
+        if (in_array(self::CLEAR, $types, true)) {
+            // "" is Clear::Value; anything else is converted as the field's other type would be.
+            $others = array_values(array_diff($types, [self::CLEAR, 'null']));
+            if (count($others) !== 1) {
+                return null;
+            }
+            $arm = $this->inlineMemberArm($wireName, $propertyName, (in_array('null', $types, true) ? '?' : '') . $others[0], $schema);
+            if ($arm === null) {
+                return null;
+            }
+            $prefix = '            ' . PhpLiteral::export($wireName) . ' => ';
+            return $prefix . "\$value === '' ? \$this->" . $propertyName . ' = ' . self::CLEAR . '::Value : ('
+                . substr($arm, strlen($prefix), -1) . '),';
+        }
         $nullable = str_starts_with($type, '?');
         $name = ltrim($type, '?');
         if (in_array($name, ['string', 'int', 'float', 'bool'], true)) {
@@ -687,6 +711,41 @@ final class PhpContractEmitter
             SchemaKind::Object => $this->inlineObjectType($schema, $hint, $files, $baseClass),
             default => throw new InvalidArgumentException("Unsupported inline/object schema at $hint"),
         };
+    }
+
+    /**
+     * A union whose branches include the empty string alone (`{"type": "string", "enum": [""]}` or `{"const": ""}`, no other
+     * rule) beside others, without that branch: one remaining branch is the schema itself, several stay a union. Null when the
+     * schema is anything else. The property it types is the remaining type or `Clear`.
+     */
+    private static function withoutClearBranch(SchemaDefinition $schema): ?SchemaDefinition
+    {
+        if (!in_array($schema->kind, [SchemaKind::AnyOf, SchemaKind::OneOf], true)) {
+            return null;
+        }
+        $kept = array_values(array_filter($schema->branches, static fn (SchemaDefinition $branch): bool => !self::isClearBranch($branch)));
+        if ($kept === [] || count($kept) === count($schema->branches)) {
+            return null;
+        }
+        if (count($kept) > 1) {
+            return new SchemaDefinition(...['branches' => $kept] + get_object_vars($schema));
+        }
+        return new SchemaDefinition(...[
+            'nullable' => $kept[0]->nullable || $schema->nullable,
+            'description' => $kept[0]->description ?? $schema->description,
+        ] + get_object_vars($kept[0]));
+    }
+
+    private static function isClearBranch(SchemaDefinition $branch): bool
+    {
+        if ($branch->nullable || $branch->pattern !== null || $branch->format !== null
+            || !in_array($branch->kind, [SchemaKind::String, SchemaKind::Mixed], true)) {
+            return false;
+        }
+        if ($branch->enumValues === ['']) {
+            return array_diff_key($branch->validation, ['enum' => true]) === [];
+        }
+        return $branch->enumValues === [] && $branch->validation === ['const' => ''];
     }
 
     private static function nullableCompositionBranch(SchemaDefinition $schema): ?SchemaDefinition
