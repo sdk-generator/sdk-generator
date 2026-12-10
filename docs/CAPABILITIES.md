@@ -62,7 +62,7 @@ What a contract describes becomes ordinary PHP 8.4, without getters, setters or 
 | --- | --- |
 | An object schema | A `DTO` with native typed properties (`public ?string $email`), renamed for PHP when the wire name is not a valid identifier |
 | `enum` | A backed `enum` |
-| An array | A typed collection on [TypedArray](https://github.com/sdk-generator/typed-array) (`/** @extends TypedArray<User> */`, so PHPStan knows the items) |
+| An array | A typed list on [typed-array](https://github.com/sdk-generator/typed-array): the library's `StringArray`, `IntegerArray`... for plain scalars, or a class next to its item (`Collections\UserArray`, `/** @extends TypedArray<User> */`, so PHPStan knows the items). See [Collections](COLLECTIONS.md) |
 | `additionalProperties` | A typed `Map` |
 | `allOf` with one parent | PHP class inheritance; refinements of the parent are merged |
 | `oneOf` / `anyOf` | A union class that recognizes its branch by a declared discriminator, or else by marks computed at generation (JSON type, required members, fixed values); branches nothing tells apart are built as the model they extend. No schema is embedded (`--union-schemas` embeds them for whole-schema checks) |
@@ -81,7 +81,7 @@ Validation is about what **you** put into a model, and it happens on the line wh
 
 - **The PHP type is the first rule.** A property is natively typed, so `$location->id = 'abc'` on an integer is a `TypeError`, not a value stored and sent. OpenAPI Generator's setters take untyped parameters and store it.
 - **Every rule of the contract becomes a PHP 8.4 `set` hook** on the property: `minLength`, `maxLength`, `pattern`, `minimum`/`maximum`, `multipleOf`, `enum`, `const`, `minItems`/`maxItems`/`uniqueItems`, property counts, and compositions (`allOf`, `oneOf`, `not`, `if`/`then`/`else`...) through an embedded JSON Schema validator.
-- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
+- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check the type and the item rules on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
 - **A call only serializes, and an answer is trusted.** Nothing is checked twice: a request is not validated again when sent, and an answer is read as the API sent it. PHP's own type errors still refuse a value that does not fit, as an `InvalidResponseException` carrying the raw response.
 - **Formats** (`date-time`, `uuid`, `email`, `ipv4`...) are documentation, as JSON Schema says, and are asserted with `--validate-formats`. `int32` is always asserted, since PHP has no 32-bit integer.
 

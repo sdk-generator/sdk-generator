@@ -38,7 +38,7 @@ src/
   DTOs/User.php                    referenced OpenAPI response schema
   DTOs/Users/Patch.php             operation-specific inline JSON PATCH body
   Responses/Users/Post.php         operation-specific inline POST response
-  Collections/...                  runtime TypedArray subclasses
+  Collections/...                  typed-array lists, in the path of their item
   Enums/...                        typed backed enums
 ~~~
 

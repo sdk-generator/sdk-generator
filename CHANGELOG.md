@@ -4,6 +4,7 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- **Breaking when regenerating:** collections extend typed-array (`\TypedArray\TypedArray`, `^1.5.0`, now required by the generated `composer.json`) instead of the runtime's `TypedArray`. A list of a scalar without rules is the library's `StringArray`, `IntegerArray`, `FloatArray` or `BooleanArray`. A list of a generated class lives in the path of its item under `Collections` and is named after it (`DTOs\Refund` → `Collections\RefundArray`), so names never clash; a list of a scalar with rules is named after them (`StringMaxLength5000Array`) and declares them as `$item_rules`. List rules (`minItems`, `uniqueItems`) and item rules typed-array does not check are rules of the property. Lists of scalars are built through `Hydrator::scalars()`. See [collections](docs/COLLECTIONS.md) for usage and migration.
 - **Breaking when regenerating:** an object schema with nothing to type (no properties, typed additional properties, rules, discriminator or alternatives) is `\stdClass` instead of an empty generated class, in properties, collection items, unions, responses and bodies. Optional empty form bodies are no longer an operation argument, in both input modes. Stripe drops 298 form body classes and 480 DTO classes. See [empty objects](docs/EMPTY_OBJECTS.md) for usage and migration.
 
 ## [3.0.0] ? 2026-12-08
