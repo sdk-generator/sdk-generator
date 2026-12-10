@@ -212,7 +212,7 @@ final class PhpContractEmitterTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
-        self::assertStringContainsString("case Class_ = 'class';", $files['src/Enums/UserRoleEnum.php']);
+        self::assertStringContainsString("case Class_ = 'class';", $files['src/Enums/Role/UserEnum.php']);
     }
 
     public function testCollidingSanitizedEnumCaseNamesGetStableSuffixes(): void
@@ -228,8 +228,8 @@ final class PhpContractEmitterTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
-        self::assertStringContainsString("case A = 'a';", $files['src/Enums/UserRoleEnum.php']);
-        self::assertStringContainsString("case A2 = 'a+';", $files['src/Enums/UserRoleEnum.php']);
+        self::assertStringContainsString("case A = 'a';", $files['src/Enums/Role/UserEnum.php']);
+        self::assertStringContainsString("case A2 = 'a+';", $files['src/Enums/Role/UserEnum.php']);
     }
 
     public function testTopLevelStringEnumsGenerateBackedEnums(): void

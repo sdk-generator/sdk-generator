@@ -8,11 +8,11 @@ use SDKGenerator\Generator\Contract\SchemaDefinition;
 use SDKGenerator\Generator\Contract\SchemaKind;
 
 /**
- * Every enum of an SDK lives at the root of `Enums`, one class for each backing type and set of values. While the API is
- * generated, an enum is written as a token (`EnumToken` and a hash of its type and values), because its final name depends on
- * every other enum of the API: an enum takes the name of its schema, or of the property or parameter that declares it
- * (`StatusEnum`), and when two different enums would get the same name, none keeps the short one: each takes the name of what
- * owns it before (`OrderStatusEnum`, `RefundStatusEnum`). Once the API is generated, every token becomes its name.
+ * Every enum of an SDK lives in `Enums`, one class for each backing type and set of values. While the API is generated, an
+ * enum is written as a token (`EnumToken` and a hash of its type and values), because its final name depends on every other
+ * enum of the API: an enum takes the name of its schema, or of the property or parameter that declares it (`RoleEnum`), and
+ * when two different enums would get the same name, none keeps it: they go in a folder of that name, each named after what
+ * owns it (`Status\\CreditNoteEnum`, `Status\\RefundEnum`). Once the API is generated, every token becomes its name.
  */
 final class PhpEnumNames
 {
@@ -21,7 +21,7 @@ final class PhpEnumNames
 
     /** @var array<string, array{schema: SchemaDefinition, uses: list<array{name: string, owner: list<string>, named: bool, where: string}>}> */
     private array $groups = [];
-    /** @var array<string, string>|null Token => final class name. */
+    /** @var array<string, string>|null Token => final name below Enums (`RoleEnum`, `Status\\CreditNoteEnum`). */
     private ?array $names = null;
 
     /**
@@ -93,9 +93,11 @@ final class PhpEnumNames
     }
 
     /**
-     * The final class name of each token. An enum is named after its first named schema, or else after its first use. Names
-     * that two enums would share are lengthened, for all of them, with the segments of their owners, from the nearest, until
-     * every one is different.
+     * The final name of each token, below `Enums` (`RoleEnum`, `Status\\CreditNoteEnum`). An enum is named after its first
+     * named schema, or else after its first property or parameter, or else after the first list of it. A name no other enum
+     * would take stays at the root of `Enums`. Enums that would share a name go in a folder of that name, each named after its
+     * owner: the last words of the owner's name that no other owner in the folder ends with, at least two of them (all, when
+     * the owner's name is shorter). Owners that are the same take a number, in order (`Status\\ItemsEnum`, `Status\\Items2Enum`).
      *
      * @return array<string, string>
      */
@@ -104,52 +106,63 @@ final class PhpEnumNames
         if ($this->names !== null) {
             return $this->names;
         }
+        $byName = [];
         $chosen = [];
         foreach ($this->groups as $token => $group) {
             $uses = $group['uses'];
+            // A named schema first; else a property or parameter before the items of a list (`status` before `historyItem`).
             $named = array_values(array_filter($uses, static fn (array $use): bool => $use['named']));
-            $chosen[$token] = ($named[0] ?? $uses[0]);
+            $single = array_values(array_filter($uses, static fn (array $use): bool => preg_match('/Item$/', $use['name']) !== 1));
+            $chosen[$token] = $named[0] ?? $single[0] ?? $uses[0];
+            $byName[strtolower(self::stem($chosen[$token]['name']))][] = $token;
         }
-        $depth = array_fill_keys(array_keys($chosen), 0);
-        for ($round = 0; $round < 64; ++$round) {
-            $names = [];
-            foreach ($chosen as $token => $use) {
-                $names[$token] = self::className($use['name'], array_slice($use['owner'], max(0, count($use['owner']) - $depth[$token])));
+        $names = [];
+        foreach ($byName as $tokens) {
+            if (count($tokens) === 1) {
+                $names[$tokens[0]] = self::stem($chosen[$tokens[0]]['name']) . 'Enum';
+                continue;
             }
-            $byName = [];
-            foreach ($names as $token => $name) {
-                $byName[strtolower($name)][] = $token;
+            $folder = self::stem($chosen[$tokens[0]]['name']);
+            $owners = [];
+            foreach ($tokens as $token) {
+                // An enum nothing owns (a schema at the root) is named after itself, and takes a number if another is too.
+                $owners[$token] = self::words($chosen[$token]['owner']) ?: [$folder];
             }
-            $clash = false;
-            foreach ($byName as $tokens) {
-                if (count($tokens) < 2) {
-                    continue;
-                }
-                $grown = false;
-                foreach ($tokens as $token) {
-                    if ($depth[$token] < count($chosen[$token]['owner'])) {
-                        ++$depth[$token];
-                        $grown = true;
+            $classes = [];
+            foreach ($owners as $token => $words) {
+                $count = count($words);
+                $length = min(2, $count);
+                for (; $length < $count; ++$length) {
+                    $suffix = array_slice($words, -$length);
+                    $unique = true;
+                    foreach ($owners as $other => $otherWords) {
+                        if ($other !== $token && array_map('strtolower', array_slice($otherWords, -$length)) === array_map('strtolower', $suffix)) {
+                            $unique = false;
+                            break;
+                        }
+                    }
+                    if ($unique) {
+                        break;
                     }
                 }
-                if (!$grown) {
-                    // The same owner and name with different values (two operations of one route): number them, in order.
-                    foreach (array_slice($tokens, 1) as $index => $token) {
-                        $names[$token] = substr($names[$token], 0, -4) . ($index + 2) . 'Enum';
-                    }
-                    continue;
+                $class = implode('', array_slice($words, -$length));
+                if ($class === '' || preg_match('/^[A-Za-z_]/', $class) !== 1) {
+                    $class = 'Value' . $class;
                 }
-                $clash = true;
-            }
-            if (!$clash) {
-                return $this->names = $names;
+                $base = $class;
+                for ($number = 2; isset($classes[strtolower($class)]); ++$number) {
+                    $class = $base . $number;
+                }
+                $classes[strtolower($class)] = true;
+                $names[$token] = $folder . '\\' . $class . 'Enum';
             }
         }
-        throw new InvalidArgumentException('Cannot give every enum a distinct name.');
+        return $this->names = $names;
     }
 
     /**
-     * Replaces every token in the paths and contents of the files with its final name.
+     * Replaces every token in the paths and contents of the files with its final name. A class whose name took a folder
+     * (an enum, or a list of one) moves to that folder's namespace.
      *
      * @param array<string, string> $files
      * @return array<string, string>
@@ -160,25 +173,52 @@ final class PhpEnumNames
         if ($names === []) {
             return $files;
         }
+        $paths = array_map(static fn (string $name): string => str_replace('\\', '/', $name), $names);
         $resolved = [];
         foreach ($files as $path => $content) {
-            $resolved[strtr($path, $names)] = strtr($content, $names);
+            if (!str_contains($content, self::TOKEN) && !str_contains($path, self::TOKEN)) {
+                $resolved[$path] = $content;
+                continue;
+            }
+            $content = strtr($content, $names);
+            $declared = '/^((?:final |abstract |readonly )*(?:enum|class) )([A-Za-z0-9_]+(?:\\\\[A-Za-z0-9_]+)+)/m';
+            if (preg_match($declared, $content, $match) === 1) {
+                $parts = explode('\\', $match[2]);
+                $class = (string) array_pop($parts);
+                $content = (string) preg_replace($declared, '${1}' . $class, $content, 1);
+                $content = (string) preg_replace('/^namespace ([^;]+);/m', 'namespace $1\\' . implode('\\\\', $parts) . ';', $content, 1);
+            }
+            $resolved[strtr($path, $paths)] = $content;
         }
         return $resolved;
     }
 
-    /** @param list<string> $owner */
-    private static function className(string $name, array $owner): string
+    /** The name an enum takes from a schema, property or parameter name, without `Enum`, `Item` or `Enum` at its end. */
+    private static function stem(string $name): string
     {
-        $words = '';
-        foreach ([...$owner, $name] as $segment) {
-            $words .= self::pascal($segment);
+        $stem = self::pascal($name);
+        $stem = preg_replace('/(?<=.)(Item|Enum)$/', '', $stem) ?? $stem;
+        if ($stem === '' || preg_match('/^[A-Za-z_]/', $stem) !== 1) {
+            $stem = 'Value' . $stem;
         }
-        $words = preg_replace('/(Item|Enum)$/', '', $words) ?? $words;
-        if ($words === '' || preg_match('/^[A-Za-z_]/', $words) !== 1) {
-            $words = 'Value' . $words;
+        return $stem;
+    }
+
+    /**
+     * The words of an owner's name, outermost first (`['payment_methods', 'CardDetails']` → Payment, Methods, Card, Details).
+     *
+     * @param list<string> $owner
+     * @return list<string>
+     */
+    private static function words(array $owner): array
+    {
+        $words = [];
+        foreach ($owner as $segment) {
+            foreach (preg_split('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', self::pascal($segment), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+                $words[] = $word;
+            }
         }
-        return $words . 'Enum';
+        return $words;
     }
 
     private static function pascal(string $segment): string

@@ -95,10 +95,12 @@ final class ReservedClassNameTest extends TestCase
 
     public function testTwoEnumsThatWouldShareANameAreNumbered(): void
     {
-        // Nothing owns either of them, so no longer name tells them apart: the second takes a number.
+        // They go in a folder of their name. Nothing owns either of them, so the second takes a number.
         $files = self::emit(self::document(['Default' => self::STATUS, 'DefaultEnum' => ['type' => 'string', 'enum' => ['x']]]));
-        self::assertArrayHasKey('src/Enums/DefaultEnum.php', $files);
-        self::assertArrayHasKey('src/Enums/Default2Enum.php', $files);
+        self::assertArrayHasKey('src/Enums/Default/DefaultEnum.php', $files);
+        self::assertArrayHasKey('src/Enums/Default/Default2Enum.php', $files);
+        self::assertStringContainsString("namespace Example\\Reserved\\Enums\\Default;\n", $files['src/Enums/Default/Default2Enum.php']);
+        self::assertStringContainsString('enum Default2Enum: string', $files['src/Enums/Default/Default2Enum.php']);
     }
 
     public function testAnotherSchemaThatTakesTheNewNameIsAnExplicitCollision(): void

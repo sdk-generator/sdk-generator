@@ -39,7 +39,8 @@ src/
   DTOs/Users/Patch.php             operation-specific inline JSON PATCH body
   Responses/Users/Post.php         operation-specific inline POST response
   Collections/...                  typed-array lists, in the path of their item
-  Enums/StatusEnum.php             one backed enum per type and set of values, at the root (see ENUMS.md)
+  Enums/RoleEnum.php               one backed enum per type and set of values (see ENUMS.md)
+  Enums/Status/CreditNoteEnum.php  an enum whose name others share, in the folder of that name
 ~~~
 
 Each URL literal becomes one PascalCase directory/class segment.

@@ -13,7 +13,7 @@ A list in the contract (`"type": "array"`) is a typed list in PHP, built on the 
 | `string`, `int`, `float`, `bool` with no rules | `\TypedArray\StringArray`, `IntegerArray`, `FloatArray`, `BooleanArray` |
 | `DTOs\Refund` | `Collections\RefundArray` |
 | `DTOs\Api\AlertDocumentsV1\LocationsStructureDTO` | `Collections\Api\AlertDocumentsV1\LocationsStructureArray` |
-| `Enums\StatusesEnum` | `Collections\StatusesEnumArray` |
+| `Enums\StatusesEnum`, `Enums\Status\CreditNoteEnum` | `Collections\StatusesEnumArray`, `Collections\Status\CreditNoteEnumArray` |
 | `Responses\Users\ById\Get\UsersByIdResponse` | `Collections\Responses\Users\ById\Get\UsersByIdResponseArray` |
 | `Collections\CustomerArray` (a list of lists) | `Collections\CustomerArrayArray` |
 | `string` with `maxLength: 5000` | `Collections\StringMaxLength5000Array` |
