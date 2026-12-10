@@ -47,7 +47,7 @@ final class PhpNameTransliterator
     }
 
 
-    /** PHP property alias for a JSON wire key, with no translation. */
+    /** The PHP property for a wire name: the same name when it is a valid identifier, otherwise the closest one (`X-Mode` gives `XMode`). */
     public static function property(string $source): string
     {
         $latin = self::latin($source);
@@ -62,20 +62,9 @@ final class PhpNameTransliterator
         if (preg_match('/^[A-Za-z_]/', $candidate) !== 1) {
             $candidate = '_' . $candidate;
         }
-        if (in_array(strtolower($candidate), [
-            'abstract','and','array','as','break','callable','case','catch',
-            'class','clone','const','continue','declare','default','die','do',
-            'echo','else','elseif','empty','enddeclare','endfor','endforeach',
-            'endif','endswitch','endwhile','enum','eval','exit','extends',
-            'final','finally','fn','for','foreach','function','global',
-            'goto','if','implements','include','include_once','instanceof',
-            'insteadof','interface','isset','list','match','namespace','new',
-            'or','print','private','protected','public','readonly','require',
-            'require_once','return','static','switch','throw','trait','try',
-            'unset','use','var','while','xor','yield','true','false','null',
-            'int','float','string','bool','void','object','mixed','never',
-            'self','parent',
-        ], true)) {
+        // PHP takes reserved words as property names (`$class`, `$list`, `$private`), so they stay as they are. `$this` is
+        // the one name a constructor cannot take as an argument.
+        if (strtolower($candidate) === 'this') {
             $candidate .= '_';
         }
         return $candidate;

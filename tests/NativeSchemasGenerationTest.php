@@ -39,7 +39,7 @@ final class NativeSchemasGenerationTest extends TestCase {
             $data = self::record(); $data->value = $value;
             $record = new \Example\NativeSdk\DTOs\Record($data);
             self::assertSame($value, $record->value); self::assertSame(1, $record->id);
-            self::assertSame([], $record->empty_);
+            self::assertSame([], $record->empty);
         }
         foreach (['x', -1, 1.5, [], (object) []] as $invalid) {
             $data = self::record(); $data->value = $invalid;

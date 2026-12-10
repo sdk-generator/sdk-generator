@@ -140,7 +140,7 @@ final class SdkRootNameGenerationTest extends TestCase
         self::assertArrayHasKey('src/DTOs/Cafe.php', $files);
         self::assertStringContainsString('public int $ano;', $files['src/DTOs/Cafe.php']);
         self::assertStringContainsString('public string $zhongWen;', $files['src/DTOs/Cafe.php']);
-        self::assertStringContainsString("'año' => 'ano'", $files['src/DTOs/Cafe.php']);
-        self::assertStringContainsString("'中文' => 'zhongWen'", $files['src/DTOs/Cafe.php']);
+        self::assertStringContainsString("#[\\SDKGenerator\\Runtime\\Wire('año')]", $files['src/DTOs/Cafe.php']);
+        self::assertStringContainsString("#[\\SDKGenerator\\Runtime\\Wire('中文')]", $files['src/DTOs/Cafe.php']);
     }
 }

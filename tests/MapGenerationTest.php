@@ -135,7 +135,7 @@ final class MapGenerationTest extends TestCase
     {
         $model = new \Example\MapsSdk\DTOs\ReservedProperty((object) ['private' => 'value']);
 
-        self::assertSame('value', $model->private_);
+        self::assertSame('value', $model->private);
         self::assertEquals((object) ['private' => 'value'], $model->jsonSerialize());
     }
 }

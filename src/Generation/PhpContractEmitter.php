@@ -368,8 +368,6 @@ final class PhpContractEmitter
         $validation = [];
         $readOnly = [];
         $writeOnly = [];
-        $propertyMap = [];
-        $wirePropertyMap = [];
         $seen = [];
         foreach ($schema->properties as $property) {
             $propertyName = $this->propertyName($property->wireName);
@@ -378,10 +376,6 @@ final class PhpContractEmitter
                 throw new InvalidArgumentException("Duplicate PHP property in $fqcn: $property->wireName");
             }
             $seen[$key] = true;
-            if ($propertyName !== $property->wireName) {
-                $propertyMap[$property->wireName] = $propertyName;
-                $wirePropertyMap[$propertyName] = $property->wireName;
-            }
             $addedField = null;
             $originalSchema = $this->effectiveSchema($property->schema);
             // A value or "" (`anyOf: [{maxLength: 150}, {enum: [""]}]`): the "" is an order to empty the field, `Clear::Value`.
@@ -416,6 +410,7 @@ final class PhpContractEmitter
                 if (!$fileList && PhpDoc::hasArray($type)) { $docTags[] = '@var ' . PhpDoc::type($type); }
                 if ($fileList) { $docTags[] = '@var list<string|\\Psr\\Http\\Message\\UploadedFileInterface>' . ($nullable ? '|null' : ''); }
                 $fields[] = PhpDoc::render(['description' => $property->schema->description ?? $propertySchema->description, 'format' => $propertySchema->format] + $property->schema->annotations, $docTags)
+                    . self::wireAttribute($property->wireName, $propertyName)
                     . '    public ' . $type . ' $' . $propertyName . ';';
                 // A native array cannot be edited in place once its property has a hook (`$model->list[] = x` is an Error), so lists are checked when built and by typed collections, not by a hook.
                 if (!$fileList && !PhpDoc::hasArray($type)) {
@@ -496,10 +491,6 @@ final class PhpContractEmitter
             $source .="    public const string DISCRIMINATOR_BASE = self::class;\n"
                 . "    public const string DISCRIMINATOR_PROPERTY = " . PhpLiteral::export($schema->discriminator->propertyName) . ";\n"
                 . "    public const array DISCRIMINATOR_MAPPING = " . PhpLiteral::export($mapping) . ";\n\n";
-        }
-        if ($propertyMap !== []) {
-            $source .= "    protected const array PROPERTY_MAP = " . PhpLiteral::export($propertyMap) . ";\n"
-                . "    protected const array WIRE_PROPERTY_MAP = " . PhpLiteral::export($wirePropertyMap) . ";\n\n";
         }
         if ($schema->validation !== []) {
             $source .= "    protected const array MODEL_VALIDATION = " . PhpLiteral::export($schema->validation) . ";\n\n";
@@ -2779,10 +2770,21 @@ final class PhpContractEmitter
         }
     }
 
+    /**
+     * The `Wire` attribute of a property whose wire name cannot be its PHP name (`X-Mode`, `display-name`, `@id`, `2fa`);
+     * nothing for the others, which are called like their field.
+     */
+    public static function wireAttribute(string $wireName, string $propertyName, string $indent = '    '): string
+    {
+        return $wireName === $propertyName ? '' : $indent . '#[\\' . self::RUNTIME_NAMESPACE . '\\Wire(' . PhpLiteral::export($wireName) . ")]\n";
+    }
+
     private function propertyName(string $wireName): string
     {
         $candidate = PhpNameTransliterator::property($wireName);
-        $this->checkName($candidate, 'model property');
+        if (preg_match(self::IDENTIFIER, $candidate) !== 1) {
+            throw new InvalidArgumentException("Invalid PHP model property identifier: $candidate");
+        }
         return $candidate;
     }
 

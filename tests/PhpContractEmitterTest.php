@@ -197,7 +197,7 @@ final class PhpContractEmitterTest extends TestCase
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
         self::assertStringContainsString('public string $notValidName;', $files['src/DTOs/User.php']);
-        self::assertStringContainsString("'not-valid-name' => 'notValidName'", $files['src/DTOs/User.php']);
+        self::assertStringContainsString("#[\\SDKGenerator\\Runtime\\Wire('not-valid-name')]\n    public string \$notValidName;", $files['src/DTOs/User.php']);
     }
 
     public function testReservedEnumCaseNamesAreMappedSafely(): void

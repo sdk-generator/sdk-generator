@@ -72,7 +72,7 @@ final class PathStyleGenerationTest extends TestCase
         $config = new \Example\PathSdk\Configuration();
         $config->httpClient = $http;
         \Example\PathSdk\Client::configure($config);
-        $path = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector((object)['code' => 'x/y','ids' => ['a,b','ñ'],'selector' => (object)['code' => 'a/b','active' => false,'count' => 0]]);
+        $path = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector((object) ['code' => 'x/y','ids' => ['a,b','ñ'],'selector' => (object)['code' => 'a/b','active' => false,'count' => 0]]);
         $get = new \Example\PathSdk\GetParams\Items\ByCode\ByIds\BySelector((object)['body' => 'query body','ids' => [2,3],'X-Trace' => 'trace']);
         \Example\PathSdk\Items\ByCode\ByIds::getBySelector($path, $get);
         $post = new \Example\PathSdk\PostParams\Items\ByCode\ByIds\BySelector((object)['queryBody' => 'query body','ids' => [2,3],'X-Trace' => 'trace','body' => (object)['name' => 'body name']]);

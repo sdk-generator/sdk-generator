@@ -298,7 +298,7 @@ final class SeparateInputsTest extends TestCase
             };
             $client = \OwnedContentSdk\Client::connect(Support\Cfg::make('https://example.test', transport: $transport,
                 securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => 'auth-token'])));
-            $path = new \OwnedContentSdk\PathParams\Items\BySelector\ByToken((object) ['selector' => (object) ['code' => 'path/x', 'flag' => false], 'token' => 'a/b%']);
+            $path = new \OwnedContentSdk\PathParams\Items\BySelector\ByToken(selector: new \OwnedContentSdk\DTOs\Filter((object) ['code' => 'path/x', 'flag' => false]), token: 'a/b%');
             $body = new \OwnedContentSdk\DTOs\Payload((object) ['id' => 7, 'name' => 'query/x']);
             $query = new \OwnedContentSdk\Params\Query\Items\BySelector\ByToken\Get(active: false, body: $body, plain: '100% / ñ');
             $headers = new \OwnedContentSdk\Headers\Items\BySelector\ByToken\Get(

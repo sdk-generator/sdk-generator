@@ -32,6 +32,31 @@ Object schemas with no fields, typed additional properties or validation metadat
 
 Fields and validation are shared by `Model`. JSON DTOs add hydration and JSON interfaces. Query, header and cookie objects extend `Param` through `QueryParams`, `Headers` and `CookieParams`. Inline form bodies extend `FormBody`. Existing collections retain their native collection inheritance and validation. A referenced form body also keeps its schema DTO; the operation's media type and encoding metadata determine how it travels on the wire. See [forms and multipart](FORMS.md).
 
+## Property names and path parameters
+
+Properties are named like their field on the wire, reserved words included (`$object`, `$private`, `$list`, `$empty`). A wire name that cannot be a PHP identifier (`X-Mode`, `display-name`, `rq.includeBusinessTypes`, `2fa`) gives the closest identifier and keeps its name in a `Wire` attribute; nothing else maps names:
+
+```php
+final class Get extends \SDKGenerator\Runtime\Headers
+{
+    #[\SDKGenerator\Runtime\Wire('X-Mode')]
+    public ?string $XMode;
+    // ...
+}
+
+new Headers\Items\Get(XMode: 'fast');   // sent as "X-Mode: fast"
+```
+
+A route with several path parameters gets a `PathParams` class (it extends `\SDKGenerator\Runtime\PathParams`) with a constructor of named arguments, like the query, header and cookie classes:
+
+```php
+$bank = $client->resource(\StripeSDK\Resources\V1\Accounts\ByAccount\BankAccounts::class)->getById(
+    new \StripeSDK\PathParams\V1\Accounts\ByAccount\BankAccounts\ById(account: 'acct_1', id: 'ba_1'),
+);
+```
+
+Only the classes of `--legacy-inputs` keep `OPERATION_FIELDS` (they mix locations in one class) and build their path parameters from an object.
+
 ## Send a reusable DTO as the body
 
 For example, suppose an OpenAPI contract declares a reusable `User` object with string fields `name` and `email`. `POST /v1/users` references it as its JSON body:

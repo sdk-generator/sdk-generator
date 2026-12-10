@@ -109,7 +109,7 @@ final readonly class PhpOperationRequestEmitter
                 $source = $this->render(
                     $operation, end($segments), $this->namespace . '\\PathParams'
                         . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                    $contract, $pathParameters, false,
+                    $contract, $pathParameters, false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
                 );
                 if (isset($files[$filePath]) && $files[$filePath] !== $source) {
                     // Operations of one route share this class. Real contracts state the same identifier with different limits per
@@ -119,7 +119,7 @@ final readonly class PhpOperationRequestEmitter
                     $relaxedSource = $this->render(
                         $operation, end($segments), $this->namespace . '\\PathParams'
                             . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                        $contract, $relaxed, false,
+                        $contract, $relaxed, false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
                     );
                     $previous = isset($relaxedPaths[$filePath]) ? $relaxedPaths[$filePath]() : null;
                     if ($previous === null || $previous !== $relaxedSource) {
@@ -132,7 +132,7 @@ final readonly class PhpOperationRequestEmitter
                 $relaxedPaths[$filePath] ??= fn (): string => $this->render(
                     $operation, end($segments), $this->namespace . '\\PathParams'
                         . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                    $contract, array_map(self::withoutLimits(...), $pathParameters), false,
+                    $contract, array_map(self::withoutLimits(...), $pathParameters), false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
                 );
                 $files[$filePath] = $source;
                 $identifier = ['kind' => 'dto', 'type' => $type,
@@ -230,8 +230,7 @@ final readonly class PhpOperationRequestEmitter
         $runtimeValues = [];
         $required = [];
         $validation = [];
-        $propertyMap = [];
-        $wirePropertyMap = [];
+        $wireNames = [];
         $locations = $constructor
             ? array_fill_keys(array_unique(array_map(static fn ($parameter): string => $parameter->location, $parameters)), [])
             : ['path' => [], 'query' => [], 'header' => []];
@@ -269,8 +268,7 @@ final readonly class PhpOperationRequestEmitter
             $locations[$parameter->location][$parameter->wireName] = $field;
             if ($field !== $parameter->wireName && $wireOccurrences[$parameter->wireName] === 1
                 && !($includeBody && $operation->requestBody !== null && $parameter->wireName === 'body')) {
-                $propertyMap[$parameter->wireName] = $field;
-                $wirePropertyMap[$field] = $parameter->wireName;
+                $wireNames[$field] = $parameter->wireName;
             }
             $parameterType = $this->parameterTypes->objects[$operation->operationId][$parameter->location][$parameter->wireName] ?? null;
             $resolved = $parameterType !== null
@@ -298,8 +296,8 @@ final readonly class PhpOperationRequestEmitter
                 $fields[] = '    /** @var ' . $resolved['phpDoc'] . ($nullable ? '|null' : '') . ' */';
             }
             $fieldType = PhpParameterTypeResolver::nullableType($resolved['type'], $nullable);
-            $fields[] = '    public ' . $fieldType . ' $' . $field . ';';
-            if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && ($baseClass === 'DTO' || $parameter->content !== [])) {
+            $fields[] = PhpContractEmitter::wireAttribute($wireNames[$field] ?? $field, $field) . '    public ' . $fieldType . ' $' . $field . ';';
+            if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && (in_array($baseClass, ['DTO', 'PathParams'], true) || $parameter->content !== [])) {
                 $runtimeValues[$field] = 'Map';
             }
             $fieldIndex = array_key_last($fields);
@@ -365,15 +363,12 @@ final readonly class PhpOperationRequestEmitter
             . "namespace $namespace;\n\n"
             . "final class $class extends \\SDKGenerator\\Runtime\\$baseClass\n{\n"
             . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n")
-            . '    public const array OPERATION_FIELDS = ' . PhpLiteral::export($locations) . ";\n\n";
+            // Only the classes of the combined inputs still say where each of their fields travels; a parameter class holds one location.
+            . ($baseClass === 'DTO' ? '    public const array OPERATION_FIELDS = ' . PhpLiteral::export($locations) . ";\n" : '') . "\n";
         if (in_array($baseClass, ['QueryParams', 'Headers', 'CookieParams'], true)) {
             foreach (['SERIALIZATION' => $formats, 'CONTENT' => $content, 'ALLOW_RESERVED' => $reserved] as $constant => $value) {
                 if ($value !== []) { $source .= "    protected const array $constant = " . PhpLiteral::export($value) . ";\n\n"; }
             }
-        }
-        if ($propertyMap !== []) {
-            $source .= '    protected const array PROPERTY_MAP = ' . PhpLiteral::export($propertyMap) . ";\n"
-                . '    protected const array WIRE_PROPERTY_MAP = ' . PhpLiteral::export($wirePropertyMap) . ";\n\n";
         }
         if ($includeBody && $operation->requestBody !== null) {
             $source .= "    public const bool OPERATION_BODY = true;\n\n";
