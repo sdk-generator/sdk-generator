@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- **Breaking when regenerating:** an object schema with nothing to type (no properties, typed additional properties, rules, discriminator or alternatives) is `\stdClass` instead of an empty generated class, in properties, collection items, unions, responses and bodies. Optional empty form bodies are no longer an operation argument, in both input modes. Stripe drops 298 form body classes and 480 DTO classes. See [empty objects](docs/EMPTY_OBJECTS.md) for usage and migration.
+
 ## [3.0.0] ? 2026-12-08
 
 - **Breaking when regenerating:** body, query, header and cookie arguments are separate by default in the CLI and PHP emitters. Use `--legacy-inputs` (or `separateInputs: false`) to retain the previous combined signatures and runtime ^2.0.0. `--separate-inputs` remains an explicit alias for the default; conflicting flags are rejected. Default output requires runtime ^2.1.0 and uses Omitted::Value for optional bodies and constructor fields. Referenced schemas keep their DTO identity; only inline JSON bodies follow the operation under DTOs, and inline forms under Bodies/Form. See [locations and migration](docs/SEPARATE_INPUTS.md).

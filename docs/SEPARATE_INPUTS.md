@@ -28,7 +28,7 @@ The schema hierarchy comes from the source schema identifier, not the endpoint U
 
 The operation verb appears in query, header and cookie class names because GET and POST on the same route can declare different parameters. A group and its method argument are generated only when that operation declares parameters in that location.
 
-Object schemas with no fields, typed additional properties or validation metadata use PHP's `\stdClass` wherever a value is needed. The SDK preserves JSON `{}` as an object, including in properties, collection items and decoded responses. This applies to both input modes.
+Object schemas with no fields, typed additional properties or validation metadata use PHP's `\stdClass` wherever a value is needed. The SDK preserves JSON `{}` as an object, including in properties, collection items and decoded responses. This applies to both input modes. See [empty objects](EMPTY_OBJECTS.md).
 
 Fields and validation are shared by `Model`. JSON DTOs add hydration and JSON interfaces. Query, header and cookie objects extend `Param` through `QueryParams`, `Headers` and `CookieParams`. Inline form bodies extend `FormBody`. Existing collections retain their native collection inheritance and validation. A referenced form body also keeps its schema DTO; the operation's media type and encoding metadata determine how it travels on the wire. See [forms and multipart](FORMS.md).
 
@@ -113,7 +113,7 @@ Generated query and header arguments have nullable types and default to `null` s
 
 Method arguments appear in this order: route identifier or existing `PathParams`, body, query, headers, cookies, including only arguments relevant to the operation. For example, an update with a route identifier and JSON body is `Users::patchById($id, $body)`; a query-only list can be `Users::get(query: $query)`. Named arguments let you supply headers while omitting optional query parameters.
 
-If a previous SDK exposed an optional empty form, remove `body:` or the positional argument used for that form, including `Omitted::Value` when it was passed as a placeholder. Pass the query and headers by name. `--legacy-inputs` retains the combined input signatures.
+If a previous SDK exposed an optional empty form, remove `body:` or the positional argument used for that form, including `Omitted::Value` when it was passed as a placeholder. Pass the query and headers by name. See [empty objects](EMPTY_OBJECTS.md).
 
 ## Query and form examples
 
