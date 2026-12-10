@@ -18,14 +18,14 @@ try {
     }
     $client = \Example\CookieSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port, headers: ['COOKIE' => 'default=base'], securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Session' => 'a+/b=='])));
     $resource = $client->resource(\Example\CookieSdk\Resources\Items::class);
-    $values = ['theme' => 'a/b,ñ', 'enabled' => false, 'count' => 0, 'empty' => '', 'cookie' => 'caller=ok', 'body' => 'query body'];
-    $resource->get(new \Example\CookieSdk\GetParams\Items((object) $values));
-    $values['queryBody'] = $values['body'];
-    $values['body'] = (object) ['name' => 'body name'];
-    $params = new \Example\CookieSdk\PostParams\Items((object) $values);
-    $resource->post($params);
+    $cookies = ['theme' => 'a/b,ñ', 'enabled' => false, 'count' => 0, 'empty' => ''];
+    $resource->get(new \Example\CookieSdk\Params\Query\Items\Get(body: 'query body'),
+        new \Example\CookieSdk\Headers\Items\Get(cookie: 'caller=ok'), new \Example\CookieSdk\Params\Cookie\Items\Get(...$cookies));
+    $postCookies = new \Example\CookieSdk\Params\Cookie\Items\Post(...$cookies);
+    $resource->post(new \Example\CookieSdk\DTOs\Form((object) ['name' => 'body name']), new \Example\CookieSdk\Params\Query\Items\Post(body: 'query body'),
+        new \Example\CookieSdk\Headers\Items\Post(cookie: 'caller=ok'), $postCookies);
     try {
-        $params->theme = ''; // the rule of the parameter is checked where the value is assigned
+        $postCookies->theme = ''; // the rule of the parameter is checked where the value is assigned
         throw new RuntimeException('Invalid mutation accepted.');
     } catch (UnexpectedValueException) {
     }

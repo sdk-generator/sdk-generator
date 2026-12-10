@@ -31,7 +31,7 @@ final class QueryObjectGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -43,16 +43,33 @@ final class QueryObjectGenerationTest extends TestCase
         }
     }
 
+    /**
+     * The query class of the verb, built from plain values: an object becomes the Filter model, `options` its map.
+     *
+     * @param array<string, mixed> $values
+     */
+    private static function query(array $values, string $verb = 'Get', string $namespace = 'Example\\DeepQuery'): object
+    {
+        foreach ($values as $name => $value) {
+            if ($value instanceof \stdClass) {
+                $values[$name] = $name === 'options'
+                    ? new ($namespace . '\\DTOs\\Items\\' . $verb . '\\Query\\QueryOptionsMap')($value)
+                    : new ($namespace . '\\DTOs\\Filter')($value);
+            }
+        }
+        return new ($namespace . '\\Params\\Query\\Items\\' . $verb)(...$values);
+    }
+
     public function testTypedObjectsWorkAcrossJsonYamlAndOpenApiVersions(): void
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertStringContainsString('public ?\\Example\\DeepQuery\\DTOs\\Filter $filter;', $expected['src/GetParams/Items.php']);
-        self::assertStringContainsString('public const bool OPERATION_BODY = true;', $expected['src/PostParams/Items.php']);
-        self::assertStringNotContainsString('OPERATION_BODY', $expected['src/GetParams/Items.php']);
-        self::assertStringContainsString('$queryBody;', $expected['src/PostParams/Items.php']);
+        self::assertStringContainsString('public ?\\Example\\DeepQuery\\DTOs\\Filter $filter;', $expected['src/Params/Query/Items/Get.php']);
+        // The query of POST has its own `body` parameter, apart from the JSON body of the request.
+        self::assertStringContainsString('public ?\\Example\\DeepQuery\\DTOs\\Filter $body;', $expected['src/Params/Query/Items/Post.php']);
+        self::assertStringContainsString('\\Example\\DeepQuery\\DTOs\\Payload $body,', $expected['src/Resources/Items.php']);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query', separateInputs: false))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\DeepQuery', 'example/deep-query'))->emit($contract));
         $document['openapi'] = '3.0.3';
         self::assertSame($expected, self::files($document));
     }
@@ -63,23 +80,28 @@ final class QueryObjectGenerationTest extends TestCase
         $document['components']['schemas']['Filter']['type'] = ['object', 'null'];
         $document['paths']['/items']['get']['parameters'][0]['required'] = true;
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        foreach ((new PhpExecutableEmitter('Example\\NullableDeepQuery', 'example/nullable-query', separateInputs: false))->emit($contract) as $path => $source) {
+        foreach ((new PhpExecutableEmitter('Example\\NullableDeepQuery', 'example/nullable-query'))->emit($contract) as $path => $source) {
             if (str_ends_with($path, '.php')) {
                 eval(substr($source, strlen('<?php')));
             }
         }
         $transport = new DeepQueryTransport();
         $client = \Example\NullableDeepQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        // A call only serializes: a required parameter that is null is sent as the nothing it is.
-        $client->resource(\Example\NullableDeepQuery\Resources\Items::class)->get(new \Example\NullableDeepQuery\GetParams\Items((object) ['filter' => null]));
-        self::assertCount(1, $transport->calls);
+        self::assertTrue((new \ReflectionProperty(\Example\NullableDeepQuery\Params\Query\Items\Get::class, 'filter'))->getType()->allowsNull());
+        // Null is no value on the wire, so a required parameter cannot be left out as null: the class refuses it before any call.
+        try {
+            $client->resource(\Example\NullableDeepQuery\Resources\Items::class)->get(self::query(['filter' => null], namespace: 'Example\\NullableDeepQuery'));
+            self::fail('A required parameter was left out as null.');
+        } catch (\UnexpectedValueException) {
+            self::assertSame([], $transport->calls);
+        }
     }
 
     public function testGetQueryBodyNameIsNotSentAsAJsonRequestBody(): void
     {
         $transport = new DeepQueryTransport();
         $client = \Example\DeepQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $params = new \Example\DeepQuery\GetParams\Items((object) [
+        $params = self::query([
             'body' => (object) ['city-name' => 'Madrid'],
             'filter' => (object) ['city-name' => 'ñ &+', 'active' => false, 'state' => 'open', 'internal' => 'hidden', 'secret' => 'yes'],
             'options' => (object) ['sort' => 'a,b|c', '0' => 'zero'],
@@ -90,19 +112,16 @@ final class QueryObjectGenerationTest extends TestCase
         self::assertArrayNotHasKey('Content-Type', $transport->calls[0]['headers']);
     }
 
-    public function testPostParamsKeepQueryBodyAndJsonBodySeparateThroughStaticFacade(): void
+    public function testQueryBodyAndJsonBodyStaySeparateThroughStaticFacade(): void
     {
         $transport = new DeepQueryTransport();
         $configuration = new \Example\DeepQuery\Configuration();
         $configuration->baseUrl = 'https://api.example.test/v1';
         $configuration->transport = $transport;
         \Example\DeepQuery\Client::configure($configuration);
-        $params = new \Example\DeepQuery\PostParams\Items((object) [
-            'filter' => (object) ['city-name' => 'Madrid'],
-            'queryBody' => (object) ['city-name' => 'Barcelona'],
-            'body' => (object) ['filter' => 'json-body'], 'X-Trace' => 'trace-123',
-        ]);
-        \Example\DeepQuery\Items::post($params);
+        \Example\DeepQuery\Items::post(new \Example\DeepQuery\DTOs\Payload((object) ['filter' => 'json-body']),
+            self::query(['filter' => (object) ['city-name' => 'Madrid'], 'body' => (object) ['city-name' => 'Barcelona']], 'Post'),
+            new \Example\DeepQuery\Headers\Items\Post(XTrace: 'trace-123'));
         self::assertSame('POST', $transport->calls[0]['method']);
         self::assertSame('https://api.example.test/v1/items?body%5Bcity-name%5D=Barcelona&filter%5Bcity-name%5D=Madrid', $transport->calls[0]['url']);
         self::assertSame('{"filter":"json-body"}', $transport->calls[0]['body']);
@@ -116,10 +135,8 @@ final class QueryObjectGenerationTest extends TestCase
         $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(204)]));
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\DeepQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
-        $params = new \Example\DeepQuery\PostParams\Items((object) [
-            'filter' => (object) ['city-name' => 'Madrid'], 'body' => (object) ['filter' => 'json'],
-        ]);
-        $client->resource(\Example\DeepQuery\Resources\Items::class)->post($params);
+        $client->resource(\Example\DeepQuery\Resources\Items::class)->post(new \Example\DeepQuery\DTOs\Payload((object) ['filter' => 'json']),
+            self::query(['filter' => (object) ['city-name' => 'Madrid']], 'Post'));
         self::assertSame('https://api.example.test/v1/items?filter%5Bcity-name%5D=Madrid', (string) $history[0]['request']->getUri());
         self::assertSame('{"filter":"json"}', (string) $history[0]['request']->getBody());
     }
@@ -129,9 +146,9 @@ final class QueryObjectGenerationTest extends TestCase
         $transport = new DeepQueryTransport();
         $client = \Example\DeepQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $resource = $client->resource(\Example\DeepQuery\Resources\Items::class);
-        $resource->get(new \Example\DeepQuery\GetParams\Items((object) ['filter' => null, 'options' => (object) []]));
+        $resource->get(self::query(['filter' => null, 'options' => (object) []]));
         self::assertSame('https://api.example.test/v1/items', $transport->calls[0]['url']);
-        $params = new \Example\DeepQuery\GetParams\Items((object) ['filter' => (object) ['city-name' => 'Madrid', 'secret' => '']]);
+        $params = self::query(['filter' => (object) ['city-name' => 'Madrid', 'secret' => '']]);
         $resource->get($params);
         self::assertStringEndsWith('&filter%5Bsecret%5D=', $transport->calls[1]['url']);
     }
@@ -145,13 +162,13 @@ final class QueryObjectGenerationTest extends TestCase
             ['filter' => (object) ['city-name' => 'Madrid', 'unknown' => 'x']],
             ['filter' => (object) ['city-name' => 'Madrid', 'active' => null]]] as $data) {
             try {
-                $client->resource(\Example\DeepQuery\Resources\Items::class)->get(new \Example\DeepQuery\GetParams\Items((object) $data));
+                $client->resource(\Example\DeepQuery\Resources\Items::class)->get(self::query($data));
                 self::fail('Invalid filter accepted.');
             } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError) {
                 self::assertSame([], $transport->calls);
             }
         }
-        $params = new \Example\DeepQuery\GetParams\Items((object) ['filter' => (object) ['city-name' => 'Madrid']]);
+        $params = self::query(['filter' => (object) ['city-name' => 'Madrid']]);
         try {
             $params->filter->limit = 0;
             $client->resource(\Example\DeepQuery\Resources\Items::class)->get($params);
@@ -161,7 +178,7 @@ final class QueryObjectGenerationTest extends TestCase
         }
         foreach ([(object) ['sort' => ''], (object) ['a[b]' => 'x']] as $options) {
             try {
-                $params = new \Example\DeepQuery\GetParams\Items((object) ['options' => $options]);
+                $params = self::query(['options' => $options]);
                 $client->resource(\Example\DeepQuery\Resources\Items::class)->get($params);
                 self::fail('Invalid query map accepted.');
             } catch (\UnexpectedValueException) {
@@ -189,7 +206,7 @@ final class QueryObjectGenerationTest extends TestCase
         $document = self::document();
         $document['paths']['/items']['get']['parameters'][0]['schema'] = $document['components']['schemas']['Filter'];
         $files = self::files($document);
-        self::assertStringContainsString("'deepObject'", $files['src/Resources/Items.php']);
+        self::assertStringContainsString("'deepObject'", $files['src/Params/Query/Items/Get.php']);
         self::assertGreaterThan(0, count(array_filter(array_keys($files), static fn ($path): bool => str_contains($path, '/Query/'))));
     }
 }

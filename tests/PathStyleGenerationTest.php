@@ -17,7 +17,7 @@ final class PathStyleGenerationTest extends TestCase
     }
     private static function files(array $d): array
     {
-        return(new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($d, JSON_THROW_ON_ERROR), strict:true));
+        return(new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles'))->emit((new SpecificationNormalizer())->fromJson(json_encode($d, JSON_THROW_ON_ERROR), strict:true));
     }
     public static function setUpBeforeClass(): void
     {
@@ -36,7 +36,7 @@ final class PathStyleGenerationTest extends TestCase
     {
         $d = self::document();
         $expected = self::files($d);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($d, 40), strict:true)));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\PathSdk', 'example/path-styles'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($d, 40), strict:true)));
         $d['openapi'] = '3.0.3';
         self::assertSame($expected, self::files($d));
         foreach (['label','matrix'] as $style) {
@@ -72,12 +72,13 @@ final class PathStyleGenerationTest extends TestCase
         $config = new \Example\PathSdk\Configuration();
         $config->httpClient = $http;
         \Example\PathSdk\Client::configure($config);
-        $path = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector((object)['code' => 'x/y','ids' => ['a,b','ñ'],'selector' => (object)['code' => 'a/b','active' => false,'count' => 0]]);
-        $get = new \Example\PathSdk\GetParams\Items\ByCode\ByIds\BySelector((object)['body' => 'query body','ids' => [2,3],'X-Trace' => 'trace']);
-        \Example\PathSdk\Items\ByCode\ByIds::getBySelector($path, $get);
-        $post = new \Example\PathSdk\PostParams\Items\ByCode\ByIds\BySelector((object)['queryBody' => 'query body','ids' => [2,3],'X-Trace' => 'trace','body' => (object)['name' => 'body name']]);
+        $path = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector(code: 'x/y', ids: ['a,b','ñ'], selector: new \Example\PathSdk\DTOs\Selector((object)['code' => 'a/b','active' => false,'count' => 0]));
+        \Example\PathSdk\Items\ByCode\ByIds::getBySelector($path, new \Example\PathSdk\Params\Query\Items\ByCode\ByIds\BySelector\Get(body: 'query body', ids: [2,3]),
+            new \Example\PathSdk\Headers\Items\ByCode\ByIds\BySelector\Get(XTrace: 'trace'));
         $resource = \Example\PathSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient:$http))->resource(\Example\PathSdk\Resources\Items\ByCode\ByIds::class);
-        $resource->postBySelector($path, $post);
+        $post = static fn () => $resource->postBySelector($path, new \Example\PathSdk\DTOs\Form((object)['name' => 'body name']),
+            new \Example\PathSdk\Params\Query\Items\ByCode\ByIds\BySelector\Post(body: 'query body', ids: [2,3]), new \Example\PathSdk\Headers\Items\ByCode\ByIds\BySelector\Post(XTrace: 'trace'));
+        $post();
         foreach ($http->calls as $r) {
             self::assertSame('https://api.example.test/v1/items/.x%2Fy/;ids=a%2Cb;ids=%C3%B1/.active=false.code=a%2Fb.count=0?body=query%20body&ids=2&ids=3', (string)$r->getUri());
             self::assertSame('trace', $r->getHeaderLine('X-Trace'));
@@ -85,7 +86,7 @@ final class PathStyleGenerationTest extends TestCase
         self::assertSame('{"name":"body name"}', (string)$http->calls[1]->getBody());
         // A list has no hook and a call only serializes: the list is sent as it is.
         $path->ids = [];
-        $resource->postBySelector($path, $post);
+        $post();
         self::assertCount(3, $http->calls);
     }
     public function testStylesRemainPathOnlyAndUndefinedShapesFail(): void

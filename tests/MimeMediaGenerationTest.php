@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class MimeMediaGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/mime-media-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\MimeMediaSdk', 'example/mime-media', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\MimeMediaSdk', 'example/mime-media'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/MIMEMediaAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -23,7 +23,7 @@ final class MimeMediaGenerationTest extends TestCase {
     }
     public function testJsonYamlAndOpenApi30RetainTheSameMediaContract(): void {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\MimeMediaSdk', 'example/mime-media', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\MimeMediaSdk', 'example/mime-media'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($files, self::files($document));
     }
     public function testCsvXmlAndVendorJsonUseTheirOwnBytesAndHeaders(): void {
@@ -40,8 +40,8 @@ final class MimeMediaGenerationTest extends TestCase {
     public function testBinaryAliasesPreservePsrStreamsAndDifferentResponseMimes(): void {
         [$client, $http] = $this->setupClient(); $http->status = 201; $http->body = "\0\xffpng";
         $stream = \GuzzleHttp\Psr7\Utils::streamFor("\0\xffupload"); $stream->seek(3);
-        $params = new \Example\MimeMediaSdk\PostParams\Image\ById((object) ['body' => $stream, 'queryBody' => 'separate', 'X-Test' => 'header']);
-        $result = $client->resource(\Example\MimeMediaSdk\Resources\Image::class)->postById(7, $params);
+        $result = $client->resource(\Example\MimeMediaSdk\Resources\Image::class)->postById(7, $stream,
+            new \Example\MimeMediaSdk\Params\Query\Image\ById\Post(body: 'separate'), new \Example\MimeMediaSdk\Headers\Image\ById\Post(XTest: 'header'));
         self::assertInstanceOf(\Psr\Http\Message\ResponseInterface::class, $result); self::assertSame($http->body, (string) $result->getBody());
         self::assertSame($stream, $http->calls[0]->getBody()); self::assertSame("\0\xffupload", (string) $http->calls[0]->getBody()); self::assertSame('body=separate', $http->calls[0]->getUri()->getQuery());
         self::assertSame('image/png', $http->calls[0]->getHeaderLine('Content-Type')); self::assertSame('application/problem+json, image/png', $http->calls[0]->getHeaderLine('Accept'));

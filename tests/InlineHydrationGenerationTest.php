@@ -49,8 +49,8 @@ final class InlineHydrationGenerationTest extends TestCase
         self::assertStringContainsString("'age' => \$value === null || is_int(\$value) ? \$this->age = \$value : parent::assignMember(", $model);
         self::assertStringContainsString("'score' => is_float(\$value) ? \$this->score = \$value : parent::assignMember(", $model);
         self::assertStringContainsString("'active' => is_bool(\$value) ? \$this->active = \$value : parent::assignMember(", $model);
-        self::assertStringContainsString("'role' => is_string(\$value) ? \$this->role = \\Example\\Inline\\Enums\\User\\RoleEnum::from(\$value) : parent::assignMember(", $model);
-        self::assertStringContainsString("'level' => is_int(\$value) ? \$this->level = \\Example\\Inline\\Enums\\User\\LevelEnum::from(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'role' => is_string(\$value) ? \$this->role = \\Example\\Inline\\Enums\\RoleEnum::from(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'level' => is_int(\$value) ? \$this->level = \\Example\\Inline\\Enums\\LevelEnum::from(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'address' => \$value instanceof \\stdClass ? \$this->address = new \\Example\\Inline\\DTOs\\Address(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'display-name' => is_string(\$value) ? \$this->displayName = \$value : parent::assignMember(", $model);
         self::assertStringContainsString('default => parent::assignMember($name, $value),', $model);
@@ -59,14 +59,14 @@ final class InlineHydrationGenerationTest extends TestCase
     public function testAListOfScalarsIsWrappedInlineAndADiscriminatedModelKeepsTheGeneralPath(): void
     {
         $model = self::files()['src/DTOs/User.php'];
-        self::assertStringContainsString("'tags' => is_array(\$value) && array_is_list(\$value) && array_all(\$value, static fn (mixed \$item): bool => is_string(\$item)) ? \$this->tags = new \\Example\\Inline\\Collections\\StringCollection(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'tags' => (\$list = \\SDKGenerator\\Runtime\\Hydrator::scalars(\$value, \\TypedArray\\StringArray::class, 'string')) !== null ? \$this->tags = \$list : parent::assignMember(", $model);
         self::assertStringNotContainsString("'pet' =>", $model);
     }
 
     public function testAListOfPlainModelsBuildsAModelFromEachObject(): void
     {
         $model = self::files()['src/DTOs/User.php'];
-        self::assertStringContainsString("'places' => is_array(\$value) && array_is_list(\$value) && array_all(\$value, static fn (mixed \$item): bool => \$item instanceof \\stdClass) ? \$this->places = new \\Example\\Inline\\Collections\\User\\PlacesCollection(\\SDKGenerator\\Runtime\\Hydrator::models(\$value, \\Example\\Inline\\DTOs\\Address::class)) : parent::assignMember(", $model);
+        self::assertStringContainsString("'places' => is_array(\$value) && array_is_list(\$value) && array_all(\$value, static fn (mixed \$item): bool => \$item instanceof \\stdClass) ? \$this->places = new \\Example\\Inline\\Collections\\AddressArray(\\SDKGenerator\\Runtime\\Hydrator::models(\$value, \\Example\\Inline\\DTOs\\Address::class)) : parent::assignMember(", $model);
     }
 
     public function testAGeneratedModelBuildsTheSameValuesAndRefusesTheSameValuesAsTheGeneralPath(): void

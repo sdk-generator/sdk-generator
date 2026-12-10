@@ -62,7 +62,7 @@ final class MapGenerationTest extends TestCase
     {
         $files = self::generated();
         foreach ([
-            'src/Collections/Envelope/WordsCollection.php',
+            'src/Collections/StringMinLength2Array.php',
             'src/DTOs/StringMap.php',
             'src/DTOs/Envelope/LabelsMap.php',
             'src/DTOs/Envelope.php',
@@ -123,7 +123,7 @@ final class MapGenerationTest extends TestCase
 
     public function testArrayItemConstraintsAreEnforcedOnHydrationAndMutation(): void
     {
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(\TypedArray\RuleViolation::class);
         new \Example\MapsSdk\DTOs\Envelope((object) [
             'id' => 'item-2',
             'labels' => (object) [],
@@ -135,7 +135,7 @@ final class MapGenerationTest extends TestCase
     {
         $model = new \Example\MapsSdk\DTOs\ReservedProperty((object) ['private' => 'value']);
 
-        self::assertSame('value', $model->private_);
+        self::assertSame('value', $model->private);
         self::assertEquals((object) ['private' => 'value'], $model->jsonSerialize());
     }
 }

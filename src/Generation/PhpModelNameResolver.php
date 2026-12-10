@@ -68,6 +68,18 @@ final class PhpModelNameResolver
             // The single DTOs tree preserves the full source hierarchy.
             // Directional behavior still comes from the runtime base class.
             $category = $model->schema->enumValues !== [] ? 'Enums' : 'DTOs';
+            if ($category === 'Enums') {
+                // Every enum lives at the root of Enums under a name known once the whole API is (see PhpEnumNames): until then
+                // it is its token, the same for every enum of the same type and values.
+                $token = PhpEnumNames::token($model->schema);
+                $paths[$name] = 'src/Enums/' . $token . '.php';
+                $types[$name] = '\\' . $this->namespace . '\\Enums\\' . $token;
+                $this->segments[$name] = array_map(
+                    static fn (string $segment): string => PhpNameTransliterator::pascal($segment, 'schema segment'),
+                    self::schemaSegments($name, $prefixes),
+                );
+                continue;
+            }
             $wrapped = in_array($model->schema->kind, [
                 \SDKGenerator\Generator\Contract\SchemaKind::AnyOf,
                 \SDKGenerator\Generator\Contract\SchemaKind::OneOf,
@@ -329,6 +341,17 @@ final class PhpModelNameResolver
         $latin = PhpNameTransliterator::latin($source);
         preg_match_all('/[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+[0-9]*|[0-9]+/', $latin, $matches);
         return $matches[0] ?? [];
+    }
+
+    /**
+     * The PHP segments of a schema's name (`['Casafari', 'Crm', 'AgencyDto']`).
+     *
+     * @return list<string>
+     */
+    public function segments(string $schemaName): array
+    {
+        return $this->segments[$schemaName]
+            ?? throw new InvalidArgumentException("Unknown model reference: $schemaName.");
     }
 
     public function fqcn(string $schemaName): string

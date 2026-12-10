@@ -11,9 +11,9 @@ try {
     if ($client->resource(\Example\MimeMediaSdk\Resources\Csv::class)->post("a,b\n1,2\n") !== "a,b\n3,4\n" || $client->resource(\Example\MimeMediaSdk\Resources\Xml::class)->post('<input>ñ</input>') !== '<reply/>') { throw new RuntimeException('Raw CSV/XML codecs changed.'); }
     $file = tmpfile(); if ($file === false) { throw new RuntimeException('Missing upload.'); } for ($n = 0; $n < 4096; ++$n) { fwrite($file, str_repeat('x', 8192)); }
     $stream = \GuzzleHttp\Psr7\Utils::streamFor($file); $stream->seek(100);
-    $params = new \Example\MimeMediaSdk\PostParams\Image\ById((object) ['body' => $stream, 'queryBody' => 'separate', 'X-Test' => 'header']);
+    $imageArguments = [new \Example\MimeMediaSdk\Params\Query\Image\ById\Post(body: 'separate'), new \Example\MimeMediaSdk\Headers\Image\ById\Post(XTest: 'header')];
     $image = $client->resource(\Example\MimeMediaSdk\Resources\Image::class);
-    if ((string) $image->postById(7, $params)->getBody() !== "\0\xffpng") { throw new RuntimeException('Image binary response changed.'); } $stream->close();
+    if ((string) $image->postById(7, $stream, ...$imageArguments)->getBody() !== "\0\xffpng") { throw new RuntimeException('Image binary response changed.'); } $stream->close();
     $pdf = $client->resource(\Example\MimeMediaSdk\Resources\Pdf::class); $response = $pdf->get();
     if ($response->getHeaderLine('Content-Type') !== 'application/pdf') { throw new RuntimeException('PDF media lost.'); }
     $actual = hash_init('sha256'); $bytes = 0;
@@ -29,8 +29,7 @@ try {
         catch (\SDKGenerator\Runtime\ApiException $error) { if ($error->payload !== $expectedError || $error->getPrevious() !== null) { throw new RuntimeException('Raw MIME error changed.'); } }
     }
     try { $pdf->get(); throw new RuntimeException('XML error became success.'); } catch (\SDKGenerator\Runtime\ApiException $error) { if ($error->payload !== '<error/>') { throw new RuntimeException('XML error decoding changed.'); } }
-    $params->body = 'small';
-    try { $image->postById(7, $params); throw new RuntimeException('Problem DTO became success.'); } catch (\SDKGenerator\Runtime\ApiException $error) { if ($error->error?->code !== 400 || $error->payload !== $error->error) { throw new RuntimeException('Problem DTO decoding changed.'); } }
+    try { $image->postById(7, 'small', ...$imageArguments); throw new RuntimeException('Problem DTO became success.'); } catch (\SDKGenerator\Runtime\ApiException $error) { if ($error->error?->code !== 400 || $error->payload !== $error->error) { throw new RuntimeException('Problem DTO decoding changed.'); } }
     try { $problem->post($payload); throw new RuntimeException('Problem JSON error became success.'); } catch (\SDKGenerator\Runtime\ApiException $error) { if ($error->payload !== 'problem') { throw new RuntimeException('Problem JSON decoded as raw text.'); } }
 } finally { foreach ($pipes as $pipe) { fclose($pipe); } proc_terminate($process); proc_close($process); }
 echo 'PUBLISHED_MIME_MEDIA_SDK_HTTP_OK size=', $bytes, ' peak=', memory_get_peak_usage(true), PHP_EOL;

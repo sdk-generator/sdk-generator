@@ -6,25 +6,18 @@ set -euo pipefail
 # well typed as hand-written code; any error here is a generator or runtime bug.
 cd "$(dirname "$0")/.."
 OUT="${1:-build/analysis}"
-INPUT_MODE=""
 ANALYSE_ONLY=false
 for option in "${@:2}"; do
   case "$option" in
-    --legacy-inputs) INPUT_MODE="$option" ;;
     --analyse-only) ANALYSE_ONLY=true ;;
-    *) echo 'Usage: analyse-generated.sh [output-directory] [--legacy-inputs] [--analyse-only]' >&2; exit 2 ;;
+    *) echo 'Usage: analyse-generated.sh [output-directory] [--analyse-only]' >&2; exit 2 ;;
   esac
 done
-# Default consumers are covered by SeparateInputsTest and default-inputs-smoke.php;
-# the consumers below use the explicitly selected legacy API.
-if [[ -z "$INPUT_MODE" ]]; then ANALYSE_ONLY=true; fi
 rm -rf "$OUT"
 
 # A smoke script that fails is recorded and the others still run, so one pass shows every failure.
 FAILED_SMOKES=()
 smoke() {
-  # Existing fixture consumers exercise combined legacy signatures. Default
-  # signatures have their own installed-package smoke in the paired-runtime job.
   if $ANALYSE_ONLY; then return; fi
   "$@" || FAILED_SMOKES+=("$*")
 }
@@ -34,7 +27,6 @@ smoke() {
 analyse() {
   local name="$1" spec="$2" namespace="$3"
   local -a options=()
-  if [[ -n "$INPUT_MODE" ]]; then options+=("$INPUT_MODE"); fi
   if [[ "${4:-}" == 'resolve-local' ]]; then
     options+=(--resolve-local-references)
   fi

@@ -62,14 +62,14 @@ What a contract describes becomes ordinary PHP 8.4, without getters, setters or 
 | --- | --- |
 | An object schema | A `DTO` with native typed properties (`public ?string $email`), renamed for PHP when the wire name is not a valid identifier |
 | `enum` | A backed `enum` |
-| An array | A typed collection on [TypedArray](https://github.com/sdk-generator/typed-array) (`/** @extends TypedArray<User> */`, so PHPStan knows the items) |
+| An array | A typed list on [typed-array](https://github.com/sdk-generator/typed-array): the library's `StringArray`, `IntegerArray`... for plain scalars, or a class next to its item (`Collections\UserArray`, `/** @extends TypedArray<User> */`, so PHPStan knows the items). See [Collections](COLLECTIONS.md) |
 | `additionalProperties` | A typed `Map` |
 | `allOf` with one parent | PHP class inheritance; refinements of the parent are merged |
 | `oneOf` / `anyOf` | A union class that recognizes its branch by a declared discriminator, or else by marks computed at generation (JSON type, required members, fixed values); branches nothing tells apart are built as the model they extend. No schema is embedded (`--union-schemas` embeds them for whole-schema checks) |
 | Type sets (`[string, integer]`) | Native PHP union types (`int\|string`) |
 | `readOnly` / `writeOnly` | Not required or not sent in the direction where they do not apply |
 | An operation | A static method on the class of its route (`Users::getById(88)`) and the same method on an instance client (`Client::connect($config)->resource(Users::class)`) |
-| Parameters | `Params\Query`, `Headers`, `Params\Cookie` and `PathParams`, with typed constructors/hooks; `--legacy-inputs` retains `GetParams`/`PostParams` |
+| Parameters | `Params\Query`, `Headers`, `Params\Cookie` and `PathParams`, with typed constructors/hooks, one class per location (`GetParams`/`PostParams` and `--legacy-inputs` were removed in 4.0.0) |
 | An error body | A typed `ApiException::$error`; identical error bodies across operations are one shared class (Casafari: 79 error classes became 7) |
 | Servers and variables | Named servers you choose in `Configuration`, variables validated against their enum |
 
@@ -81,7 +81,7 @@ Validation is about what **you** put into a model, and it happens on the line wh
 
 - **The PHP type is the first rule.** A property is natively typed, so `$location->id = 'abc'` on an integer is a `TypeError`, not a value stored and sent. OpenAPI Generator's setters take untyped parameters and store it.
 - **Every rule of the contract becomes a PHP 8.4 `set` hook** on the property: `minLength`, `maxLength`, `pattern`, `minimum`/`maximum`, `multipleOf`, `enum`, `const`, `minItems`/`maxItems`/`uniqueItems`, property counts, and compositions (`allOf`, `oneOf`, `not`, `if`/`then`/`else`...) through an embedded JSON Schema validator.
-- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
+- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check the type and the item rules on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
 - **A call only serializes, and an answer is trusted.** Nothing is checked twice: a request is not validated again when sent, and an answer is read as the API sent it. PHP's own type errors still refuse a value that does not fit, as an `InvalidResponseException` carrying the raw response.
 - **Formats** (`date-time`, `uuid`, `email`, `ipv4`...) are documentation, as JSON Schema says, and are asserted with `--validate-formats`. `int32` is always asserted, since PHP has no 32-bit integer.
 
@@ -96,6 +96,7 @@ Messages say where and why: `Validation maxLength failed at Acme\Accounts\DTOs\N
 | Headers and cookies | Typed header parameters, cookie parameters and API keys in cookies | [Cookies](COOKIES.md) |
 | Bodies | JSON (models, maps, lists, scalars, `null`), URL-encoded and multipart forms nested at any depth, file uploads and lists of files, text and raw bytes, `+json` vendor types | [Request bodies](REQUEST_BODIES.md), [Forms](FORMS.md), [MIME](MIME_MEDIA.md) |
 | Empty, omitted, `null` | Three different things on the wire, kept apart | [Empty values](EMPTY_VALUES.md) |
+| Empty objects | An object with nothing to type is `\stdClass`, with no generated class; optional empty forms disappear from the signature | [Empty objects](EMPTY_OBJECTS.md) |
 | Responses | Exact, range (`4XX`) and `default` status selection; several media types per status; headers; bodies with no content | [Responses](RESPONSES.md) |
 | Files and streams | Downloads as PSR-7 streams, never loaded whole into memory; raw CSV/XML/text kept as bytes | [Downloads](DOWNLOADS.md), [Raw media](RAW_MEDIA.md) |
 | Transport | Guzzle by default, any PSR-18 client, or your own; middleware; compression; tests without a network | [Transport](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/transport.md) |

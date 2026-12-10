@@ -53,8 +53,8 @@ final class GenericCollectionsTest extends TestCase
     {
         $declared = self::declared();
 
-        self::assertContains('/** @extends \\SDKGenerator\\Runtime\\TypedArray<string> */', $declared, 'a list of strings');
-        self::assertContains('/** @extends \\SDKGenerator\\Runtime\\TypedArray<\\Generic\\Sdk\\DTOs\\Item> */', $declared, 'a list of models');
+        self::assertNotContains('/** @extends \\TypedArray\\TypedArray<string> */', $declared, 'a list of strings is the library StringArray');
+        self::assertContains('/** @extends \\TypedArray\\TypedArray<\\Generic\\Sdk\\DTOs\\Item> */', $declared, 'a list of models');
         self::assertContains('/** @extends \\SDKGenerator\\Runtime\\Map<int> */', $declared, 'a map of integers');
         self::assertContains('/** @extends \\SDKGenerator\\Runtime\\Map<\\Generic\\Sdk\\DTOs\\Item> */', $declared, 'a map of models');
     }

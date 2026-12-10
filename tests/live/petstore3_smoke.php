@@ -10,7 +10,7 @@ require __DIR__ . '/../../live-results/petstore3-sdk/vendor/autoload.php';
 use SDKGenerator\Runtime\ApiException;
 use SDKGenerator\Runtime\Security\SecurityCredentials;
 use Example\Petstore\Client;
-use Example\Petstore\Collections\StringCollection;
+use TypedArray\StringArray;
 use Example\Petstore\Configuration;
 use Example\Petstore\DTOs\Pet;
 use Example\Petstore\Enums\Pet\FindByStatus\Get\Query\StatusEnum as QueryStatus;
@@ -45,7 +45,7 @@ $id = random_int(900_000_000, 999_999_999);
 $pet = new Pet();
 $pet->id = $id;
 $pet->name = 'sdk-generator-live-' . $id;
-$pet->photoUrls = new StringCollection(['https://example.com/p.png']);
+$pet->photoUrls = new StringArray(['https://example.com/p.png']);
 $pet->status = StatusEnum::Available;
 
 $pets = $client->resource(PetResource::class);

@@ -10,7 +10,7 @@ use Symfony\Component\Yaml\Yaml;
 final class ServerRoutesGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/server-routes-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
     private static function contract(array $document): \SDKGenerator\Generator\Contract\ApiContract { return (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes', separateInputs: false))->emit(self::contract($document)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes'))->emit(self::contract($document)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/ServerRoutesAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -32,7 +32,7 @@ final class ServerRoutesGenerationTest extends TestCase {
         self::assertSame(['https://audit.us.example.test/v2'], $byId['getItem']->servers);
         self::assertSame(['https://exports.eu.example.test/v3'], $byId['postItem']->servers);
         self::assertSame('us', $byId['getItem']->serverDefinitions[0]['variables']['region']['default']);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\ServerRoutesSdk', 'example/server-routes'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($files, self::files($document));
         self::assertStringNotContainsString("'serverUrl'", $files['src/Resources/Equivalent.php']);
     }
@@ -40,18 +40,18 @@ final class ServerRoutesGenerationTest extends TestCase {
         [$client, $http] = $this->setupClient();
         $client->resource(\Example\ServerRoutesSdk\Resources\Root::class)->getById('a/b');
         $items = $client->resource(\Example\ServerRoutesSdk\Resources\Items::class);
-        $items->getById('a/b', new \Example\ServerRoutesSdk\GetParams\Items\ById((object) ['body' => 'query body', 'X-Trace' => 'trace']));
-        $params = new \Example\ServerRoutesSdk\PostParams\Items\ById((object) ['queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['value' => 'valid']]);
-        $items->postById('a/b', $params);
+        $items->getById('a/b', new \Example\ServerRoutesSdk\Params\Query\Items\ById\Get(body: 'query body'), new \Example\ServerRoutesSdk\Headers\Items\ById\Get(XTrace: 'trace'));
+        $body = new \Example\ServerRoutesSdk\DTOs\Items\ById\Post((object) ['value' => 'valid']);
+        $items->postById('a/b', $body, new \Example\ServerRoutesSdk\Params\Query\Items\ById\Post(body: 'query body'), new \Example\ServerRoutesSdk\Headers\Items\ById\Post(XTrace: 'trace'));
         $client->resource(\Example\ServerRoutesSdk\Resources\Equivalent::class)->getById('a/b');
         $client->resource(\Example\ServerRoutesSdk\Resources\Mirror\ById::class)->getById('a/b');
-        $client->resource(\Example\ServerRoutesSdk\Resources\Assets\StemExt::class)->get(new \Example\ServerRoutesSdk\PathParams\Assets\StemExt((object) ['stem' => 'report', 'ext' => 'csv']));
+        $client->resource(\Example\ServerRoutesSdk\Resources\Assets\StemExt::class)->get(new \Example\ServerRoutesSdk\PathParams\Assets\StemExt(stem: 'report', ext: 'csv'));
         self::assertSame(['https://configured.test/v9/root/a%2Fb', 'https://audit.us.example.test/v2/items/a%2Fb?body=query%20body',
             'https://exports.eu.example.test/v3/items/a%2Fb?body=query%20body', 'https://configured.test/v9/equivalent/a%2Fb',
             'https://configured.test/v9/mirror/a%2Fb/a%2Fb', 'https://configured.test/v9/assets/report.csv'], array_map(static fn ($r) => (string) $r->getUri(), $http->calls));
         self::assertSame('trace', $http->calls[2]->getHeaderLine('X-Trace')); self::assertSame('{"value":"valid"}', (string) $http->calls[2]->getBody());
         self::assertSame('', (string) $http->calls[1]->getBody());
-        try { $params->body->value = 'x'; self::fail('Nested mutation reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(6, $http->calls); }
+        try { $body->value = 'x'; self::fail('Nested mutation reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(6, $http->calls); }
     }
     public function testExistingConfigurationOverridesSnapshotExpandedDefaults(): void {
         [, $http] = $this->setupClient(); $configuration = new \Example\ServerRoutesSdk\Configuration(); $configuration->httpClient = $http;
@@ -59,7 +59,7 @@ final class ServerRoutesGenerationTest extends TestCase {
         \Example\ServerRoutesSdk\Client::configure($configuration);
         $configuration->serverOverrides['https://audit.us.example.test/v2'] = 'https://changed.test';
         \Example\ServerRoutesSdk\Items::getById('id');
-        \Example\ServerRoutesSdk\Items::postById('id', new \Example\ServerRoutesSdk\PostParams\Items\ById((object) ['body' => (object) ['value' => 'valid']]));
+        \Example\ServerRoutesSdk\Items::postById('id', new \Example\ServerRoutesSdk\DTOs\Items\ById\Post((object) ['value' => 'valid']));
         self::assertSame(['https://stage.test/audit/items/id', 'https://stage.test/export/items/id'], array_map(static fn ($r) => (string) $r->getUri(), $http->calls));
     }
     public function testPathExtensionsRemainDataInInspectionAndLocalFileLoading(): void {

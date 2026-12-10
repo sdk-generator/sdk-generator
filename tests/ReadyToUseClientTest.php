@@ -21,17 +21,16 @@ final class ReadyToUseClientTest extends TestCase
     {
         $json = file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson((string) $json);
-        return (new PhpExecutableEmitter('Example\\ReadySdk', 'example/ready-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\ReadySdk', 'example/ready-sdk'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
     {
         $files = self::generatedFiles();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
-            'src/DTOs/Profile.php', 'src/GetParams/Users/ById.php',
+            'src/Enums/RoleEnum.php',
+
+            'src/DTOs/Profile.php', 'src/Params/Query/Users/ById/Get.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php',
             'src/Client.php',
@@ -58,8 +57,8 @@ final class ReadyToUseClientTest extends TestCase
             self::assertDoesNotMatchRegularExpression('#^src/(Core|Transport|Support)/#', $path);
         }
         $meta = json_decode($files['composer.json'], true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::LEGACY_RUNTIME_CONSTRAINT, $meta['require']['sdk-generator/sdk-runtime']);
-        self::assertSame(['sdk-generator/sdk-runtime', 'php'], array_keys($meta['require']));
+        self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::RUNTIME_CONSTRAINT, $meta['require']['sdk-generator/sdk-runtime']);
+        self::assertSame(['sdk-generator/sdk-runtime', 'sdk-generator/typed-array', 'php'], array_keys($meta['require']));
     }
 
     public function testDefaultFactoryConstructsGuzzleAutomaticallyWithoutNetwork(): void
@@ -90,10 +89,10 @@ final class ReadyToUseClientTest extends TestCase
             new Client(['handler' => $stack]),
             ['Authorization' => 'Bearer demo'],
         ));
-        $user = $client->resource(\Example\ReadySdk\Resources\Users::class)->getById(88, new \Example\ReadySdk\GetParams\Users\ById((object) ['verbose' => false]));
+        $user = $client->resource(\Example\ReadySdk\Resources\Users::class)->getById(88, new \Example\ReadySdk\Params\Query\Users\ById\Get(verbose: false));
         self::assertInstanceOf(\Example\ReadySdk\DTOs\User::class, $user);
         self::assertSame('Madrid', $user->profile->city);
-        self::assertSame(\Example\ReadySdk\Enums\User\RoleEnum::Admin, $user->role);
+        self::assertSame(\Example\ReadySdk\Enums\RoleEnum::Admin, $user->role);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
         self::assertSame(['before', 'after'], $events);
         self::assertCount(1, $history);

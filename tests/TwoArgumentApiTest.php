@@ -32,15 +32,16 @@ final class TwoArgumentApiTest extends TestCase
             ]],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\TwoArgSdk', 'example/two-arg-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\TwoArgSdk', 'example/two-arg-sdk'))->emit($contract);
 
         $identifierPath = 'src/PathParams/Companies/ByCompanyId/Users/ByUserId.php';
-        $payloadPath = 'src/GetParams/Companies/ByCompanyId/Users/ByUserId.php';
+        $queryPath = 'src/Params/Query/Companies/ByCompanyId/Users/ByUserId/Get.php';
         self::assertArrayHasKey($identifierPath, $files);
-        self::assertArrayHasKey($payloadPath, $files);
-        self::assertArrayNotHasKey('src/PostParams/Invoices.php', $files);
-        self::assertStringContainsString("'company_id' => 'company_id'", $files[$identifierPath]);
-        self::assertStringContainsString("'verbose' => 'verbose'", $files[$payloadPath]);
+        self::assertArrayHasKey($queryPath, $files);
+        self::assertArrayNotHasKey('src/Params/Query/Invoices/Post.php', $files);
+        // Names PHP can spell need no wire mapping.
+        self::assertStringNotContainsString('Wire(', $files[$identifierPath]);
+        self::assertStringNotContainsString('Wire(', $files[$queryPath]);
 
         foreach (['src/Companies/ByCompanyId/Users.php', 'src/Invoices.php', 'src/Health.php'] as $path) {
             self::assertArrayHasKey($path, $files);
@@ -79,13 +80,9 @@ final class TwoArgumentApiTest extends TestCase
             $config->transport = $transport;
             \Example\TwoArgSdk\TwoArgumentTestSDK::configure($config);
 
-            $ids = new \Example\TwoArgSdk\PathParams\Companies\ByCompanyId\Users\ByUserId((object) [
-                'company_id' => 9, 'user_id' => 13,
-            ]);
-            $payload = new \Example\TwoArgSdk\GetParams\Companies\ByCompanyId\Users\ByUserId((object) [
-                'verbose' => false,
-            ]);
-            $person = \Example\TwoArgSdk\Companies\ByCompanyId\Users::getByUserId($ids, $payload);
+            $ids = new \Example\TwoArgSdk\PathParams\Companies\ByCompanyId\Users\ByUserId(company_id: 9, user_id: 13);
+            $query = new \Example\TwoArgSdk\Params\Query\Companies\ByCompanyId\Users\ByUserId\Get(verbose: false);
+            $person = \Example\TwoArgSdk\Companies\ByCompanyId\Users::getByUserId($ids, $query);
             self::assertSame('Ada', $person->name);
             self::assertSame('https://sdk.test/companies/9/users/13?verbose=false', $transport->calls[0]['url']);
 

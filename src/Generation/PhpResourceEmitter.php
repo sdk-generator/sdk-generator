@@ -15,7 +15,6 @@ final readonly class PhpResourceEmitter
     public const OPERATION_DEFAULTS = [
         'security' => [],
         'success' => [200],
-        'errors' => [],
         'responseType' => null,
         'schemaNullable' => false,
         'noContentAllowed' => false,
@@ -44,11 +43,9 @@ final readonly class PhpResourceEmitter
     private array $securitySchemes;
     /** @var array<string,array{type:?string,nullable:bool,schemaNullable:bool,noContentAllowed:bool,rules?:array<string,mixed>,byStatus?:array<int|string,array{type:?string,schemaNullable:bool,rules?:array<string,mixed>,mediaType?:string}>}> */
     private array $successTypes;
-    /** @var array<string,array<string,?string>> */
-    private array $errorTypes;
     /** @var array<string,string> */
     private array $groupOverrides;
-    /** @var array<string,array{identifier:?array,payload:?array}> operationId => public arguments */
+    /** @var array<string,array{identifier:?array,payload:?array,bodyType:?string,separated:array<string,array{type:string,required:bool}>}> operationId => public arguments */
     private array $requestTypes;
     /** @var list<\SDKGenerator\Generator\Contract\ModelDefinition> */
     private array $formModels;
@@ -63,7 +60,6 @@ final readonly class PhpResourceEmitter
     ) {
         $this->securitySchemes = $context->securitySchemes;
         $this->successTypes = $context->successTypes;
-        $this->errorTypes = $context->errorTypes;
         $this->groupOverrides = $context->groupOverrides;
         $this->requestTypes = $context->requestTypes;
         $this->formModels = $context->formModels;
@@ -230,9 +226,11 @@ PHP;
             ?? throw new InvalidArgumentException("Missing operation signature: $operation->operationId");
         $identifier = $signature['identifier'];
         $payload = $signature['payload'];
-        $separated = $signature['separated'] ?? null;
+        $separated = $signature['separated'];
         $nativeBody = $operation->requestBody !== null && !in_array($operation->requestBody->mediaType,
             [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true);
+        $emptyForm = !$nativeBody && ($payload['kind'] ?? null) === 'body'
+            && $payload['type'] === PhpContractEmitter::NATIVE_OBJECT;
         $arguments = [];
         $forward = [];
         if ($identifier !== null) {
@@ -240,21 +238,17 @@ PHP;
             $forward[] = '$' . $identifier['name'];
         }
         if ($payload !== null) {
-            $parameterName = $separated !== null ? 'body' : ($payload['kind'] === 'dto' ? 'params' : 'payload');
-            $argumentType = PhpParameterTypeResolver::nullableType($payload['type'], $separated === null && !$payload['required']);
-            if ($separated !== null && !$payload['required'] && $argumentType !== 'mixed') {
+            $argumentType = $payload['type'];
+            if (!$payload['required'] && $argumentType !== 'mixed') {
                 $argumentType = (str_starts_with($argumentType, '?') ? substr($argumentType, 1) . '|null' : $argumentType) . '|\\SDKGenerator\\Runtime\\Omitted';
             }
-            $arguments[] = $argumentType . ' $' . $parameterName
-                . ($payload['required'] ? '' : ($separated !== null ? ' = \\SDKGenerator\\Runtime\\Omitted::Value' : ' = null'));
-            $forward[] = '$' . $parameterName;
+            $arguments[] = $argumentType . ' $body' . ($payload['required'] ? '' : ' = \\SDKGenerator\\Runtime\\Omitted::Value');
+            $forward[] = '$body';
         }
-        if ($separated !== null) {
-            foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
-                if (isset($separated[$location])) {
-                    $arguments[] = '?' . $separated[$location]['type'] . ' $' . $name . ' = null';
-                    $forward[] = '$' . $name;
-                }
+        foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
+            if (isset($separated[$location])) {
+                $arguments[] = '?' . $separated[$location]['type'] . ' $' . $name . ' = null';
+                $forward[] = '$' . $name;
             }
         }
         $success = $this->successTypes[$operation->operationId]
@@ -271,17 +265,11 @@ PHP;
             $call = ($grouped ? '' : '\\' . $this->namespace . '\\') . $connector . '->resource('
                 . $resourceClass . '::class)->' . ($resourceMethod ?? $method)
                 . '(' . implode(', ', $forward) . ')';
-            $omission = '';
-            if ($separated === null && $nativeBody && $payload !== null && $payload['kind'] === 'body' && !$payload['required']) {
-                $absentCall = substr($call, 0, strrpos($call, '(')) . '(' . implode(', ', array_slice($forward, 0, -1)) . ')';
-                $omission = '        if (func_num_args() <= ' . ($identifier === null ? '0' : '1') . ") {\n"
-                    . (!$returns ? "            $absentCall;\n            return;\n" : "            return $absentCall;\n") . "        }\n";
-            }
             $docTags = [];
-            if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($separated !== null ? $argumentType : PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ($separated !== null ? ' $body' : ' $payload'); }
+            if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($argumentType) . ' $body'; }
             if ($streamed) { $docTags[] = '@return ' . self::streamDoc($success); }
             elseif (PhpDoc::hasArray($returnType)) { $docTags[] = '@return ' . PhpDoc::type($returnType); }
-            return PhpDoc::render($operation->annotations, $docTags) . "    public static function $method(" . implode(', ', $arguments) . "): $returnType\n    {\n" . $omission
+            return PhpDoc::render($operation->annotations, $docTags) . "    public static function $method(" . implode(', ', $arguments) . "): $returnType\n    {\n"
                 . (!$returns ? "        $call;\n" : "        return $call;\n")
                 . "    }\n\n";
         }
@@ -295,7 +283,7 @@ PHP;
         $headerSerialization = [];
         $bodySerialization = [];
         $bodyParts = [];
-        $formOwnedByType = $separated !== null && $operation->requestBody?->schema->kind === SchemaKind::Object;
+        $formOwnedByType = $operation->requestBody?->schema->kind === SchemaKind::Object;
         if (!$formOwnedByType && $operation->requestBody?->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
             $bodySerialization = \SDKGenerator\Generator\Parsing\FormSupport::formats($operation->requestBody, $this->formModels);
             if ($bodySerialization === null) {
@@ -309,8 +297,8 @@ PHP;
             }
         }
         foreach ($operation->parameters as $parameter) {
-            // Separate input types own their query/header/cookie encoding metadata.
-            if ($separated !== null && $parameter->location !== 'path') { continue; }
+            // The parameter classes own their query/header/cookie encoding metadata.
+            if ($parameter->location !== 'path') { continue; }
             if ($parameter->location === 'query' && $parameter->serialization->allowReserved === true) {
                 $queryAllowReserved[] = $parameter->wireName;
             }
@@ -392,7 +380,6 @@ PHP;
             'path' => $operation->path,
             'security' => $operation->securityRequirements,
             'success' => $successStatuses,
-            'errors' => $this->errorTypes[$operation->operationId] ?? [],
             'errorResponses' => $this->errorResponses[$operation->operationId] ?? [],
             'responseType' => isset($success['byStatus']) ? null : $success['type'],
             'responseTypes' => $success['byStatus'] ?? [],
@@ -422,11 +409,7 @@ PHP;
             $rules = $schema->validation;
             if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
             if ($schema->enumValues !== []) { $rules['enum'] = $schema->enumValues; }
-            $bodyType = $payload['kind'] === 'body' ? $payload['type'] : null;
-            // Combined parameter DTOs expose the generated type on their body property.
-            if ($bodyType === null) {
-                $bodyType = $signature['bodyType'] ?? throw new InvalidArgumentException('Missing native body type.');
-            }
+            $bodyType = $payload['type'];
             $nullable = $schema->nullable || $schema->kind === SchemaKind::Null || str_contains($bodyType, '|null') || $bodyType === 'mixed';
             $metadata['requestBody'] = ['type' => ltrim($bodyType, '?'), 'nullable' => $nullable, 'required' => $body->required, 'rules' => $rules];
             $metadata['requestMediaType'] = $body->mediaType;
@@ -448,38 +431,27 @@ PHP;
             : 'path: $' . $identifier['name']);
         $built = 'self::operation(self::' . $constant . ')'; // built once per class and route by the runtime
         $requiredInputs = '';
-        if ($separated !== null) {
-            $parts = array_filter([$built, $path]);
-            if ($payload !== null) { $parts[] = 'body: $body'; }
-            foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
-                if (isset($separated[$location])) {
-                    $parts[] = "$name: \$$name";
-                    if ($separated[$location]['required']) {
-                        $requiredInputs .= "        if (\$$name === null) { throw new \\InvalidArgumentException('Required $location parameters are absent.'); }\n";
-                    }
+        $parts = array_filter([$built, $path]);
+        if ($payload !== null) {
+            $parts[] = match (true) {
+                !$emptyForm => 'body: $body',
+                $payload['required'] => 'body: new \SDKGenerator\Runtime\DTO($body)',
+                default => 'body: $body instanceof \stdClass ? new \SDKGenerator\Runtime\DTO($body) : $body',
+            };
+        }
+        foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
+            if (isset($separated[$location])) {
+                $parts[] = "$name: \$$name";
+                if ($separated[$location]['required']) {
+                    $requiredInputs .= "        if (\$$name === null) { throw new \\InvalidArgumentException('Required $location parameters are absent.'); }\n";
                 }
             }
-            $call = '$this->executeInputs(' . implode(', ', $parts) . ')';
-        } elseif ($nativeBody && $payload !== null && $payload['kind'] === 'body') {
-            $call = '$this->executeBody(' . implode(', ', array_filter([$built, '$payload', $path])) . ')';
-            if (!$operation->requestBody->required) {
-                // An optional body is left out when the caller passes no argument for it.
-                $omitted = '$this->executeArguments(' . implode(', ', array_filter([$built, $path])) . ')';
-                $call = 'func_num_args() > ' . ($identifier === null ? '0' : '1') . ' ? ' . $call . ' : ' . $omitted;
-            }
-        } elseif ($identifier === null && $payload === null) {
-            $call = '$this->executeOperation(' . $built . ')';
-        } else {
-            $parts = array_filter([$built, $path]);
-            if ($payload !== null) {
-                $parts[] = $payload['kind'] === 'body' ? 'body: $payload' : 'parameters: $params';
-            }
-            $call = '$this->executeArguments(' . implode(', ', $parts) . ')';
         }
+        $call = '$this->executeInputs(' . implode(', ', $parts) . ')';
         $docTags = [];
         if ($streamed) { $docTags[] = '@return ' . self::streamDoc($success); }
         elseif (PhpDoc::hasArray($returnType)) { $docTags[] = '@return ' . PhpDoc::type($returnType); }
-        if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($separated !== null ? $argumentType : PhpParameterTypeResolver::nullableType($payload['type'], !$payload['required'])) . ($separated !== null ? ' $body' : ' $payload'); }
+        if ($payload !== null && PhpDoc::hasArray($payload['type'])) { $docTags[] = '@param ' . PhpDoc::type($argumentType) . ' $body'; }
         $source .= PhpDoc::render($operation->annotations, $docTags);
         $source .= "    public function $method(" . implode(', ', $arguments) . "): $returnType\n    {\n";
         $resultType = $streamed ? self::streamDoc($success) : (ltrim($returnType, '?') === 'array' ? 'list<mixed>' . (str_starts_with($returnType, '?') ? '|null' : '') : $returnType);

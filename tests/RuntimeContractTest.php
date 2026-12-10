@@ -22,7 +22,7 @@ final class RuntimeContractTest extends TestCase
         foreach (['src/Configuration.php', 'src/Client.php'] as $path) {
             eval(substr($files[$path], strlen('<?php')));
         }
-        $method = new \ReflectionMethod(\Example\InheritedRuntime\Client::class, 'executeArguments');
+        $method = new \ReflectionMethod(\Example\InheritedRuntime\Client::class, 'executeInputs');
         self::assertSame(\SDKGenerator\Runtime\ApiClient::class, $method->getDeclaringClass()->getName());
         $configuration = new \Example\InheritedRuntime\Configuration();
         self::assertInstanceOf(\SDKGenerator\Runtime\Configuration::class, $configuration);

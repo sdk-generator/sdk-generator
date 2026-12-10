@@ -31,9 +31,9 @@ for ($i = 0; $i < $bytes / 65536; ++$i) { hash_update($expected, str_repeat("\0"
 $expected = hash_final($expected);
 for ($attempt = 0; $attempt < 4; ++$attempt) {
     $response = $attempt % 2 === 0
-        ? $resource->get(new \Example\DownloadSdk\GetParams\Download((object) ['body' => 'query body', 'X-Trace' => 'trace']))
-        : $resource->post(new \Example\DownloadSdk\PostParams\Download((object) [
-            'queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['name' => 'export']]));
+        ? $resource->get(new \Example\DownloadSdk\Params\Query\Download\Get(body: 'query body'), new \Example\DownloadSdk\Headers\Download\Get(XTrace: 'trace'))
+        : $resource->post(new \Example\DownloadSdk\DTOs\Export((object) ['name' => 'export']),
+            new \Example\DownloadSdk\Params\Query\Download\Post(body: 'query body'), new \Example\DownloadSdk\Headers\Download\Post(XTrace: 'trace'));
     $target = tmpfile();
     if ($target === false) { throw new RuntimeException('Cannot create destination.'); }
     $targetStream = \GuzzleHttp\Psr7\Utils::streamFor($target);

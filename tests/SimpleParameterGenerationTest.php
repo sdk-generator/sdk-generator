@@ -16,7 +16,7 @@ final class SimpleParameterGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/simple-parameters-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -28,7 +28,7 @@ final class SimpleParameterGenerationTest extends TestCase {
     }
     public function testDefaultsExplicitSimpleVersionsAndNativeArrayPathDto(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -43,13 +43,13 @@ final class SimpleParameterGenerationTest extends TestCase {
         self::assertStringContainsString('public array $ids;', $expected['src/PathParams/Items/ByIds.php']);
         self::assertStringContainsString('@var list<string>', $expected['src/PathParams/Items/ByIds.php']);
         self::assertStringContainsString('\\PathParams\\Items\\ByIds $identifier', $expected['src/Resources/Items.php']);
-        self::assertStringContainsString("'headerSerialization' =>", $expected['src/Resources/Items.php']);
+        self::assertStringContainsString("'X-Codes' => 'csv'", $expected['src/Headers/Items/ByIds/Get.php']);
     }
     public function testSwaggerCsvAndOpenApiAliasesUseTheSameMetadata(): void {
         $expected = self::files(self::document());
         $swagger = json_decode(file_get_contents(__DIR__ . '/fixtures/simple-parameters-swagger2.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($expected, self::files($swagger));
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SimpleSdk', 'example/simple'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($swagger, 40), strict: true)));
         foreach (['get', 'post'] as $verb) {
             foreach ([0, 1] as $index) { $swagger['paths']['/items/{ids}'][$verb]['parameters'][$index]['collectionFormat'] = 'csv'; }
@@ -74,7 +74,7 @@ final class SimpleParameterGenerationTest extends TestCase {
         $files = self::files($document);
         self::assertStringContainsString('ByResource0 $identifier', $files['src/Resources/Items.php']);
         self::assertStringContainsString("'pathSerialization' =>", $files['src/Resources/Items.php']);
-        $numericFiles = (new PhpExecutableEmitter('Example\\NumericSimpleSdk', 'example/numeric-simple', separateInputs: false))->emit(
+        $numericFiles = (new PhpExecutableEmitter('Example\\NumericSimpleSdk', 'example/numeric-simple'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
         foreach (['src/Client.php', 'src/Configuration.php', 'src/SimpleAPISDK.php'] as $path) {
             eval(substr($numericFiles[$path], strlen('<?php'))); unset($numericFiles[$path]);
@@ -87,8 +87,8 @@ final class SimpleParameterGenerationTest extends TestCase {
             }
         };
         $resource = \Example\NumericSimpleSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', transport: $transport))->resource(\Example\NumericSimpleSdk\Resources\Items::class);
-        $resource->getByResource0(new \Example\NumericSimpleSdk\PathParams\Items\ByResource0((object) ['0' => ['a,b', 'c/d']]),
-            new \Example\NumericSimpleSdk\GetParams\Items\ByResource0((object) ['0' => ['alpha', 'beta']]));
+        $resource->getByResource0(new \Example\NumericSimpleSdk\PathParams\Items\ByResource0(['a,b', 'c/d']),
+            headers: new \Example\NumericSimpleSdk\Headers\Items\ByResource0\Get(['alpha', 'beta']));
         self::assertSame('https://example.test/items/a%2Cb,c%2Fd', $transport->calls[0]['url']);
         self::assertSame('alpha,beta', $transport->calls[0]['headers'][0]);
     }
@@ -113,11 +113,14 @@ final class SimpleParameterGenerationTest extends TestCase {
         };
         $config = new \Example\SimpleSdk\Configuration(); $config->httpClient = $http;
         \Example\SimpleSdk\Client::configure($config);
-        $path = new \Example\SimpleSdk\PathParams\Items\ByIds((object) ['ids' => ['a,b', 'c/d', '%2F', 'ñ']]);
-        \Example\SimpleSdk\Items::getByIds($path, new \Example\SimpleSdk\GetParams\Items\ByIds((object) ['body' => 'query body', 'ids' => [2, 3], 'X-Codes' => ['alpha', 'x y']]));
-        $params = new \Example\SimpleSdk\PostParams\Items\ByIds((object) ['queryBody' => 'query body', 'ids' => [2, 3], 'X-Codes' => ['alpha', 'x y'], 'body' => (object) ['name' => 'body name']]);
+        $path = new \Example\SimpleSdk\PathParams\Items\ByIds(ids: ['a,b', 'c/d', '%2F', 'ñ']);
+        \Example\SimpleSdk\Items::getByIds($path, new \Example\SimpleSdk\Params\Query\Items\ByIds\Get(body: 'query body', ids: [2, 3]),
+            new \Example\SimpleSdk\Headers\Items\ByIds\Get(XCodes: ['alpha', 'x y']));
+        $query = new \Example\SimpleSdk\Params\Query\Items\ByIds\Post(body: 'query body', ids: [2, 3]);
+        $headers = new \Example\SimpleSdk\Headers\Items\ByIds\Post(XCodes: ['alpha', 'x y']);
+        $form = new \Example\SimpleSdk\DTOs\Form((object) ['name' => 'body name']);
         $resource = \Example\SimpleSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http))->resource(\Example\SimpleSdk\Resources\Items::class);
-        $resource->postByIds($path, $params);
+        $resource->postByIds($path, $form, $query, $headers);
         foreach ($http->calls as $call) {
             self::assertSame('https://api.example.test/v1/items/a%2Cb,c%2Fd,%252F,%C3%B1?body=query%20body&ids=2&ids=3', (string) $call->getUri());
             self::assertSame('alpha,x y', $call->getHeaderLine('X-Codes'));
@@ -126,15 +129,15 @@ final class SimpleParameterGenerationTest extends TestCase {
         self::assertSame('', (string) $http->calls[0]->getBody());
         // A list has no hook and a call only serializes: an empty list is sent as it is.
         $path->ids = [];
-        $resource->postByIds($path, $params);
+        $resource->postByIds($path, $form, $query, $headers);
         self::assertCount(3, $http->calls);
         $path->ids = ['valid'];
         // What cannot be written at all still fails: an item that holds the delimiter of its list.
-        $params->XCodes = ['a,b'];
-        try { $resource->postByIds($path, $params); self::fail('Ambiguous header accepted.'); }
+        $headers->XCodes = ['a,b'];
+        try { $resource->postByIds($path, $form, $query, $headers); self::fail('Ambiguous header accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(3, $http->calls); }
-        $params->XCodes = ['valid'];
-        try { $params->body->name = ''; self::fail('Body mutation accepted.'); }
+        $headers->XCodes = ['valid'];
+        try { $form->name = ''; self::fail('Body mutation accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(3, $http->calls); }
     }
     public function testMissingAndInvalidPathDeclarationsAndUnsupportedSchemasAreDiagnosed(): void {

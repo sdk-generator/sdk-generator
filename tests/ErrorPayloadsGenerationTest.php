@@ -35,7 +35,7 @@ final class ErrorPayloadsGenerationTest extends TestCase {
         self::assertStringContainsString("'errorResponses' => [", $files['src/Resources/Errors.php']);
     }
     public function testScalarNullableEnumTextAndBinaryErrorsAreDecodedWithoutLosingHttp(): void {
-        foreach ([[400, '"issue"', 'issue'], [403, 'false', false], [403, 'null', null], [405, '"denied"', \Example\ErrorPayloadSdk\Enums\Error\Code::Denied], [406, 'plain error', 'plain error'], [407, "\0\xffbin", "\0\xffbin"], [422, '7', 7]] as [$status, $body, $expected]) {
+        foreach ([[400, '"issue"', 'issue'], [403, 'false', false], [403, 'null', null], [405, '"denied"', \Example\ErrorPayloadSdk\Enums\CodeEnum::Denied], [406, 'plain error', 'plain error'], [407, "\0\xffbin", "\0\xffbin"], [422, '7', 7]] as [$status, $body, $expected]) {
             $error = $this->error($status, $body); self::assertSame($expected, $error->payload); self::assertNull($error->error); self::assertNull($error->getPrevious());
         }
     }

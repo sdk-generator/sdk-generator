@@ -18,7 +18,7 @@ final class ReservedQueryGenerationTest extends TestCase
     }
     private static function files(array $document, bool $strict = true): array
     {
-        return (new PhpExecutableEmitter('Example\\ReservedSdk', 'example/reserved', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
+        return (new PhpExecutableEmitter('Example\\ReservedSdk', 'example/reserved'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
     }
     public static function setUpBeforeClass(): void
     {
@@ -37,7 +37,7 @@ final class ReservedQueryGenerationTest extends TestCase
     {
         $document = self::document();
         $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\ReservedSdk', 'example/reserved', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\ReservedSdk', 'example/reserved'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.4';
         self::assertSame($files, self::files($document));
         $parameter = $document['paths']['/items']['get']['parameters'][0];
@@ -72,7 +72,7 @@ final class ReservedQueryGenerationTest extends TestCase
             }
         }
     }
-    public function testBothParameterDtosPreserveOrdinaryValuesAndCredentialEncoding(): void
+    public function testParameterClassesPreserveOrdinaryValuesAndCredentialEncoding(): void
     {
         $http = new class () implements \Psr\Http\Client\ClientInterface {
             public array $requests = [];
@@ -86,14 +86,17 @@ final class ReservedQueryGenerationTest extends TestCase
         $configuration->httpClient = $http;
         $configuration->securityCredentials = new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => '%2F']);
         \Example\ReservedSdk\Client::configure($configuration);
-        $values = ['q' => 'a/b%26c?x', 'body' => 'query/body', 'labels' => ['a/b', 'c?d'], 'filter' => (object) ['code' => 'x/y'], 'plain' => 'a/b', 'k' => 'ignored/value', 'X-Trace' => 'h/x', 'theme' => 'a/b'];
-        $get = new \Example\ReservedSdk\GetParams\Items((object) $values);
-        \Example\ReservedSdk\Items::get($get);
-        $values['queryBody'] = $values['body'];
-        $values['body'] = (object) ['name' => 'body/x'];
-        $post = new \Example\ReservedSdk\PostParams\Items((object) $values);
+        $values = static fn (): array => ['q' => 'a/b%26c?x', 'body' => 'query/body', 'labels' => ['a/b', 'c?d'], 'filter' => new \Example\ReservedSdk\DTOs\Filter((object) ['code' => 'x/y']), 'plain' => 'a/b', 'k' => 'ignored/value'];
+        $get = new \Example\ReservedSdk\Params\Query\Items\Get(...$values());
+        $getHeaders = new \Example\ReservedSdk\Headers\Items\Get(XTrace: 'h/x');
+        $getCookies = new \Example\ReservedSdk\Params\Cookie\Items\Get(theme: 'a/b');
+        \Example\ReservedSdk\Items::get($get, $getHeaders, $getCookies);
+        $post = new \Example\ReservedSdk\Params\Query\Items\Post(...$values());
+        $form = new \Example\ReservedSdk\DTOs\Form((object) ['name' => 'body/x']);
+        $postHeaders = new \Example\ReservedSdk\Headers\Items\Post(XTrace: 'h/x');
+        $postCookies = new \Example\ReservedSdk\Params\Cookie\Items\Post(theme: 'a/b');
         $resource = \Example\ReservedSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($configuration->baseUrl, httpClient: $http, securityCredentials: $configuration->securityCredentials))->resource(\Example\ReservedSdk\Resources\Items::class);
-        $resource->post($post);
+        $resource->post($form, $post, $postHeaders, $postCookies);
         foreach ($http->requests as $request) {
             self::assertSame('https://example.test/items?body=query/body&filter%5Bcode%5D=x/y&k=%252F&labels=a/b&labels=c?d&plain=a%2Fb&q=a/b%26c?x', (string) $request->getUri());
             self::assertSame('h/x', $request->getHeaderLine('X-Trace'));
@@ -102,14 +105,14 @@ final class ReservedQueryGenerationTest extends TestCase
         self::assertSame('{"name":"body\/x"}', (string) $http->requests[1]->getBody());
         $get->q = 'bad&extra=value';
         try {
-            $resource->get($get);
+            $resource->get($get, $getHeaders, $getCookies);
             self::fail('Query structure changed.');
         } catch (\UnexpectedValueException) {
             self::assertCount(2, $http->requests);
         }
         $post->filter->code = 'bad#fragment';
         try {
-            $resource->post($post);
+            $resource->post($form, $post, $postHeaders, $postCookies);
             self::fail('Fragment reached HTTP.');
         } catch (\UnexpectedValueException) {
             self::assertCount(2, $http->requests);

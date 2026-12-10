@@ -53,12 +53,13 @@ try {
     $body->{$list ? 'attachments' : 'file'} = $list ? $uploads : $uploads[0];
     $client = \Example\MultipartSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($realHttp ? $argv[2] : 'https://api.example.test/v1', $http));
     $items = $client->resource(\Example\MultipartSdk\Resources\Items::class);
-    $params = new \Example\MultipartSdk\PostParams\Items((object) [
-        'name' => 'query name', 'queryBody' => 'query-body', 'X-Trace' => 'trace',
-        'body' => $body,
-    ]);
-    $items->post($params);
-    $items->post($params);
+    // OpenAPI names the form schema; a Swagger formData body is inline, so its model is named after the operation.
+    $form = class_exists(\Example\MultipartSdk\DTOs\Form::class)
+        ? new \Example\MultipartSdk\DTOs\Form($body) : new \Example\MultipartSdk\DTOs\Items\Post($body);
+    $query = new \Example\MultipartSdk\Params\Query\Items\Post(name: 'query name', body: 'query-body');
+    $headers = new \Example\MultipartSdk\Headers\Items\Post(XTrace: 'trace');
+    $items->post($form, $query, $headers);
+    $items->post($form, $query, $headers);
     if (memory_get_peak_usage(true) >= 16 * 1024 * 1024) {
         throw new RuntimeException('Streaming SDK exceeded its PHP memory bound.');
     }

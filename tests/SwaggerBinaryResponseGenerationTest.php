@@ -21,7 +21,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -39,7 +39,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerDownloadSdk', 'example/downloads'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $oas = json_decode(file_get_contents(__DIR__ . '/fixtures/downloads-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
         unset($oas['paths']['/download']['get']['responses']['404']['content']);
@@ -66,7 +66,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
         self::assertStringContainsString('DTOs\\Error', $files['src/Resources/Status.php']);
         self::assertStringNotContainsString('ResponseInterface', $files['src/Resources/Status.php']);
     }
-    public function testGetPostParamsBytesHeadersReplayAndMutationValidation(): void
+    public function testBytesHeadersReplayAndMutationValidation(): void
     {
         $http = new class implements ClientInterface {
             public array $requests = [];
@@ -78,15 +78,17 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
         $config = new \Example\SwaggerDownloadSdk\Configuration();
         $config->httpClient = $http;
         \Example\SwaggerDownloadSdk\Client::configure($config);
-        $get = \Example\SwaggerDownloadSdk\Download::get(new \Example\SwaggerDownloadSdk\GetParams\Download((object) ['body' => 'query body', 'X-Trace' => 'trace']));
+        $get = \Example\SwaggerDownloadSdk\Download::get(new \Example\SwaggerDownloadSdk\Params\Query\Download\Get(body: 'query body'),
+            new \Example\SwaggerDownloadSdk\Headers\Download\Get(XTrace: 'trace'));
         self::assertSame($http->response, $get);
         self::assertSame(['one', 'two'], $get->getHeader('X-Values'));
         self::assertSame("\x00\xff\r\n", $get->getBody()->getContents());
         $resource = \Example\SwaggerDownloadSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http))->resource(\Example\SwaggerDownloadSdk\Resources\Download::class);
-        $params = new \Example\SwaggerDownloadSdk\PostParams\Download((object) [
-            'queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['name' => 'export']]);
+        $export = new \Example\SwaggerDownloadSdk\DTOs\Export((object) ['name' => 'export']);
+        $query = new \Example\SwaggerDownloadSdk\Params\Query\Download\Post(body: 'query body');
+        $headers = new \Example\SwaggerDownloadSdk\Headers\Download\Post(XTrace: 'trace');
         foreach ([1, 2] as $_) {
-            self::assertSame("\x00\xff\r\n", $resource->post($params)->getBody()->getContents());
+            self::assertSame("\x00\xff\r\n", $resource->post($export, $query, $headers)->getBody()->getContents());
         }
         foreach ($http->requests as $request) {
             self::assertSame('https://api.example.test/v1/download?body=query%20body', (string) $request->getUri());
@@ -96,7 +98,7 @@ final class SwaggerBinaryResponseGenerationTest extends TestCase
         self::assertSame('', (string) $http->requests[0]->getBody());
         self::assertSame('{"name":"export"}', (string) $http->requests[1]->getBody());
         self::assertSame('application/json', $http->requests[1]->getHeaderLine('Content-Type'));
-        try { $params->body->name = ''; self::fail('Mutation accepted.'); }
+        try { $export->name = ''; self::fail('Mutation accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(3, $http->requests); }
     }
     public function testEmptySuccessStatusesAndRawErrorsRetainTheirContract(): void

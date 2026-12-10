@@ -1,7 +1,5 @@
 # Flat HTTP parameter objects — v0.24.0 / runtime v0.18.0
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 flat objects now share typed DTO/Map validation across query
 `form`/`deepObject` and path/header `simple`. Reuse referenced object models,
@@ -23,23 +21,25 @@ text. Brackets are ordinary encoded key data in form/simple; deepObject keeps
 its existing restriction on bracket-containing keys.
 
 ```php
-$identifier = new \Example\ObjectSdk\PathParams\Items\BySelector((object) [
-    'selector' => (object) ['code' => 'a,b/ñ', 'active' => false, 'count' => 0],
-]);
-$params = new \Example\ObjectSdk\PostParams\Items\BySelector((object) [
-    'X-Filter' => (object) ['code' => 'safe', 'active' => false, 'count' => 0],
-    'filter' => (object) ['code' => 'safe', 'active' => false, 'count' => 0],
-    'labels' => (object) ['tag' => 'x y'],
-    'queryBody' => 'query body',
-    'body' => (object) ['name' => 'body name'],
-]);
-$client->resource(\Example\ObjectSdk\Resources\Items::class)->postBySelector($identifier, $params);
+use Example\ObjectSdk\{DTOs, Headers, Params, PathParams};
+
+$selector = static fn (string $code): DTOs\Selector => new DTOs\Selector((object) ['code' => $code, 'active' => false, 'count' => 0]);
+$client->resource(\Example\ObjectSdk\Resources\Items::class)->postBySelector(
+    new PathParams\Items\BySelector(selector: $selector('a,b/ñ')),
+    new DTOs\Form((object) ['name' => 'body name']),
+    new Params\Query\Items\BySelector\Post(
+        filter: $selector('safe'),
+        labels: new DTOs\Items\BySelector\Post\Query\QueryLabelsMap(['tag' => 'x y']),
+        body: 'query body',
+    ),
+    new Headers\Items\BySelector\Post(XFilter: $selector('safe')),
+);
 ```
 
 The fixture [object-parameters-openapi31.json](../tests/fixtures/object-parameters-openapi31.json)
 uses compact path/query objects, an exploded header, an exploded typed query map
 and a JSON request body in the same operation. A single object path parameter
-uses the existing PathParams DTO, keeping identifier/payload signatures intact.
+uses a `PathParams` class.
 Objects with identical wire names in different locations retain separate types.
 Optional null query/header objects are omitted; an empty query object emits no
 pairs and an empty simple object produces an empty segment/header field, subject
@@ -56,8 +56,7 @@ DTO request serialization removes readOnly fields before expansion. Constructor
 hydration and execution validate fields and typed maps, including nested DTO
 mutations. The runtime uses the same field extractor, scalar converter and query
 builder as earlier releases. There is no new response/parameter wrapper hierarchy,
-hydrator, HTTP client or per-SDK expansion switch. Existing constructor positions,
-query-only emitter type access and executeArguments signatures remain compatible.
+hydrator, HTTP client or per-SDK expansion switch.
 
 Verification covers JSON/YAML, OpenAPI 3.0/3.1, both explode modes, model/Parameter
 Object references and aliases, typed maps, directions, false/zero, numeric names,

@@ -16,9 +16,9 @@ try {
     $client = \Example\SelectionSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port));
     $resource = $client->resource(\Example\SelectionSdk\Resources\Responses::class);
     foreach ([200, 201, 204, 299, 400, 404, 500] as $status) {
-        $params = new \Example\SelectionSdk\GetParams\Responses((object) ['status' => $status, 'body' => 'query body', 'X-Trace' => 'trace']);
         try {
-            $result = $resource->get($params);
+            $result = $resource->get(new \Example\SelectionSdk\Params\Query\Responses\Get(status: $status, body: 'query body'),
+                new \Example\SelectionSdk\Headers\Responses\Get(XTrace: 'trace'));
             if ($status >= 400) { throw new RuntimeException('Error status returned as success.'); }
             if ($status === 201) {
                 if (!$result instanceof \Psr\Http\Message\ResponseInterface || $result->getBody()->tell() !== 0
@@ -43,11 +43,13 @@ try {
             }
         }
     }
-    $post = new \Example\SelectionSdk\PostParams\Responses((object) ['status' => 201, 'queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['name' => 'request']]);
-    if (!$resource->post($post) instanceof \Psr\Http\Message\ResponseInterface) { throw new RuntimeException('POST binary selection failed.'); }
+    $request = new \Example\SelectionSdk\DTOs\Request((object) ['name' => 'request']);
+    $query = new \Example\SelectionSdk\Params\Query\Responses\Post(status: 201, body: 'query body');
+    $headers = new \Example\SelectionSdk\Headers\Responses\Post(XTrace: 'trace');
+    if (!$resource->post($request, $query, $headers) instanceof \Psr\Http\Message\ResponseInterface) { throw new RuntimeException('POST binary selection failed.'); }
     $fallback = $client->resource(\Example\SelectionSdk\Resources\Fallback::class)->get(
-        new \Example\SelectionSdk\GetParams\Fallback((object) ['status' => 202, 'body' => 'query body', 'X-Trace' => 'trace']));
+        new \Example\SelectionSdk\Params\Query\Fallback\Get(status: 202, body: 'query body'), new \Example\SelectionSdk\Headers\Fallback\Get(XTrace: 'trace'));
     if (!$fallback instanceof \Example\SelectionSdk\DTOs\Fallback || $fallback->city !== 'Madrid') { throw new RuntimeException('Default success failed.'); }
-    try { $post->body->name = ''; $resource->post($post); throw new RuntimeException('Invalid request mutation reached HTTP.'); } catch (UnexpectedValueException) {}
+    try { $request->name = ''; $resource->post($request, $query, $headers); throw new RuntimeException('Invalid request mutation reached HTTP.'); } catch (UnexpectedValueException) {}
 } finally { foreach ($pipes as $pipe) { fclose($pipe); } proc_terminate($process); proc_close($process); }
 echo 'PUBLISHED_RESPONSE_SELECTION_SDK_HTTP_OK', PHP_EOL;

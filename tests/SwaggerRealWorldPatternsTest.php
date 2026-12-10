@@ -49,14 +49,14 @@ final class SwaggerRealWorldPatternsTest extends TestCase
     /** @return array<string, string> */
     private static function files(): array
     {
-        return (new PhpExecutableEmitter('Example\\SwaggerReal', 'example/swagger-real', [], separateInputs: false))
+        return (new PhpExecutableEmitter('Example\\SwaggerReal', 'example/swagger-real', []))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode(self::document(), JSON_THROW_ON_ERROR)));
     }
 
     public function testAnXmlTwinAfterJsonIsNotEmittedAndDoesNotRefuseTheOperation(): void
     {
         $files = self::files();
-        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $payload)', $files['src/Resources/Pet.php']);
+        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $body)', $files['src/Resources/Pet.php']);
         self::assertStringContainsString('function getById(int $id)', $files['src/Resources/Pet.php']);
     }
 
@@ -64,7 +64,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
     {
         $resource = self::files()['src/Resources/Pet.php'];
         self::assertMatchesRegularExpression("/'success' => \\[\\s+'2XX',\\s+\\]/", $resource);
-        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $payload): void', $resource);
+        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $body): void', $resource);
     }
 
     public function testASwaggerBodyThatIsAListOfModelsIsATypedCollectionNotAnUnsupportedParameter(): void
@@ -76,8 +76,8 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         );
         self::assertSame([], array_values($errors));
         $all = implode("\n", self::files());
-        self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\TypedArray', $all);
-        self::assertMatchesRegularExpression('/function post\(\\\\Example\\\\SwaggerReal\\\\Collections\\\\\w+ \$payload\): void/', $all);
+        self::assertStringContainsString('extends \\TypedArray\\TypedArray', $all);
+        self::assertMatchesRegularExpression('/function post\(\\\\Example\\\\SwaggerReal\\\\Collections\\\\\w+ \$body\): void/', $all);
     }
 
     public function testAnXmlOnlyBodyIsStillRefused(): void
@@ -116,7 +116,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         ], null);
         $errors = array_filter((new ContractAuditor())->audit($document, 'forms.json'), static fn ($issue): bool => $issue->severity === 'error');
         self::assertSame([], array_values($errors));
-        $files = (new PhpExecutableEmitter('Example\\FormDefault', 'example/form-default', [], separateInputs: false))
+        $files = (new PhpExecutableEmitter('Example\\FormDefault', 'example/form-default', []))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
         self::assertStringContainsString('application/x-www-form-urlencoded', implode("\n", $files));
     }
@@ -124,7 +124,7 @@ final class SwaggerRealWorldPatternsTest extends TestCase
     public function testAFileFieldWithNoConsumesIsMultipart(): void
     {
         $document = self::formDocument([['in' => 'formData', 'name' => 'upload', 'type' => 'file', 'required' => true]], null);
-        $files = (new PhpExecutableEmitter('Example\\FormFile', 'example/form-file', [], separateInputs: false))
+        $files = (new PhpExecutableEmitter('Example\\FormFile', 'example/form-file', []))
             ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
         self::assertStringContainsString('multipart/form-data', implode("\n", $files));
     }

@@ -1,7 +1,5 @@
 # Flat query objects (v0.11.0 / runtime v0.8.0)
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI query parameters with `style: deepObject` and explicit `explode: true`
 serialize an object such as `{ "city": "Madrid", "active": false }` as
@@ -17,31 +15,28 @@ String/integer backed enums and existing scalar validation rules are supported.
 Using the `query-objects-openapi31.json` fixture with namespace `Example\DeepQuery`:
 
 ```php
-$get = new \Example\DeepQuery\GetParams\Items((object) [
-    'filter' => (object) ['city-name' => 'Madrid', 'active' => false],
-]);
-$items = $client->resource(\Example\DeepQuery\Resources\Items::class);
-$items->get($get);
+use Example\DeepQuery\{DTOs, Params};
 
-$post = new \Example\DeepQuery\PostParams\Items((object) [
-    'filter' => (object) ['city-name' => 'Madrid'],
-    'queryBody' => (object) ['city-name' => 'Barcelona'],
-    'body' => (object) ['filter' => 'json-body'],
-]);
-$items->post($post);
+$items = $client->resource(\Example\DeepQuery\Resources\Items::class);
+$items->get(new Params\Query\Items\Get(filter: new DTOs\Filter((object) ['city-name' => 'Madrid', 'active' => false])));
+
+$items->post(
+    new DTOs\Payload((object) ['filter' => 'json-body']),
+    new Params\Query\Items\Post(
+        filter: new DTOs\Filter((object) ['city-name' => 'Madrid']),
+        body: new DTOs\Filter((object) ['city-name' => 'Barcelona']),
+    ),
+);
 ```
 
 The POST sends query `body[city-name]=Barcelona&filter[city-name]=Madrid` (with
-encoded brackets) and JSON body `{"filter":"json-body"}`. `queryBody` is the
-collision-safe generated PHP field for the wire query name `body`; `body` remains
-the actual JSON payload field. A GET query named body never becomes a JSON body.
-Static facades delegate to the same instance executor.
+encoded brackets) and JSON body `{"filter":"json-body"}`. The query parameter
+`body` is a property of the query class; the `$body` argument is the actual JSON
+payload. A GET query named body never becomes a JSON body. Static facades
+delegate to the same instance executor.
 
-This implements part of the agreed getParameters/postParameters review through
-the legacy GetParams/PostParams API. Method and parameter location are distinct:
-POST may carry query, headers and body simultaneously. There are no literal
-getParameters/postParameters symbols in the current emitter. Form-urlencoded and
-multipart bodies, and their equivalent mixed-parameter tests, remain pending.
+Method and parameter location are distinct: POST may carry query, headers and
+body simultaneously, each as its own argument.
 
 DTO JSON names and directional readOnly/writeOnly rules apply. Construction and
 sending validate required properties, enums and supported constraints. Mutations

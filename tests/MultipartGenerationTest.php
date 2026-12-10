@@ -31,7 +31,7 @@ final class MultipartGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -55,7 +55,7 @@ final class MultipartGenerationTest extends TestCase
         $document['paths']['/items']['post']['requestBody']['content']['multipart/form-data']['encoding']['ids'] = ['style' => 'form', 'explode' => true, 'allowReserved' => false];
         self::assertSame($expected, self::files($document));
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart', separateInputs: false))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Multipart', 'example/multipart'))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];
@@ -64,20 +64,18 @@ final class MultipartGenerationTest extends TestCase
         self::assertStringContainsString('public string|\\Psr\\Http\\Message\\UploadedFileInterface $file;', $expected['src/DTOs/Form.php']);
     }
 
-    public function testGetPostParamsKeepQueryHeadersAndMultipartSeparate(): void
+    public function testQueryHeadersAndMultipartStaySeparate(): void
     {
         $transport = new MultipartGenerationTransport();
         $configuration = new \Example\Multipart\Configuration();
         $configuration->baseUrl = 'https://api.example.test/v1';
         $configuration->transport = $transport;
         \Example\Multipart\Client::configure($configuration);
-        \Example\Multipart\Items::get(new \Example\Multipart\GetParams\Items((object) ['name' => 'get +']));
-        \Example\Multipart\Items::post(new \Example\Multipart\PostParams\Items((object) [
-            'name' => 'query name', 'queryBody' => 'query-body', 'X-Trace' => 'trace',
-            'body' => (object) ['name' => 'body name', 'body' => 'form-body', 'active' => false,
-                'city-name' => 'ñ +%~', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2],
-                'file' => "\x00\xff\r\n", 'note' => null, 'internal' => 'hidden', 'secret' => '', 'state' => 'open'],
-        ]));
+        \Example\Multipart\Items::get(new \Example\Multipart\Params\Query\Items\Get(name: 'get +'));
+        \Example\Multipart\Items::post(new \Example\Multipart\DTOs\Form((object) ['name' => 'body name', 'body' => 'form-body', 'active' => false,
+            'city-name' => 'ñ +%~', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2],
+            'file' => "\x00\xff\r\n", 'note' => null, 'internal' => 'hidden', 'secret' => '', 'state' => 'open']),
+            new \Example\Multipart\Params\Query\Items\Post(name: 'query name', body: 'query-body'), new \Example\Multipart\Headers\Items\Post(XTrace: 'trace'));
         self::assertSame('https://api.example.test/v1/items?name=get%20%2B', $transport->calls[0]['url']);
         self::assertNull($transport->calls[0]['body']);
         self::assertArrayNotHasKey('Content-Type', $transport->calls[0]['headers']);
@@ -105,9 +103,7 @@ final class MultipartGenerationTest extends TestCase
         $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(204)]));
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\Multipart\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
-        $client->resource(\Example\Multipart\Resources\Items::class)->post(new \Example\Multipart\PostParams\Items((object) [
-            'body' => (object) ['name' => 'Ada', 'file' => "\x00\xff"],
-        ]));
+        $client->resource(\Example\Multipart\Resources\Items::class)->post(new \Example\Multipart\DTOs\Form((object) ['name' => 'Ada', 'file' => "\x00\xff"]));
         $request = $history[0]['request'];
         self::assertMatchesRegularExpression('/^multipart\/form-data; boundary=([a-f0-9]+)$/', $request->getHeaderLine('Content-Type'));
         $boundary = substr($request->getHeaderLine('Content-Type'), strlen('multipart/form-data; boundary='));
@@ -142,23 +138,23 @@ final class MultipartGenerationTest extends TestCase
         foreach ([(object) [], (object) ['name' => ''], (object) ['name' => 'Ada', 'ids' => [0]],
             (object) ['name' => 'Ada', 'state' => 'unknown'], (object) ['name' => 'Ada', 'extra' => 'x']] as $body) {
             try {
-                $items->post(new \Example\Multipart\PostParams\Items((object) ['body' => $body]));
+                $items->post(new \Example\Multipart\DTOs\Form($body));
                 self::fail('Invalid multipart payload accepted.');
             } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError) {
                 self::assertSame([], $transport->calls);
             }
         }
-        $params = new \Example\Multipart\PostParams\Items((object) ['body' => (object) ['name' => 'Ada', 'ids' => [1]]]);
+        $form = new \Example\Multipart\DTOs\Form((object) ['name' => 'Ada', 'ids' => [1]]);
         try {
-            $params->body->ids[] = 0;
-            $items->post($params);
+            $form->ids[] = 0;
+            $items->post($form);
             self::fail('Invalid list mutation accepted.');
-        } catch (\UnexpectedValueException) {
+        } catch (\TypedArray\RuleViolation) {
             self::assertSame([], $transport->calls);
         }
         $this->expectException(\UnexpectedValueException::class);
-        $params->body->name = '';
-        $items->post($params);
+        $form->name = '';
+        $items->post($form);
     }
 
     public function testUnsupportedMultipartFeaturesAreDiagnosedAndRejected(): void
@@ -205,9 +201,9 @@ final class MultipartGenerationTest extends TestCase
         $body['content']['multipart/form-data']['schema'] = $document['components']['schemas']['Form'];
         $document['paths']['/items']['post']['requestBody'] = $body;
         $files = self::files($document);
-        self::assertStringContainsString('public string|\\Psr\\Http\\Message\\UploadedFileInterface $file;', $files['src/Requests/Items/Post.php']);
+        self::assertStringContainsString('public string|\\Psr\\Http\\Message\\UploadedFileInterface $file;', $files['src/DTOs/Items/Post.php']);
         self::assertStringContainsString("'contentType' => 'image/png'", $files['src/Resources/Items.php']);
-        self::assertStringContainsString('\\Example\\Multipart\\Requests\\Items\\Post $body;', $files['src/PostParams/Items.php']);
+        self::assertStringContainsString('\\Example\\Multipart\\DTOs\\Items\\Post $body', $files['src/Resources/Items.php']);
     }
 
     public function testPsrUploadsPreserveMetadataBytesAndRepeatSendsThroughPsr18(): void
@@ -220,12 +216,12 @@ final class MultipartGenerationTest extends TestCase
         $client = \Example\Multipart\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
         $items = $client->resource(\Example\Multipart\Resources\Items::class);
         $upload = new \GuzzleHttp\Psr7\UploadedFile(\GuzzleHttp\Psr7\Utils::streamFor("\x00\xff\r\n"), 4, UPLOAD_ERR_OK, 'original.png', 'image/png');
-        $params = new \Example\Multipart\PostParams\Items((object) [
-            'queryBody' => 'query +', 'X-Trace' => 'trace', 'body' => (object) ['name' => 'Ada', 'file' => $upload],
-        ]);
-        self::assertSame($upload, $params->body->file);
-        $items->post($params);
-        $items->post($params);
+        $form = new \Example\Multipart\DTOs\Form((object) ['name' => 'Ada', 'file' => $upload]);
+        $query = new \Example\Multipart\Params\Query\Items\Post(body: 'query +');
+        $headers = new \Example\Multipart\Headers\Items\Post(XTrace: 'trace');
+        self::assertSame($upload, $form->file);
+        $items->post($form, $query, $headers);
+        $items->post($form, $query, $headers);
         foreach ($history as $call) {
             self::assertInstanceOf(\GuzzleHttp\Psr7\MultipartStream::class, $call['request']->getBody());
             self::assertSame('https://api.example.test/v1/items?body=query%20%2B', (string) $call['request']->getUri());
@@ -234,15 +230,15 @@ final class MultipartGenerationTest extends TestCase
             self::assertStringContainsString('Content-Type: image/png', (string) $call['request']->getBody());
             self::assertStringContainsString("\r\n\r\n\x00\xff\r\n\r\n", (string) $call['request']->getBody());
         }
-        $params->body->file = new \GuzzleHttp\Psr7\UploadedFile(\GuzzleHttp\Psr7\Utils::streamFor('jpeg'), 4, UPLOAD_ERR_OK, 'next.jpg', 'image/jpeg');
+        $form->file = new \GuzzleHttp\Psr7\UploadedFile(\GuzzleHttp\Psr7\Utils::streamFor('jpeg'), 4, UPLOAD_ERR_OK, 'next.jpg', 'image/jpeg');
         try {
-            $items->post($params);
+            $items->post($form, $query, $headers);
             self::fail('Conflicting upload MIME type accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(2, $history);
         }
-        $params->body->file = 'legacy bytes';
-        $items->post($params);
+        $form->file = 'legacy bytes';
+        $items->post($form, $query, $headers);
         self::assertStringContainsString('filename="file.bin"', (string) $history[2]['request']->getBody());
     }
 

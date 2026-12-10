@@ -8,7 +8,7 @@ The [Docker Stripe release comparison](inputs/results/2026-12-08-stripe-release/
 
 The [completed ownership review and rerun](inputs/results/2026-12-08-owned-serialization/REPORT.md) is the latest multi-API candidate measurement: 798 installed-SDK samples, 252 controlled samples and 18 local generation samples. Earlier reports below remain historical. See [input lifecycle](../docs/INPUT_LIFECYCLE.md) for examples, validation timing and constructor choices. TIME_BIN can select a GNU time binary outside /usr/bin/time.
 
-The paired input-mode benchmark compares freshly generated default and `--legacy-inputs` SDKs on the same host and runtime. It covers PokeAPI, Stripe, Casafari, Wikimedia, met.no, synthetic accounts/orders cold calls (plain and OPcache), and form/JSON/query-header-cookie request preparation. Generation CPU/RSS also compares both modes with OpenAPI Generator on accounts/catalog. Results and raw samples are kept under [`inputs/results/2026-12-08/`](inputs/results/2026-12-08/REPORT.md); these candidate results are separate from the released-version figures below.
+The paired input-mode benchmark (historical: `--legacy-inputs` was removed afterwards, so `benchmark/inputs` runs only against generator [4ebf851](https://github.com/sdk-generator/sdk-generator/tree/4ebf851ac5ac9efe8520183b4ec167cc45647168) and earlier) compared freshly generated default and `--legacy-inputs` SDKs on the same host and runtime. It covers PokeAPI, Stripe, Casafari, Wikimedia, met.no, synthetic accounts/orders cold calls (plain and OPcache), and form/JSON/query-header-cookie request preparation. Generation CPU/RSS also compares both modes with OpenAPI Generator on accounts/catalog. Results and raw samples are kept under [`inputs/results/2026-12-08/`](inputs/results/2026-12-08/REPORT.md); these candidate results are separate from the released-version figures below.
 
 To repeat (PHP 8.4 with intl, Composer, Java 17 and Python 3; no Docker is needed when Fern is omitted):
 
@@ -21,7 +21,7 @@ python3 benchmark/inputs/run.py prepare
 
 # Finish other local tests/builds before running these measured loops.
 python3 benchmark/inputs/run.py measure
-TOOLS='ours legacy oag' bash benchmark/competitors/run-pokeapi.sh
+TOOLS='ours oag' bash benchmark/competitors/run-pokeapi.sh
 bash benchmark/competitors/run-stripe.sh
 python3 benchmark/inputs/report.py "$WORK" /tmp/input-results
 ```

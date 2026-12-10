@@ -1,7 +1,5 @@
 # OpenAPI label and matrix paths (v0.25.0 / runtime v0.19.0)
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 path parameters support `style: label` and `style: matrix` for non-null primitive scalars, primitive lists and flat typed DTO/Map objects. Both explode modes are supported; omitted explode defaults to false. Existing required-path validation and model constraints run before transport, including after mutations.
 
@@ -13,7 +11,7 @@ OpenAPI 3.0/3.1 path parameters support `style: label` and `style: matrix` for n
 
 Data keys/items are percent-encoded before structural separators are joined. Unicode, slash, percent, false, zero and numeric object keys retain their meaning. Schema metadata distinguishes an object with key `0` from a list. An empty scalar expands to `.` or `;id`; an empty list/object expands to an empty string. Empty matrix members omit `=`. Schema minLength/minItems/required constraints still apply; null path values fail.
 
-Generated methods use the existing PathParams and GetParams/PostParams types. Query parameters, including one named body, headers and JSON body remain independent. The shared runtime performs expansion; generated resources declare only metadata. Constructor/executor signatures remain compatible.
+Generated methods take a scalar or a PathParams class for the path, and separate query, header and cookie classes. Query parameters, including one named body, headers and JSON body remain independent. The shared runtime performs expansion; path styles are declared in the operation metadata, and query and header styles in each class's `SERIALIZATION` constant.
 
 The default Guzzle/cURL client enables CURLOPT_PATH_AS_IS so an empty label used as an entire dot segment survives HTTP. The stream fallback also preserves it. Applications injecting their own client must preserve the request target themselves.
 

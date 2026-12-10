@@ -86,7 +86,7 @@ final class OperationEnvelopeTest extends TestCase
             ]],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        return (new PhpExecutableEmitter('Example\\EnvelopeSDK', 'example/envelope-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\EnvelopeSDK', 'example/envelope-sdk'))->emit($contract);
     }
 
     public function testReusableSchemaAndOperationEnvelopesHaveDistinctNamespacesAndSingleBase(): void
@@ -96,14 +96,14 @@ final class OperationEnvelopeTest extends TestCase
         self::assertArrayHasKey('src/Responses/Api/V1/User/Get.php', $files);
         self::assertArrayHasKey('src/Responses/Api/V1/User/Post.php', $files);
         self::assertArrayHasKey('src/Responses/Api/V1/User/Patch.php', $files);
-        self::assertArrayHasKey('src/Requests/Api/V1/User/Patch.php', $files);
+        self::assertArrayHasKey('src/DTOs/Api/V1/User/Patch.php', $files);
         self::assertArrayHasKey('src/Api/V1/User.php', $files);
 
         foreach ([
             'src/DTOs/Api/V1/User.php',
             'src/Responses/Api/V1/User/Get.php',
             'src/Responses/Api/V1/User/Post.php',
-            'src/Requests/Api/V1/User/Patch.php',
+            'src/DTOs/Api/V1/User/Patch.php',
         ] as $path) {
             self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\DTO', $files[$path]);
         }
@@ -112,11 +112,11 @@ final class OperationEnvelopeTest extends TestCase
             $files['src/Responses/Api/V1/User/Post.php'],
         );
         self::assertStringContainsString(
-            'public static function post(\\Example\\EnvelopeSDK\\DTOs\\Api\\V1\\User $payload): \\Example\\EnvelopeSDK\\Responses\\Api\\V1\\User\\Post',
+            'public static function post(\\Example\\EnvelopeSDK\\DTOs\\Api\\V1\\User $body): \\Example\\EnvelopeSDK\\Responses\\Api\\V1\\User\\Post',
             $files['src/Api/V1/User.php'],
         );
         self::assertStringContainsString(
-            'public static function patch(\\Example\\EnvelopeSDK\\Requests\\Api\\V1\\User\\Patch $payload): \\Example\\EnvelopeSDK\\Responses\\Api\\V1\\User\\Patch',
+            'public static function patch(\\Example\\EnvelopeSDK\\DTOs\\Api\\V1\\User\\Patch $body): \\Example\\EnvelopeSDK\\Responses\\Api\\V1\\User\\Patch',
             $files['src/Api/V1/User.php'],
         );
         foreach ($files as $sourcePath => $source) {
@@ -186,7 +186,7 @@ final class OperationEnvelopeTest extends TestCase
             self::assertSame('{"name":"Ada"}', $transport->calls[0]['body']);
 
             $patched = $resource->patch(
-                new \Example\EnvelopeSDK\Requests\Api\V1\User\Patch((object) ['name' => 'Updated']),
+                new \Example\EnvelopeSDK\DTOs\Api\V1\User\Patch((object) ['name' => 'Updated']),
             );
             self::assertInstanceOf(\Example\EnvelopeSDK\Responses\Api\V1\User\Patch::class, $patched);
             self::assertSame('Updated', $patched->msg);

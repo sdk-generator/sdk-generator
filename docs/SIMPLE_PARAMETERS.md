@@ -1,7 +1,5 @@
 # Simple path/header primitive lists — v0.23.0 / runtime v0.17.1
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 arrays of nonnullable primitive items can use `style: simple` in
 path and header parameters, including the location default. For arrays, explode
@@ -39,20 +37,19 @@ Finite numbers and booleans use the existing scalar conversion.
 
 Even a single path list uses a generated `PathParams\Items\ByIds` DTO with a
 native array and list PHPDoc. Scalar single-path parameters keep their scalar
-signature. Composite paths use the existing PathParams DTO. Both resource methods
-and façades retain at most two arguments: identifier and payload.
+signature. Composite paths use a PathParams class with named arguments. Resource
+methods and façades take the identifier, the body, then the query, headers and
+cookies, each as its own argument.
 
 ```php
-$path = new \Example\SimpleSdk\PathParams\Items\ByIds((object) [
-    'ids' => ['a,b', 'c/d', '%2F', 'ñ'],
-]);
-$params = new \Example\SimpleSdk\PostParams\Items\ByIds((object) [
-    'X-Codes' => ['alpha', 'x y'],
-    'ids' => [2, 3],                  // Query ids remain independent of path ids.
-    'queryBody' => 'query body',      // Query named body remains query.
-    'body' => (object) ['name' => 'body name'],
-]);
-$client->resource(\Example\SimpleSdk\Resources\Items::class)->postByIds($path, $params);
+use Example\SimpleSdk\{DTOs, Headers, Params, PathParams};
+
+$client->resource(\Example\SimpleSdk\Resources\Items::class)->postByIds(
+    new PathParams\Items\ByIds(ids: ['a,b', 'c/d', '%2F', 'ñ']),
+    new DTOs\Form((object) ['name' => 'body name']),
+    new Params\Query\Items\ByIds\Post(body: 'query body', ids: [2, 3]), // query ids stay independent of path ids
+    new Headers\Items\ByIds\Post(XCodes: ['alpha', 'x y']),
+);
 ```
 
 Native arrays reuse the existing parameter resolver and declarative item rules,
@@ -74,9 +71,8 @@ Operation declares pathSerialization/headerSerialization maps only for lists.
 ApiClient inherits DTO argument extraction and calls QuerySerializer::simpleList,
 which reuses the existing scalar-list validator and native encoding. Guzzle/PSR
 still owns request construction and transport. No new parameter wrapper hierarchy,
-URI-template interpreter or HTTP serializer class is added. executeArguments keeps
-its native signature for compatibility with older generated overrides; new
-constructor options are appended. Lists without metadata and unknown formats fail.
+URI-template interpreter or HTTP serializer class is added. Lists without metadata
+and unknown formats fail.
 
 Equivalent Swagger/OpenAPI JSON/YAML emit identical SDKs. Twenty-two independently
 installed SDKs pass PHPStan maximum, and publication reuses the independent simple
@@ -104,8 +100,8 @@ multi remains unsupported in path/header. Query and form formats are independent
 
 The existing operation metadata maps each location to its declared format.
 No new parameter classes, executor signatures or transport logic are generated.
-GetParams/PostParams still separate query, headers and JSON body; composite
-path lists use the existing PathParams DTO.
+Query, headers and JSON body stay separate arguments; composite path lists use
+a PathParams class.
 
 For ['a/b', '%2F', 'ñ'], path separators are %20 (ssv), %09 (tsv) and %7C
 (pipes). Items are encoded once with native rawurlencode before joining.

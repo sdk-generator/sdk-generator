@@ -32,7 +32,7 @@ if ($api === 'accounts') {
     $client = \Preview\AccountsSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
     $user = $client->resource(\Preview\AccountsSdk\Resources\Users::class)->getById(27, new \Preview\AccountsSdk\Params\Query\Users\ById\Get(verbose: true));
     checkPreview($user instanceof \Preview\AccountsSdk\DTOs\User, 'Accounts DTO type mismatch');
-    checkPreview($user->role === \Preview\AccountsSdk\Enums\User\RoleEnum::Admin, 'Accounts enum mismatch');
+    checkPreview($user->role === \Preview\AccountsSdk\Enums\RoleEnum::Admin, 'Accounts enum mismatch');
     checkPreview($user->profile->visits === 4, 'Accounts nested model mismatch');
     checkPreview($user->labels->getArrayCopy() === ['verified', 'preview'], 'Accounts collection mismatch');
     checkPreview($transport->calls[0]['url'] === 'https://api.example.test/v1/users/27?verbose=true', 'Accounts URL mismatch');
@@ -67,7 +67,7 @@ if ($api === 'accounts') {
     $book = $client->resource(\Preview\CatalogSdk\Resources\Books::class)->getBySku('BOOK-09', new \Preview\CatalogSdk\Params\Query\Books\BySku\Get(expand: false));
     checkPreview($book instanceof \Preview\CatalogSdk\DTOs\Book, 'Catalog DTO type mismatch');
     checkPreview($book->price === 19.75, 'Catalog float mismatch');
-    checkPreview($book->genre === \Preview\CatalogSdk\Enums\Book\GenreEnum::Fiction, 'Catalog enum mismatch');
+    checkPreview($book->genre === \Preview\CatalogSdk\Enums\GenreEnum::Fiction, 'Catalog enum mismatch');
     checkPreview($book->warehouse->region === 'Castilla', 'Catalog nested DTO mismatch');
     checkPreview($book->tags->getArrayCopy() === ['demo', 'typed'], 'Catalog collection mismatch');
     checkPreview($transport->calls[0]['url'] === 'https://catalog.example.test/api/v2/books/BOOK-09?expand=false', 'Catalog URL mismatch');

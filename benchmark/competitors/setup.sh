@@ -37,15 +37,12 @@ page["next"] = "https://pokeapi.co/api/v2/pokemon/?offset=20&limit=20"
 open("answers/list.json", "w").write(json.dumps(page, separators=(",", ":")))
 PY
 
-rm -rf ours legacy oag fern
+rm -rf ours oag fern
 if [[ ! -f "$root/vendor/autoload.php" ]]; then
   (cd "$root" && $COMPOSER_BIN install --prefer-dist --no-interaction --no-progress --quiet)
 fi
-for mode in ours legacy; do
-  options=(); [[ "$mode" == legacy ]] && options+=(--legacy-inputs)
-  $PHP "$root/bin/generate-sdk.php" "${options[@]}" openapi.yml "$mode" PokeApiSDK bench/pokeapi > "$mode.log"
-  install_ours "$mode"
-done
+$PHP "$root/bin/generate-sdk.php" openapi.yml ours PokeApiSDK bench/pokeapi > ours.log
+install_ours ours
 oag openapi.yml oag bench/pokeapi
 
 if [[ -z "${SKIP_FERN:-}" ]]; then
@@ -72,11 +69,8 @@ fi
 if [[ -z "${SKIP_STRIPE:-}" ]]; then
   rm -rf stripe stripe-sdk && mkdir -p stripe
   git clone -q --depth 1 https://github.com/sdk-generator/stripe-sdk stripe-sdk
-  for mode in ours legacy; do
-    options=(); [[ "$mode" == legacy ]] && options+=(--legacy-inputs)
-    $PHP "$root/bin/generate-sdk.php" "${options[@]}" stripe-sdk/contract/stripe-spec3.json "stripe/$mode" StripeSDK bench/stripe > "stripe/$mode.log"
-    install_ours "stripe/$mode"
-  done
+  $PHP "$root/bin/generate-sdk.php" stripe-sdk/contract/stripe-spec3.json stripe/ours StripeSDK bench/stripe > stripe/ours.log
+  install_ours stripe/ours
   oag stripe-sdk/contract/stripe-spec3.json stripe/oag bench/stripe
 fi
 echo "Ready in $WORK"

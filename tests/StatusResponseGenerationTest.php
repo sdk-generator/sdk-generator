@@ -20,7 +20,7 @@ final class StatusResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -44,7 +44,7 @@ final class StatusResponseGenerationTest extends TestCase
     public function testVersionsJsonYamlNativeSignaturesAndDistinctInlineStatusNames(): void
     {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -87,7 +87,7 @@ final class StatusResponseGenerationTest extends TestCase
         }
         $swagger = json_decode(str_replace('#/components/schemas/', '#/definitions/', json_encode($swagger, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(self::files($document), self::files($swagger));
-        self::assertSame(self::files($document), (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status', separateInputs: false))->emit(
+        self::assertSame(self::files($document), (new PhpExecutableEmitter('Example\\StatusSdk', 'example/status'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($swagger, 40), strict: true)));
     }
     public function testResponseSerializationAndMutationsRetainInheritedRules(): void
@@ -129,7 +129,7 @@ final class StatusResponseGenerationTest extends TestCase
             }
         }
     }
-    public function testGetPostParamsQueriesJsonBodyAndMutationRemainIndependentOfResponseType(): void
+    public function testQueriesJsonBodyAndMutationRemainIndependentOfResponseType(): void
     {
         $http = new class implements ClientInterface {
             public array $calls = [];
@@ -138,17 +138,18 @@ final class StatusResponseGenerationTest extends TestCase
         };
         $config = new \Example\StatusSdk\Configuration(); $config->httpClient = $http;
         \Example\StatusSdk\Client::configure($config);
-        $get = \Example\StatusSdk\Users::get(new \Example\StatusSdk\GetParams\Users((object) ['body' => 'query body', 'X-Trace' => 'trace']));
+        $get = \Example\StatusSdk\Users::get(new \Example\StatusSdk\Params\Query\Users\Get(body: 'query body'), new \Example\StatusSdk\Headers\Users\Get(XTrace: 'trace'));
         self::assertSame(\Example\StatusSdk\DTOs\CreatedUser::class, $get::class);
-        $params = new \Example\StatusSdk\PostParams\Users((object) ['queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['name' => 'export']]);
+        $export = new \Example\StatusSdk\DTOs\Export((object) ['name' => 'export']);
         $resource = \Example\StatusSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http))->resource(\Example\StatusSdk\Resources\Users::class);
-        self::assertSame(\Example\StatusSdk\DTOs\CreatedUser::class, $resource->post($params)::class);
+        self::assertSame(\Example\StatusSdk\DTOs\CreatedUser::class, $resource->post($export,
+            new \Example\StatusSdk\Params\Query\Users\Post(body: 'query body'), new \Example\StatusSdk\Headers\Users\Post(XTrace: 'trace'))::class);
         self::assertSame('body=query%20body', $http->calls[0]->getUri()->getQuery());
         self::assertSame('body=query%20body', $http->calls[1]->getUri()->getQuery());
         self::assertSame('application/json', $http->calls[1]->getHeaderLine('Accept'));
         self::assertSame('trace', $http->calls[1]->getHeaderLine('X-Trace'));
         self::assertSame('{"name":"export"}', (string) $http->calls[1]->getBody());
-        try { $params->body->name = ''; self::fail('Mutation accepted.'); }
+        try { $export->name = ''; self::fail('Mutation accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
     }
     public function testSingleSchemaPlusNoContentUsesStatusMapAndKeepsItsExistingTypeName(): void

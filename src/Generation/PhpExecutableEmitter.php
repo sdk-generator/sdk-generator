@@ -21,8 +21,6 @@ final class PhpExecutableEmitter
     private array $securitySchemes = [];
     /** @var array<string, array{type:?string,nullable:bool,schemaNullable:bool,noContentAllowed:bool,byStatus?:array<int,array{type:?string,schemaNullable:bool}>}> */
     private array $operationSuccessTypes = [];
-    /** @var array<string, array<string, string>> */
-    private array $operationErrorTypes = [];
     public function __construct(
         private readonly string $namespace = 'Generated\Sdk',
         private readonly string $packageName = 'example/generated-sdk',
@@ -30,7 +28,6 @@ final class PhpExecutableEmitter
         private readonly array $apiGroups = [],
         /** Embed each union branch's whole schema instead of its marks (see PhpContractEmitter). */
         private readonly bool $unionSchemas = false,
-        private readonly bool $separateInputs = true,
     ) {}
 
     /** @var list<array{where: string, message: string}> */
@@ -63,7 +60,7 @@ final class PhpExecutableEmitter
     public function emit(ApiContract $contract): array
     {
         $this->securitySchemes = $contract->securitySchemes;
-        $contractEmitter = new PhpContractEmitter($this->namespace, $this->packageName, $this->unionSchemas, $this->separateInputs);
+        $contractEmitter = new PhpContractEmitter($this->namespace, $this->packageName, $this->unionSchemas);
         $files = $contractEmitter->emit($contract);
         $contract = $contractEmitter->emittedContract() ?? $contract;
         $this->repairs = $contractEmitter->repairs();
@@ -75,23 +72,13 @@ final class PhpExecutableEmitter
             ($contract->annotations['x-sdk-repair'] ?? false) === true,
         );
         $this->operationSuccessTypes = $contractEmitter->operationSuccessTypes();
-        $this->operationErrorTypes = $contractEmitter->operationErrorTypes();
         $parameterTypes = new ParameterTypes($contractEmitter->operationParameterTypes(), $contractEmitter->operationParameterEnums());
         $requests = (new PhpOperationRequestEmitter(
-            $this->namespace, $this->modelNames, $contractEmitter->operationBodyTypes(), $parameterTypes,
-        ))->emitExecutable($contract, $this->separateInputs);
+            $this->namespace, $contractEmitter->operationBodyTypes(), $parameterTypes,
+        ))->emitExecutable($contract);
         foreach ($requests['files'] as $path => $_source) {
             if (isset($files[$path])) {
                 throw new \InvalidArgumentException("Operation Request conflicts with schema DTO: $path");
-            }
-        }
-        unset(
-            $files['src/Api/Operations.php'],
-            $files['src/Api/OperationCatalog.php'],
-        );
-        foreach (array_keys($files) as $path) {
-            if (str_starts_with($path, 'src/Api/')) {
-                unset($files[$path]);
             }
         }
         $files = array_replace(
@@ -103,7 +90,6 @@ final class PhpExecutableEmitter
                 new ResourceContext(
                     $this->securitySchemes,
                     $this->operationSuccessTypes,
-                    $this->operationErrorTypes,
                     $requests['types'],
                     $contractEmitter->operationErrorResponses(),
                     $parameterTypes,
@@ -112,6 +98,7 @@ final class PhpExecutableEmitter
                 ),
             ))->emit($contract),
         );
+        $files = $contractEmitter->enumNames()->resolve($files);
         ksort($files, SORT_STRING);
         return $files;
     }

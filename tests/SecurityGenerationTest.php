@@ -26,9 +26,8 @@ final class SecurityGenerationTest extends TestCase
     {
         $files = self::generatedFiles();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+            'src/Enums/RoleEnum.php',
+
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php',

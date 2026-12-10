@@ -17,7 +17,7 @@ final class GroupedApiGenerationTest extends TestCase
         );
         $routes = PhpRouteNameResolver::resolve($contract);
         self::assertCount(46, $routes['operationNodes']);
-        $files = (new PhpExecutableEmitter('Casafari\\RouteSdk', 'preview/casafari-route', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Casafari\\RouteSdk', 'preview/casafari-route'))->emit($contract);
 
         self::assertArrayHasKey('src/CasafariAPISDK.php', $files);
         self::assertArrayHasKey('src/Api/V1/References/Types.php', $files);
@@ -26,9 +26,9 @@ final class GroupedApiGenerationTest extends TestCase
         self::assertArrayHasKey('src/Api/V1/ListingAlerts/Feeds/ById/Update.php', $files);
         self::assertArrayHasKey('src/V1/SellerLeads.php', $files);
         self::assertArrayHasKey('src/MarketAnalyticsApi/Analysis.php', $files);
-        self::assertArrayHasKey('src/GetParams/Api/V1/ListingAlerts/Feeds.php', $files);
-        self::assertArrayHasKey('src/GetParams/Api/V1/ListingAlerts/Feeds/ById.php', $files);
-        self::assertArrayHasKey('src/PostParams/Api/V1/Properties/Search.php', $files);
+        self::assertArrayHasKey('src/Params/Query/Api/V1/ListingAlerts/Feeds/Get.php', $files);
+        self::assertArrayHasKey('src/Params/Query/Api/V1/ListingAlerts/Feeds/ById/Get.php', $files);
+        self::assertArrayHasKey('src/Params/Query/Api/V1/Properties/Search/Post.php', $files);
 
         self::assertArrayNotHasKey('src/ApiV1.php', $files);
         self::assertArrayNotHasKey('src/StaticApi/V1/ListingAlerts/Feeds.php', $files);
@@ -42,8 +42,9 @@ final class GroupedApiGenerationTest extends TestCase
         foreach ($files as $path => $source) {
             if (str_starts_with($path, 'src/Resources/')
                 || !str_starts_with($path, 'src/')
-                || str_starts_with($path, 'src/GetParams/')
-                || str_starts_with($path, 'src/PostParams/')) {
+                || str_starts_with($path, 'src/Params/')
+                || str_starts_with($path, 'src/Headers/')
+                || str_starts_with($path, 'src/PathParams/')) {
                 continue;
             }
             if (str_contains($source, 'extends \\Casafari\\RouteSdk\\CasafariAPISDK')) {
@@ -62,7 +63,7 @@ final class GroupedApiGenerationTest extends TestCase
         $get['parameters'][0]['name'] = 'num';
         $spec['paths']['/user/{num}'] = ['get' => $get];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\NumSdk', 'example/num', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NumSdk', 'example/num'))->emit($contract);
         self::assertStringContainsString('public static function getByNum(int $num', $files['src/User.php']);
         self::assertStringNotContainsString('getById', $files['src/User.php']);
     }
@@ -74,11 +75,11 @@ final class GroupedApiGenerationTest extends TestCase
         $spec['paths']['/users']['post']['operationId'] = 'strange-post-operation';
         $spec['paths']['/users/{id}']['get']['operationId'] = 'different-id';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\DeterministicSdk', 'example/deterministic', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\DeterministicSdk', 'example/deterministic'))->emit($contract);
 
         self::assertArrayHasKey('src/Users.php', $files);
         self::assertArrayHasKey('src/Resources/Users.php', $files);
-        self::assertArrayHasKey('src/GetParams/Users/ById.php', $files);
+        self::assertArrayHasKey('src/Params/Query/Users/ById/Get.php', $files);
         self::assertArrayNotHasKey('src/UsersApi.php', $files);
         self::assertStringContainsString('public static function post(', $files['src/Users.php']);
         self::assertStringContainsString('public static function getById(', $files['src/Users.php']);
@@ -91,7 +92,7 @@ final class GroupedApiGenerationTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(
             (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json'),
         );
-        $files = (new PhpExecutableEmitter('Example\\GroupSdk', 'example/group', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\GroupSdk', 'example/group'))->emit($contract);
         $autoload = static function (string $class) use ($files): void {
             if (str_starts_with($class, 'Example\\GroupSdk\\')) {
                 $path = 'src/' . str_replace('\\', '/', substr($class, strlen('Example\\GroupSdk\\'))) . '.php';
@@ -117,7 +118,7 @@ final class GroupedApiGenerationTest extends TestCase
             $config->baseUrl = 'https://group.example.test';
             $config->transport = $transport;
             \Example\GroupSdk\Client::configure($config);
-            $params = new \Example\GroupSdk\GetParams\Users\ById((object) ['verbose' => false]);
+            $params = new \Example\GroupSdk\Params\Query\Users\ById\Get(verbose: false);
             $user = \Example\GroupSdk\Users::getById(88, $params);
             self::assertSame('Grace', $user->name);
             self::assertSame('https://group.example.test/users/88?verbose=false', $transport->calls[0]['url']);
