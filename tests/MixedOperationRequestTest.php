@@ -32,8 +32,7 @@ final class MixedOperationRequestTest extends TestCase
     {
         $files = self::files();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php', 'src/PostParams/Groups/ByGroup/Users.php',

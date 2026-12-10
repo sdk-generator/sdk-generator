@@ -90,9 +90,9 @@ final class CollectionPlacementTest extends TestCase
 
     public function testAListOfAnEnumLivesWhereTheEnumDoes(): void
     {
-        self::assertArrayHasKey('src/Enums/Book/StatusesEnum.php', self::$files);
-        self::assertStringContainsString('public \\Lists\\Sdk\\Collections\\Book\\StatusesEnumArray $statuses;', self::$files['src/DTOs/Book.php']);
-        self::assertStringContainsString('protected string $expected_type = \\Lists\\Sdk\\Enums\\Book\\StatusesEnum::class;', self::$files['src/Collections/Book/StatusesEnumArray.php']);
+        self::assertArrayHasKey('src/Enums/StatusesEnum.php', self::$files);
+        self::assertStringContainsString('public \\Lists\\Sdk\\Collections\\StatusesEnumArray $statuses;', self::$files['src/DTOs/Book.php']);
+        self::assertStringContainsString('protected string $expected_type = \\Lists\\Sdk\\Enums\\StatusesEnum::class;', self::$files['src/Collections/StatusesEnumArray.php']);
     }
 
     public function testListRulesAndItemFormatsAreRulesOfTheProperty(): void
@@ -108,7 +108,7 @@ final class CollectionPlacementTest extends TestCase
     public function testTheGeneratedListsRefuseWhatTheContractRefuses(): void
     {
         foreach (['src/DTOs/Customer.php', 'src/Collections/CustomerArray.php', 'src/Collections/StringMaxLength3Array.php',
-            'src/Collections/StringMaxLength50Array.php', 'src/Enums/Book/StatusesEnum.php', 'src/Collections/Book/StatusesEnumArray.php',
+            'src/Collections/StringMaxLength50Array.php', 'src/Enums/StatusesEnum.php', 'src/Collections/StatusesEnumArray.php',
             'src/DTOs/Book.php'] as $path) {
             eval(substr(self::$files[$path], strlen('<?php')));
         }

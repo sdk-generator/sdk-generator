@@ -85,7 +85,7 @@ final class RealWorldPatternsTest extends TestCase
             ]]],
         );
         $files = self::emit($json);
-        $enum = implode("\n", array_filter($files, static fn (string $p): bool => str_ends_with($p, 'Enums/Code.php'), ARRAY_FILTER_USE_KEY));
+        $enum = implode("\n", array_filter($files, static fn (string $p): bool => str_ends_with($p, 'Enums/CodeEnum.php'), ARRAY_FILTER_USE_KEY));
         foreach (['AL', 'AM', 'GM', 'PH'] as $value) {
             self::assertStringContainsString("'$value'", $enum);
         }

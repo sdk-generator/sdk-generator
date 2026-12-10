@@ -10,9 +10,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A schema called `Default` or `List` has no PHP class of that name. The last segment of its name gets a suffix: the singular of
- * its category folder at the top level (`Enums\Default` -> `Enums\DefaultEnum`), the singular of the folder that holds it below
- * that (`Enums\Assets\Default` -> `Enums\Assets\DefaultAsset`). Nothing else about the schema changes, and the rename is reported.
+ * A schema called `Default` or `List` has no PHP class of that name. The last segment of a DTO's name gets a suffix: the singular
+ * of its category folder at the top level (`DTOs\List` -> `DTOs\ListDTO`), the singular of the folder that holds it below that.
+ * Nothing else about the schema changes, and the rename is reported. Enums need none of this: every enum ends in Enum.
  */
 final class ReservedClassNameTest extends TestCase
 {
@@ -71,41 +71,13 @@ final class ReservedClassNameTest extends TestCase
         self::assertStringContainsString('\\Example\\Reserved\\DTOs\\ListDTO', self::dto($files));
     }
 
-    public function testBelowAFolderTheSuffixIsTheSingularOfThatFolder(): void
+    public function testAnEnumBelowAFolderLivesAtTheRootOfEnums(): void
     {
+        // Every enum ends in Enum, so a reserved name needs nothing more: `Assets.Default` is `Enums\DefaultEnum`.
         $files = self::emit(self::document(['Assets.Default' => self::STATUS], 'Assets.Default'));
-        self::assertArrayHasKey('src/Enums/Assets/DefaultAsset.php', $files);
-        self::assertArrayNotHasKey('src/Enums/Assets/Default.php', $files);
-        self::assertArrayNotHasKey('src/Enums/Assets/DefaultAssets.php', $files);
-        self::assertStringContainsString('namespace Example\\Reserved\\Enums\\Assets;', $files['src/Enums/Assets/DefaultAsset.php']);
-        self::assertStringContainsString('enum DefaultAsset: string', $files['src/Enums/Assets/DefaultAsset.php']);
-    }
-
-    public function testTheNearestFolderIsTheSuffix(): void
-    {
-        $files = self::emit(self::document(['Assets.Items.Default' => self::STATUS], 'Assets.Items.Default'));
-        self::assertArrayHasKey('src/Enums/Assets/Items/DefaultItem.php', $files);
-    }
-
-    /** @return array<string, array{string, string}> The singular is the one the resource names already use. */
-    public static function folders(): array
-    {
-        return [
-            'plural s' => ['Assets', 'DefaultAsset'],
-            'ies' => ['Categories', 'DefaultCategory'],
-            'xes' => ['Boxes', 'DefaultBox'],
-            'several words' => ['AssetGroups', 'DefaultAssetGroup'],
-            'ends in us, kept' => ['Status', 'DefaultStatus'],
-            'ends in ss, kept' => ['Address', 'DefaultAddress'],
-            'no plural, kept' => ['Data', 'DefaultData'],
-        ];
-    }
-
-    #[DataProvider('folders')]
-    public function testTheFolderIsSingularisedLikeResourceNames(string $folder, string $class): void
-    {
-        $files = self::emit(self::document(["$folder.Default" => self::STATUS], "$folder.Default"));
-        self::assertArrayHasKey("src/Enums/$folder/$class.php", $files);
+        self::assertArrayHasKey('src/Enums/DefaultEnum.php', $files);
+        self::assertStringContainsString('namespace Example\\Reserved\\Enums;', $files['src/Enums/DefaultEnum.php']);
+        self::assertStringContainsString('enum DefaultEnum: string', $files['src/Enums/DefaultEnum.php']);
     }
 
     public function testTheNameIsReservedWhateverItsCase(): void
@@ -117,15 +89,23 @@ final class ReservedClassNameTest extends TestCase
     public function testANameThatIsNotReservedIsLeftAlone(): void
     {
         $files = self::emit(self::document(['Status' => self::STATUS], 'Status'));
-        self::assertArrayHasKey('src/Enums/Status.php', $files);
-        self::assertArrayNotHasKey('src/Enums/StatusEnum.php', $files);
+        self::assertArrayHasKey('src/Enums/StatusEnum.php', $files);
+        self::assertArrayNotHasKey('src/Enums/Status.php', $files);
+    }
+
+    public function testTwoEnumsThatWouldShareANameAreNumbered(): void
+    {
+        // Nothing owns either of them, so no longer name tells them apart: the second takes a number.
+        $files = self::emit(self::document(['Default' => self::STATUS, 'DefaultEnum' => ['type' => 'string', 'enum' => ['x']]]));
+        self::assertArrayHasKey('src/Enums/DefaultEnum.php', $files);
+        self::assertArrayHasKey('src/Enums/Default2Enum.php', $files);
     }
 
     public function testAnotherSchemaThatTakesTheNewNameIsAnExplicitCollision(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('collision');
-        self::emit(self::document(['Default' => self::STATUS, 'DefaultEnum' => ['type' => 'string', 'enum' => ['x']]]));
+        self::emit(self::document(['List' => ['type' => 'object', 'properties' => ['rows' => ['type' => 'integer']]], 'ListDTO' => ['type' => 'object', 'properties' => ['n' => ['type' => 'integer']]]], 'List'));
     }
 
     public function testAReservedFolderIsStillRefused(): void
@@ -149,7 +129,7 @@ final class ReservedClassNameTest extends TestCase
 
     public function testTheRenameIsReportedAsAWarningAtTheSchema(): void
     {
-        $json = json_encode(self::document(['Default' => self::STATUS]), JSON_THROW_ON_ERROR);
+        $json = json_encode(self::document(['Default' => ['type' => 'object', 'properties' => ['n' => ['type' => 'integer']]]]), JSON_THROW_ON_ERROR);
         $report = (new DocumentInspector())->inspect($json);
         self::assertTrue($report['generatable']);
         self::assertTrue($report['strictlyAccepted']);
@@ -158,7 +138,7 @@ final class ReservedClassNameTest extends TestCase
         self::assertSame('warning', $renames[0]->severity);
         self::assertSame('/components/schemas/Default', $renames[0]->pointer);
         self::assertStringContainsString('Default', $renames[0]->message);
-        self::assertStringContainsString('DefaultEnum', $renames[0]->message);
+        self::assertStringContainsString('DefaultDTO', $renames[0]->message);
     }
 
     public function testAnAliasOfANativeTypeIsNotAClassSoItIsNotReported(): void

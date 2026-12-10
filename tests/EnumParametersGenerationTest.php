@@ -41,15 +41,15 @@ final class EnumParametersGenerationTest extends TestCase
     {
         $files = self::files();
         $params = $files['src/GetParams/Items/ByState.php'];
-        self::assertStringContainsString('public ?\\Example\\ParamEnums\\Enums\\Items\\ByState\\Get\\Query\\QueryLevelEnum $level;', $params);
-        self::assertStringContainsString('public \\Example\\ParamEnums\\Enums\\Items\\ByState\\Get\\Query\\QuerySortEnum $sort;', $params);
-        self::assertStringContainsString('public ?\\Example\\ParamEnums\\Enums\\Items\\ByState\\Get\\Header\\XModeEnum $XMode;', $params);
+        self::assertStringContainsString('public ?\\Example\\ParamEnums\\Enums\\LevelEnum $level;', $params);
+        self::assertStringContainsString('public \\Example\\ParamEnums\\Enums\\SortEnum $sort;', $params);
+        self::assertStringContainsString('public ?\\Example\\ParamEnums\\Enums\\XModeEnum $XMode;', $params);
         self::assertStringNotContainsString("'asc'", $params);
         self::assertStringNotContainsString("'fast'", $params);
         // A list of enum values is still a list of strings that the rule checks.
         self::assertStringContainsString('@var list<string>|null', $params);
         self::assertStringContainsString("'x'", $params);
-        self::assertStringContainsString('PathStateEnum $state', $files['src/Resources/Items.php']);
+        self::assertStringContainsString('StateEnum $state', $files['src/Resources/Items.php']);
     }
 
     public function testTheRequestCarriesTheBackingValues(): void
@@ -75,11 +75,11 @@ final class EnumParametersGenerationTest extends TestCase
             $client = \Example\ParamEnums\Client::connect($configuration)->resource(\Example\ParamEnums\Resources\Items::class);
 
             $params = new \Example\ParamEnums\GetParams\Items\ByState();
-            $params->sort = \Example\ParamEnums\Enums\Items\ByState\Get\Query\QuerySortEnum::Desc;
-            $params->level = \Example\ParamEnums\Enums\Items\ByState\Get\Query\QueryLevelEnum::Value2;
-            $params->XMode = \Example\ParamEnums\Enums\Items\ByState\Get\Header\XModeEnum::Slow;
+            $params->sort = \Example\ParamEnums\Enums\SortEnum::Desc;
+            $params->level = \Example\ParamEnums\Enums\LevelEnum::Value2;
+            $params->XMode = \Example\ParamEnums\Enums\XModeEnum::Slow;
             $params->tags = ['x', 'y'];
-            $client->getByState(\Example\ParamEnums\Enums\Items\ByState\Get\Path\PathStateEnum::Closed, $params);
+            $client->getByState(\Example\ParamEnums\Enums\StateEnum::Closed, $params);
 
             $request = $history[0]['request'];
             self::assertSame('https://api.example.test/items/closed?level=2&sort=desc&tags=x&tags=y', (string) $request->getUri());

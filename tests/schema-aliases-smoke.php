@@ -10,7 +10,7 @@ try {
     $client = \Example\AliasSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port));
     $child = new \Example\AliasSdk\DTOs\ChildRecord((object) ['id' => 1, 'name' => 'Alice', 'status' => 'open']);
     $result = $client->resource(\Example\AliasSdk\Resources\Record::class)->post($child);
-    if (!$result instanceof \Example\AliasSdk\DTOs\BaseRecord || $result->status !== \Example\AliasSdk\Enums\StatusCode::Open) { throw new RuntimeException('Canonical alias inheritance/enum changed.'); }
+    if (!$result instanceof \Example\AliasSdk\DTOs\BaseRecord || $result->status !== \Example\AliasSdk\Enums\StatusCodeEnum::Open) { throw new RuntimeException('Canonical alias inheritance/enum changed.'); }
     $node = new \Example\AliasSdk\DTOs\NodeRecord((object) ['id' => 1, 'next' => (object) ['id' => 2]]);
     if ($client->resource(\Example\AliasSdk\Resources\Node::class)->post($node)->next->id !== 2) { throw new RuntimeException('Recursive alias changed.'); }
     $choice = \Example\AliasSdk\DTOs\OneOfRecordChoice::fromValue((object) ['id' => 1, 'name' => 'Alice']);

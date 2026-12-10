@@ -35,10 +35,10 @@ final class SchemaRulesGenerationTest extends TestCase {
         self::assertStringContainsString('MAP_VALIDATION', $files['src/DTOs/Profile.php']);
         self::assertStringContainsString('responseValidation', $files['src/Resources/Scalar.php']);
         self::assertStringNotContainsString('COLLECTION_VALIDATION', implode('', $files), 'list rules are rules of the property');
-        self::assertStringContainsString('case Value1 = 1;', $files['src/Enums/NumericStatus.php']);
-        self::assertStringContainsString('case Value2 = 2;', $files['src/Enums/NumericStatus.php']);
-        self::assertStringNotContainsString('case Value0', $files['src/Enums/NumericStatus.php']);
-        self::assertStringNotContainsString('case Value3', $files['src/Enums/NumericStatus.php']);
+        self::assertStringContainsString('case Value1 = 1;', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringContainsString('case Value2 = 2;', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringNotContainsString('case Value0', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringNotContainsString('case Value3', $files['src/Enums/NumericStatusEnum.php']);
     }
     public function testOpenApi30AndSwaggerBooleanExclusiveBoundsNormalizeIdentically(): void {
         $document = self::document();

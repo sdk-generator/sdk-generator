@@ -40,8 +40,7 @@ final class PhpContractEmitterTest extends TestCase
             'src/DTOs/NewUser.php',
             'src/DTOs/Profile.php',
             'src/DTOs/User.php',
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
         ], array_keys($swagger));
     }
 
@@ -62,12 +61,12 @@ final class PhpContractEmitterTest extends TestCase
         self::assertStringContainsString('public string $name;', $user);
         self::assertStringContainsString('public ?string $nickname;', $user);
         self::assertStringContainsString('public \\Example\\AccountsSdk\\DTOs\\Profile $profile;', $user);
-        self::assertStringContainsString('public \\Example\\AccountsSdk\\Enums\\User\\RoleEnum $role;', $user);
+        self::assertStringContainsString('public \\Example\\AccountsSdk\\Enums\\RoleEnum $role;', $user);
         self::assertStringContainsString('public \\TypedArray\\StringArray $labels;', $user);
         self::assertArrayNotHasKey('src/Collections/StringCollection.php', $files, 'a list of strings without rules is the library class');
         self::assertStringNotContainsString('= null;', $user);
-        self::assertStringContainsString("case Admin = 'admin';", $files['src/Enums/User/RoleEnum.php']);
-        self::assertStringContainsString("case Viewer = 'viewer';", $files['src/Enums/User/RoleEnum.php']);
+        self::assertStringContainsString("case Admin = 'admin';", $files['src/Enums/RoleEnum.php']);
+        self::assertStringContainsString("case Viewer = 'viewer';", $files['src/Enums/RoleEnum.php']);
     }
 
     public function testGeneratedEndpointContractsExposeTypedArgumentsAndRoutes(): void
@@ -124,7 +123,7 @@ final class PhpContractEmitterTest extends TestCase
         $files = $this->generated();
         // Load only the PHP classes this smoke test needs (no HTTP runtime).
         foreach ([
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
             'src/DTOs/Profile.php',
             'src/DTOs/User.php',
         ] as $path) {
@@ -133,7 +132,7 @@ final class PhpContractEmitterTest extends TestCase
 
         $profileClass = 'Example\\AccountsSdk\\DTOs\\Profile';
         $userClass = 'Example\\AccountsSdk\\DTOs\\User';
-        $roleEnum = 'Example\\AccountsSdk\\Enums\\User\\RoleEnum';
+        $roleEnum = 'Example\\AccountsSdk\\Enums\\RoleEnum';
 
         $profile = new $profileClass();
         $profile->city = 'Madrid';
@@ -213,7 +212,7 @@ final class PhpContractEmitterTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
-        self::assertStringContainsString("case Class_ = 'class';", $files['src/Enums/User/RoleEnum.php']);
+        self::assertStringContainsString("case Class_ = 'class';", $files['src/Enums/UserRoleEnum.php']);
     }
 
     public function testCollidingSanitizedEnumCaseNamesGetStableSuffixes(): void
@@ -229,8 +228,8 @@ final class PhpContractEmitterTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
-        self::assertStringContainsString("case A = 'a';", $files['src/Enums/User/RoleEnum.php']);
-        self::assertStringContainsString("case A2 = 'a+';", $files['src/Enums/User/RoleEnum.php']);
+        self::assertStringContainsString("case A = 'a';", $files['src/Enums/UserRoleEnum.php']);
+        self::assertStringContainsString("case A2 = 'a+';", $files['src/Enums/UserRoleEnum.php']);
     }
 
     public function testTopLevelStringEnumsGenerateBackedEnums(): void
@@ -248,7 +247,7 @@ final class PhpContractEmitterTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
         $files = (new PhpContractEmitter(separateInputs: false))->emit($contract);
 
-        self::assertStringContainsString("case New_ = 'new';", $files['src/Enums/UserStatus.php']);
+        self::assertStringContainsString("case New_ = 'new';", $files['src/Enums/UserStatusEnum.php']);
     }
 
     public function testScalarAliasModelsNeedNoWrapperClass(): void

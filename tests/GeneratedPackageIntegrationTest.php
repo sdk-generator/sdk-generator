@@ -93,7 +93,7 @@ $fake = new class implements \SDKGenerator\Runtime\Transport\TransportInterface 
 $client = \Acme\PublicSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $fake));
 $user = $client->resource(\Acme\PublicSdk\Resources\Users::class)->getById(88, new \Acme\PublicSdk\Params\Query\Users\ById\Get(verbose: true));
 if (!$user instanceof \Acme\PublicSdk\DTOs\User
-    || $user->role !== \Acme\PublicSdk\Enums\User\RoleEnum::Viewer
+    || $user->role !== \Acme\PublicSdk\Enums\RoleEnum::Viewer
     || $user->profile->city !== 'Bilbao'
     || $user->labels[0] !== 'php') {
     throw new RuntimeException('Generated DTO hydration failed.');

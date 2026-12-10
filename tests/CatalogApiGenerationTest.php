@@ -31,7 +31,7 @@ final class CatalogApiGenerationTest extends TestCase
         self::assertArrayHasKey('src/Resources/Books.php', $swagger);
         self::assertArrayHasKey('src/Resources/Books.php', $swagger);
         self::assertArrayNotHasKey('src/Collections/StringCollection.php', $swagger, 'a list of strings is the library StringArray');
-        self::assertArrayHasKey('src/Enums/Book/GenreEnum.php', $swagger);
+        self::assertArrayHasKey('src/Enums/GenreEnum.php', $swagger);
     }
 
     public function testCatalogContractsPreserveFormatsAndTypedEndpointSignatures(): void

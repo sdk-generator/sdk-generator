@@ -22,7 +22,7 @@ final class StaticFacadeGenerationTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson($source);
         $files = (new PhpExecutableEmitter('Example\\StaticFacadeSdk', 'example/static-facade-sdk', separateInputs: false))->emit($contract);
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php', 'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php', 'src/DTOs/User.php',
             'src/GetParams/Users/ById.php',

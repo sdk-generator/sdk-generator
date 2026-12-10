@@ -49,7 +49,7 @@ final class ReferenceWrapperGenerationTest extends TestCase
     {
         $files = (new PhpExecutableEmitter('Example\\Wrapper' . md5($version), 'example/wrapper', []))->emit((new SpecificationNormalizer())->fromJson(self::spec($version)));
         $params = implode("\n", $files);
-        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Wrapper\w+\\\\Enums\\\\Currency \$base;/', $params);
+        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Wrapper\w+\\\\Enums\\\\CurrencyEnum \$base;/', $params);
     }
 
     public function testPropertyNamesThatReferenceAnEnumConstrainTheKeys(): void

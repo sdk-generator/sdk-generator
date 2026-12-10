@@ -28,8 +28,7 @@ final class ReadyToUseClientTest extends TestCase
     {
         $files = self::generatedFiles();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php', 'src/GetParams/Users/ById.php',
             'src/DTOs/NewUser.php',
@@ -93,7 +92,7 @@ final class ReadyToUseClientTest extends TestCase
         $user = $client->resource(\Example\ReadySdk\Resources\Users::class)->getById(88, new \Example\ReadySdk\GetParams\Users\ById((object) ['verbose' => false]));
         self::assertInstanceOf(\Example\ReadySdk\DTOs\User::class, $user);
         self::assertSame('Madrid', $user->profile->city);
-        self::assertSame(\Example\ReadySdk\Enums\User\RoleEnum::Admin, $user->role);
+        self::assertSame(\Example\ReadySdk\Enums\RoleEnum::Admin, $user->role);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
         self::assertSame(['before', 'after'], $events);
         self::assertCount(1, $history);

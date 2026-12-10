@@ -26,8 +26,7 @@ final class CoreInheritanceTest extends TestCase
     {
         $files = self::generated();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
@@ -65,7 +64,7 @@ final class CoreInheritanceTest extends TestCase
             JSON_THROW_ON_ERROR,
         ));
         self::assertSame(27, $user->id);
-        self::assertSame(\Example\InheritanceSdk\Enums\User\RoleEnum::Admin, $user->role);
+        self::assertSame(\Example\InheritanceSdk\Enums\RoleEnum::Admin, $user->role);
         self::assertInstanceOf(\Example\InheritanceSdk\DTOs\Profile::class, $user->profile);
         self::assertSame('Madrid', $user->profile->city);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
@@ -131,16 +130,16 @@ final class CoreInheritanceTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromJson($source);
         $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk', separateInputs: false))->emit($contract);
         foreach ([
-            'src/Enums/Bundle/RolesEnum.php',
+            'src/Enums/RolesEnum.php',
             'src/Collections/EntryArray.php',
-            'src/Collections/Bundle/RolesEnumArray.php',
+            'src/Collections/RolesEnumArray.php',
             'src/DTOs/Entry.php', 'src/DTOs/Bundle.php',
         ] as $file) {
             eval(substr($files[$file], strlen('<?php')));
         }
 
         $entry = new \Example\NestedSdk\DTOs\Entry((object) ['name' => 'Ada']);
-        $role = \Example\NestedSdk\Enums\Bundle\RolesEnum::Admin;
+        $role = \Example\NestedSdk\Enums\RolesEnum::Admin;
         $bundle = new \Example\NestedSdk\DTOs\Bundle((object) [
             'entries' => [$entry], 'roles' => [$role],
         ]);
@@ -155,7 +154,7 @@ final class CoreInheritanceTest extends TestCase
             json_decode('{"entries":[{"name":"Grace"}],"roles":["viewer"]}', false, 512, JSON_THROW_ON_ERROR),
         );
         self::assertSame('Grace', $fromJson->entries[0]->name);
-        self::assertSame(\Example\NestedSdk\Enums\Bundle\RolesEnum::Viewer, $fromJson->roles[0]);
+        self::assertSame(\Example\NestedSdk\Enums\RolesEnum::Viewer, $fromJson->roles[0]);
     }
 
     public function testOperationRequestRetainsRequiredPathAndOptionalQueryTypes(): void

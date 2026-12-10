@@ -27,8 +27,7 @@ final class PhpExecutableEmitterTest extends TestCase
         }
         $files = $this->files();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
@@ -111,7 +110,7 @@ final class PhpExecutableEmitterTest extends TestCase
 
         // The parameter is an enum, which already refuses any other value, so no rule repeats the list.
         self::assertStringNotContainsString("'enum' => [", $files['src/GetParams/Users/ById.php']);
-        $enumFiles = array_values(array_filter(array_keys($files), static fn (string $path): bool => str_starts_with($path, 'src/Enums/') && str_contains($path, '/Query/')));
+        $enumFiles = array_values(array_filter(array_keys($files), static fn (string $path): bool => str_starts_with($path, 'src/Enums/') && str_contains($files[$path], "'brief'")));
         self::assertCount(1, $enumFiles);
         self::assertStringContainsString("case Brief = 'brief';", $files[$enumFiles[0]]);
         self::assertStringContainsString("case Full = 'full';", $files[$enumFiles[0]]);
@@ -273,7 +272,7 @@ final class PhpExecutableEmitterTest extends TestCase
         self::assertSame('Ada', $user->name);
         self::assertSame('Madrid', $user->profile->city);
         self::assertSame(3, $user->profile->visits);
-        self::assertSame(\Example\ExecutableSdk\Enums\User\RoleEnum::Admin, $user->role);
+        self::assertSame(\Example\ExecutableSdk\Enums\RoleEnum::Admin, $user->role);
         self::assertInstanceOf(\TypedArray\StringArray::class, $user->labels);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
         self::assertFalse(isset($user->nickname));
@@ -283,7 +282,7 @@ final class PhpExecutableEmitterTest extends TestCase
 
         $input = new \Example\ExecutableSdk\DTOs\NewUser();
         $input->name = 'Grace';
-        $input->role = \Example\ExecutableSdk\Enums\NewUser\RoleEnum::Viewer;
+        $input->role = \Example\ExecutableSdk\Enums\RoleEnum::Viewer;
         $result = $client->resource(\Example\ExecutableSdk\Resources\Users::class)->post($input);
         self::assertInstanceOf(\Example\ExecutableSdk\DTOs\User::class, $result);
         self::assertSame('POST', $fake->calls[1]['method']);

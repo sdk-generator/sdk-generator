@@ -20,7 +20,7 @@ final class SchemaAliasesGenerationTest extends TestCase {
         foreach (array_keys($files) as $path) { if (str_starts_with($path, 'src/DTOs/') || str_starts_with($path, 'src/Enums/')) { self::assertStringNotContainsString('Alias', basename($path)); } }
         $child = new \Example\AliasSdk\DTOs\ChildRecord((object) ['id' => 1, 'name' => 'Alice', 'status' => 'open']);
         self::assertInstanceOf(\Example\AliasSdk\DTOs\BaseRecord::class, $child);
-        self::assertSame(\Example\AliasSdk\Enums\StatusCode::Open, $child->status);
+        self::assertSame(\Example\AliasSdk\Enums\StatusCodeEnum::Open, $child->status);
         self::assertFalse((new \ReflectionClass(\Example\AliasSdk\DTOs\BaseRecord::class))->isFinal());
         $node = new \Example\AliasSdk\DTOs\NodeRecord((object) ['id' => 1, 'next' => (object) ['id' => 2]]);
         self::assertInstanceOf($node::class, $node->next); self::assertSame(2, $node->next->id);
@@ -39,9 +39,9 @@ final class SchemaAliasesGenerationTest extends TestCase {
         $client = \Example\AliasSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http));
         $child = new \Example\AliasSdk\DTOs\ChildRecord((object) ['id' => 1, 'name' => 'Alice', 'status' => 'open']);
         $result = $client->resource(\Example\AliasSdk\Resources\Record::class)->post($child); self::assertInstanceOf($child::class, $result); self::assertSame($child->status, $result->status);
-        self::assertSame(\Example\AliasSdk\Enums\StatusCode::Open, $client->resource(\Example\AliasSdk\Resources\Status::class)->post($child->status));
+        self::assertSame(\Example\AliasSdk\Enums\StatusCodeEnum::Open, $client->resource(\Example\AliasSdk\Resources\Status::class)->post($child->status));
         $params = new \Example\AliasSdk\GetParams\Filter((object) ['filter' => (object) ['state' => 'closed']]);
-        self::assertSame(\Example\AliasSdk\Enums\StatusCode::Open, $client->resource(\Example\AliasSdk\Resources\Filter::class)->get($params));
+        self::assertSame(\Example\AliasSdk\Enums\StatusCodeEnum::Open, $client->resource(\Example\AliasSdk\Resources\Filter::class)->get($params));
         parse_str($http->calls[2]->getUri()->getQuery(), $query); self::assertSame(['filter' => ['state' => 'closed']], $query);
     }
     public function testDiscriminatorAliasesSelectCanonicalChildrenAndKeepExclusiveValidation(): void {
@@ -71,7 +71,7 @@ final class SchemaAliasesGenerationTest extends TestCase {
         unset($document['components']['schemas']['StatusCode']);
         $document['components']['schemas']['StatusAlias']['$ref'] = '#%2Fcomponents%2Fschemas%2FStatus%2DCode';
         $files = self::files($document);
-        self::assertStringContainsString('Enums\\StatusCode $status', $files['src/DTOs/BaseRecord.php']);
+        self::assertStringContainsString('Enums\\StatusCodeEnum $status', $files['src/DTOs/BaseRecord.php']);
         $swagger = ['swagger' => '2.0', 'host' => 'example.test', 'schemes' => ['https'], 'info' => ['title' => 'Pointer API', 'version' => '1'],
             'definitions' => ['User~One/Two' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']]], 'PointerAlias' => ['$ref' => '#/definitions/User~0One~1Two']],
             'paths' => ['/pointer' => ['get' => ['operationId' => 'getPointer', 'responses' => ['200' => ['description' => 'Result', 'schema' => ['$ref' => '#/definitions/PointerAlias']]]]]]];

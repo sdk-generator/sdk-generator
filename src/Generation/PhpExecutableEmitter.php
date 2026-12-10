@@ -112,6 +112,7 @@ final class PhpExecutableEmitter
                 ),
             ))->emit($contract),
         );
+        $files = $contractEmitter->enumNames()->resolve($files);
         ksort($files, SORT_STRING);
         return $files;
     }

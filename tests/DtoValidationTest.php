@@ -58,7 +58,7 @@ final class DtoValidationTest extends TestCase
     {
         $files = self::generated();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php', 'src/Enums/User/RoleEnum.php',
+            'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php', 'src/DTOs/NewUser.php', 'src/DTOs/User.php',
             'src/Client.php', 'src/Resources/Users.php',

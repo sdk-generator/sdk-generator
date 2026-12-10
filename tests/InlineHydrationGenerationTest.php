@@ -49,8 +49,8 @@ final class InlineHydrationGenerationTest extends TestCase
         self::assertStringContainsString("'age' => \$value === null || is_int(\$value) ? \$this->age = \$value : parent::assignMember(", $model);
         self::assertStringContainsString("'score' => is_float(\$value) ? \$this->score = \$value : parent::assignMember(", $model);
         self::assertStringContainsString("'active' => is_bool(\$value) ? \$this->active = \$value : parent::assignMember(", $model);
-        self::assertStringContainsString("'role' => is_string(\$value) ? \$this->role = \\Example\\Inline\\Enums\\User\\RoleEnum::from(\$value) : parent::assignMember(", $model);
-        self::assertStringContainsString("'level' => is_int(\$value) ? \$this->level = \\Example\\Inline\\Enums\\User\\LevelEnum::from(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'role' => is_string(\$value) ? \$this->role = \\Example\\Inline\\Enums\\RoleEnum::from(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'level' => is_int(\$value) ? \$this->level = \\Example\\Inline\\Enums\\LevelEnum::from(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'address' => \$value instanceof \\stdClass ? \$this->address = new \\Example\\Inline\\DTOs\\Address(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'display-name' => is_string(\$value) ? \$this->displayName = \$value : parent::assignMember(", $model);
         self::assertStringContainsString('default => parent::assignMember($name, $value),', $model);

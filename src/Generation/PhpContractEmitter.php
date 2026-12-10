@@ -82,6 +82,7 @@ final class PhpContractEmitter
     private array $collectionTypes = [];
     /** @var array<string, true> Paths taken by generated list classes, lowercased. */
     private array $collectionPaths = [];
+    private PhpEnumNames $enums;
     /** @var array<int,true> Body schema identities requiring native multipart file lists. */
     private array $multipartSchemas = [];
     private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
@@ -155,6 +156,7 @@ final class PhpContractEmitter
         $this->routeParameterEnums = [];
         $this->collectionTypes = [];
         $this->collectionPaths = [];
+        $this->enums = new PhpEnumNames();
         foreach ($contract->models as $model) {
             $this->modelDefinitions[$model->name] = $model;
         }
@@ -199,11 +201,9 @@ final class PhpContractEmitter
                 continue;
             }
             if ($model->schema->enumValues !== []) {
-                $fqcn = $this->modelNames->fqcn($model->name);
-                $class = substr($fqcn, strrpos($fqcn, '\\') + 1);
-                $namespace = substr($fqcn, 1, strrpos($fqcn, '\\') - 1);
-                $path = $this->modelNames->path($model->name);
-                $files[$path] = $this->renderEnum($class, $model->schema, $namespace);
+                $segments = $this->modelNames->segments($model->name);
+                $name = (string) array_pop($segments);
+                $this->enums->use($model->schema, $name, $segments, true, $model->name);
                 continue;
             }
             if ($model->schema->kind === SchemaKind::AllOf) {
@@ -248,8 +248,18 @@ final class PhpContractEmitter
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
         ) . "\n";
 
+        foreach ($this->enums->groups() as $token => $group) {
+            $files['src/Enums/' . $token . '.php'] = $this->renderEnum($token, $group['schema'], $this->namespace . '\\Enums', $group['uses']);
+        }
+        $files = $this->enums->resolve($files);
         ksort($files, SORT_STRING);
         return $files;
+    }
+
+    /** The final names of the enums, for files written after the contract (see PhpEnumNames). */
+    public function enumNames(): PhpEnumNames
+    {
+        return $this->enums;
     }
 
     private function withoutEmptyOptionalForms(ApiContract $contract): ApiContract
@@ -659,9 +669,9 @@ final class PhpContractEmitter
             if (!in_array($schema->kind, [SchemaKind::String, SchemaKind::Integer], true)) {
                 throw new InvalidArgumentException("Only string/integer backed enums are supported at $hint");
             }
-            $entry = $this->modelNames->derived($hint, 'Enums');
-            $this->addFile($files, $entry['path'], $this->renderEnum($entry['class'], $schema, ltrim($entry['namespace'], '\\')));
-            return $entry['type'];
+            $segments = array_values(array_filter(explode('.', $hint), static fn (string $segment): bool => $segment !== '' && $segment !== 'Nested'));
+            $name = (string) array_pop($segments);
+            return '\\' . $this->namespace . '\\Enums\\' . $this->enums->use($schema, $name, $segments, false, $hint);
         }
         return match ($schema->kind) {
             SchemaKind::String => 'string',
@@ -2096,7 +2106,8 @@ final class PhpContractEmitter
         return $name === '' || preg_match('/^[0-9]/', $name) === 1 ? 'Values' . $name : $name;
     }
 
-    private function renderEnum(string $name, SchemaDefinition $schema, string $namespace): string
+    /** @param list<array{name: string, owner: list<string>, named: bool, where: string}> $uses */
+    private function renderEnum(string $name, SchemaDefinition $schema, string $namespace, array $uses = []): string
     {
         $backing = $schema->kind === SchemaKind::String ? 'string' : 'int';
         $cases = [];
@@ -2133,8 +2144,39 @@ final class PhpContractEmitter
             $cases[] = '    case ' . $case . ' = ' . var_export($value, true) . ';';
         }
         if ($cases === []) { throw new InvalidArgumentException("Enum $name has no values satisfying its constraints."); }
-        return $this->header($namespace)
+        return $this->header($namespace) . self::enumDoc($schema, $uses)
             . "enum $name: $backing\n{\n" . implode("\n", $cases) . "\n}\n";
+    }
+
+    /**
+     * The PHPDoc of an enum: its description, and where the API uses it, since one enum stands for every use of the same values.
+     *
+     * @param list<array{name: string, owner: list<string>, named: bool, where: string}> $uses
+     */
+    private static function enumDoc(SchemaDefinition $schema, array $uses): string
+    {
+        $lines = [];
+        if (is_string($schema->description) && trim($schema->description) !== '') {
+            foreach (preg_split('/\R/', trim($schema->description)) ?: [] as $line) {
+                $lines[] = rtrim($line);
+            }
+            $lines[] = '';
+        }
+        $where = array_values(array_unique(array_map(static fn (array $use): string => $use['where'], $uses)));
+        if ($where !== []) {
+            $lines[] = 'Used by:';
+            foreach (array_slice($where, 0, 12) as $use) {
+                $lines[] = '- ' . $use;
+            }
+            if (count($where) > 12) {
+                $lines[] = '- and ' . (count($where) - 12) . ' more';
+            }
+        }
+        if ($lines === []) {
+            return '';
+        }
+        $safe = array_map(static fn (string $line): string => rtrim(' * ' . str_replace(['*/', "\0"], ['* /', ''], $line)), $lines);
+        return "/**\n" . implode("\n", $safe) . "\n */\n";
     }
 
     private function renderOperations(ApiContract $contract, array &$files): string
