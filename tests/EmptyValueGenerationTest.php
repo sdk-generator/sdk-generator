@@ -125,7 +125,11 @@ final class EmptyValueGenerationTest extends TestCase
             $form = new $formType($fields);
             // Swagger declares the form fields inline, so that body has a form class of its own.
             $formBodyType = $namespace.'\\Bodies\\Form\\Items\\Post';
-            $itemsForm = class_exists($formBodyType) ? new $formBodyType($fields) : $form;
+            $itemsForm = class_exists($formBodyType)
+                ? new $formBodyType((object) array_replace(
+                    (array) $fields, ['labels' => new \TypedArray\StringArray($fields->labels)],
+                ))
+                : $form;
             $resource->post($itemsForm, new $postType(...$values), $headers('Post'));
             $client->resource($namespace.'\\Resources\\Json')->post($form, new $jsonType(...$values), $headers('Post', 'Json'));
             $query = 'body=&count=0&csv=&enabled=false&labels=&q=&requiredEmpty=&strict=x';

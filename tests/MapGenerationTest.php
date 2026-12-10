@@ -86,6 +86,10 @@ final class MapGenerationTest extends TestCase
 
     public function testDtoKeepsTypedAdditionalPropertiesAndMapFields(): void
     {
+        self::assertStringContainsString(
+            "'labels' => \$value instanceof \\stdClass ? \$this->labels = new \\Example\\MapsSdk\\DTOs\\Envelope\\LabelsMap(\$value)",
+            self::generated()['src/DTOs/Envelope.php'],
+        );
         $envelope = new \Example\MapsSdk\DTOs\Envelope((object) [
             'id' => 'item-1',
             'labels' => (object) ['en' => 'name'],

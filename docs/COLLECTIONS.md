@@ -96,6 +96,10 @@ $body->expand[] = str_repeat('a', 5001);
 
 `RuleViolation` is a `ValueError`. A list read from an answer is built with the library's `trusted()`: its items were just built with their exact type, so they are not checked twice, and an answer is read as the API sent it.
 
+## JSON maps
+
+A schema with typed additional properties models a JSON object whose keys can vary, such as Stripe customer metadata. A generated DTO gives that field its own map class. When the DTO reads a JSON object for that field, it constructs the map directly. The map still applies its declared value types, and its normal validation rules apply when building a request or changing an entry.
+
 ## Where each rule is checked
 
 | Rule | Checked by |

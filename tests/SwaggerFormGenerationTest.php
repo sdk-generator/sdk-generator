@@ -76,7 +76,12 @@ final class SwaggerFormGenerationTest extends TestCase
         \Example\SwaggerForms\Client::configure($configuration);
         \Example\SwaggerForms\Items::post(
             new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'body name', 'body' => 'form-body', 'active' => false,
-                'city-name' => 'ñ +~%20', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2], 'note' => null, 'state' => 'new']),
+                'city-name' => 'ñ +~%20',
+                'codes' => new \Example\SwaggerForms\Collections\CodesEnumArray([
+                    \Example\SwaggerForms\Enums\CodesEnum::Ab, \Example\SwaggerForms\Enums\CodesEnum::XY,
+                ]),
+                'ids' => new \Example\SwaggerForms\Collections\IntegerMinimum1Array([1, 2]),
+                'note' => null, 'state' => \Example\SwaggerForms\Enums\StateEnum::New_]),
             new \Example\SwaggerForms\Params\Query\Items\Post(name: 'query name', body: 'query-body'),
             new \Example\SwaggerForms\Headers\Items\Post(XTrace: 'trace'),
         );
@@ -93,7 +98,13 @@ final class SwaggerFormGenerationTest extends TestCase
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\SwaggerForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
         $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(
-            new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'Ada +', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]]),
+            new \Example\SwaggerForms\Bodies\Form\Items\Post(
+                name: 'Ada +',
+                codes: new \Example\SwaggerForms\Collections\CodesEnumArray([
+                    \Example\SwaggerForms\Enums\CodesEnum::Ab, \Example\SwaggerForms\Enums\CodesEnum::XY,
+                ]),
+                ids: new \Example\SwaggerForms\Collections\IntegerMinimum1Array([1, 2]),
+            ),
             new \Example\SwaggerForms\Params\Query\Items\Post(name: 'query'),
         );
         self::assertSame('https://api.example.test/v1/items?name=query', (string) $history[0]['request']->getUri());
@@ -107,7 +118,7 @@ final class SwaggerFormGenerationTest extends TestCase
         $client = \Example\SwaggerForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $optional = $client->resource(\Example\SwaggerForms\Resources\Optional::class);
         $optional->post();
-        $optional->post(new \Example\SwaggerForms\Bodies\Form\Optional\Post((object) ['note' => null, 'labels' => []]));
+        $optional->post(new \Example\SwaggerForms\Bodies\Form\Optional\Post((object) ['note' => null, 'labels' => new \TypedArray\StringArray()]));
         $optional->post(new \Example\SwaggerForms\Bodies\Form\Optional\Post((object) ['note' => '']));
         $client->resource(\Example\SwaggerForms\Resources\Overrides::class)->post();
         $client->resource(\Example\SwaggerForms\Resources\Overrides::class)->post(new \Example\SwaggerForms\Bodies\Form\Overrides\Post((object) ['name' => 'A']));
@@ -125,7 +136,7 @@ final class SwaggerFormGenerationTest extends TestCase
             try {
                 $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(new \Example\SwaggerForms\Bodies\Form\Items\Post($body));
                 self::fail('Invalid Swagger form accepted.');
-            } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError) {
+            } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError|\TypeError) {
                 self::assertSame([], $transport->calls);
             }
         }

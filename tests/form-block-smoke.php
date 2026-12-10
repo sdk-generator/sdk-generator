@@ -30,7 +30,11 @@ try {
     $multipartResource = $client->resource(\Example\FormBlockSdk\Resources\Multipart::class);
     $multipartResource->post($multipart, ...$multipartArguments);
     $swaggerForm = new \Example\SwaggerFormBlockSdk\Bodies\Form\Swagger\Post((object) [
-        'csv' => [1, 2], 'multi' => ['x', 'y'], 'ssv' => ['one', 'two'], 'tsv' => ['one', 'two'], 'pipes' => ['a/b', '%2F']]);
+        'csv' => new \TypedArray\IntegerArray([1, 2]),
+        'multi' => new \TypedArray\StringArray(['x', 'y']),
+        'ssv' => new \TypedArray\StringArray(['one', 'two']),
+        'tsv' => new \TypedArray\StringArray(['one', 'two']),
+        'pipes' => new \TypedArray\StringArray(['a/b', '%2F'])]);
     $swaggerArguments = [new \Example\SwaggerFormBlockSdk\Params\Query\Swagger\Post(body: 'query body'), new \Example\SwaggerFormBlockSdk\Headers\Swagger\Post(XTrace: 'trace')];
     $swaggerResource = \Example\SwaggerFormBlockSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($url))->resource(\Example\SwaggerFormBlockSdk\Resources\Swagger::class);
     $swaggerResource->post($swaggerForm, ...$swaggerArguments);

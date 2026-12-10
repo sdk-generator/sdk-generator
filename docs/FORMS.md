@@ -3,7 +3,7 @@
 
 OpenAPI 3.0/3.1 request bodies declared as application/x-www-form-urlencoded can
 use an object with explicit `additionalProperties: false`, scalar properties and
-primitive lists. Inline objects generate request DTOs; named schemas reuse their
+primitive lists. Inline form bodies extend the runtime's FormBody, whose constructor takes typed field values. Named schemas reuse their
 DTOs. Local requestBody references and JSON/YAML inputs are supported.
 
 Fields support `encoding` with omitted/default `style: form`, omitted/true explode
@@ -73,7 +73,14 @@ With `forms-swagger2.json` and namespace `Example\SwaggerForms`:
 
 ```php
 $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(
-    new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'body name', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]]),
+    new \Example\SwaggerForms\Bodies\Form\Items\Post(
+        name: 'body name',
+        codes: new \Example\SwaggerForms\Collections\CodesEnumArray([
+            \Example\SwaggerForms\Enums\CodesEnum::Ab,
+            \Example\SwaggerForms\Enums\CodesEnum::XY,
+        ]),
+        ids: new \Example\SwaggerForms\Collections\IntegerMinimum1Array([1, 2]),
+    ),
     new \Example\SwaggerForms\Params\Query\Items\Post(body: 'query-body', name: 'query name'),
     new \Example\SwaggerForms\Headers\Items\Post(XTrace: 'trace'),
 );

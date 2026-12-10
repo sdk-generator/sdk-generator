@@ -215,7 +215,7 @@ final class PhpContractEmitter
             if (isset($files[$path])) {
                 throw new InvalidArgumentException("Generated class path collides with another generated class: $path");
             }
-            if ($model->schema->properties === [] && $this->hasOpenAdditionalProperties($model->schema)) {
+            if ($this->isMap($model->schema)) {
                 $files[$path] = $this->renderMapClass(
                     $this->modelNames->fqcn($model->name),
                     $model->schema->additionalProperties,
@@ -402,7 +402,7 @@ final class PhpContractEmitter
                 if (!$fileList && !PhpDoc::hasArray($type)) {
                     $addedField = array_key_last($fields);
                 }
-                if (!$fileList) {
+                if (!$fileList && $baseClass !== 'FormBody') {
                     $arm = $this->inlineMemberArm($property->wireName, $propertyName, $type, $propertySchema);
                     if ($arm !== null) {
                         $memberArms[] = $arm;
@@ -553,7 +553,7 @@ final class PhpContractEmitter
             // A list of plain models: every item is an object, and a model is built from each.
             $accepted = 'is_array($value) && array_is_list($value) && array_all($value, static fn (mixed $item): bool => $item instanceof \\stdClass)';
             $converted = 'new ' . $name . '(\\SDKGenerator\\Runtime\\Hydrator::models($value, ' . $itemClass . '::class))';
-        } elseif ($this->isPlainModel($schema)) {
+        } elseif ($this->isPlainModel($schema) || $this->isMap($schema)) {
             $accepted = '$value instanceof \\stdClass';
             $converted = 'new ' . $name . '($value)';
         } else {
@@ -775,7 +775,7 @@ final class PhpContractEmitter
         if (self::emptyObject($schema)) {
             return self::NATIVE_OBJECT;
         }
-        if ($schema->properties === [] && $this->hasOpenAdditionalProperties($schema)) {
+        if ($this->isMap($schema)) {
             return $this->inlineMapType($schema->additionalProperties, $hint, $files, $baseClass, $schema->validation);
         }
         if ($className === null && str_starts_with($hint, 'Errors.')) {
@@ -849,6 +849,12 @@ final class PhpContractEmitter
             $source .= "    protected const array MAP_VALIDATION = " . PhpLiteral::export($rules) . ";\n";
         }
         return $source . "}\n";
+    }
+
+    private function isMap(SchemaDefinition $schema): bool
+    {
+        return $schema->kind === SchemaKind::Object && $schema->properties === []
+            && $this->hasOpenAdditionalProperties($schema) && !self::emptyObject($schema);
     }
 
     private function hasOpenAdditionalProperties(SchemaDefinition $schema): bool

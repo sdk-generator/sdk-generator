@@ -28,7 +28,10 @@ try {
     $fields = (object) ['name' => '', 'nullable' => null, 'strict' => 'x', 'count' => 0, 'enabled' => false, 'labels' => ['']];
     // OpenAPI names the form schema; a Swagger formData body is inline, so its class is named after the operation.
     $form = class_exists(\Example\EmptySdk\Bodies\Form\Items\Post::class)
-        ? new \Example\EmptySdk\Bodies\Form\Items\Post($fields) : new \Example\EmptySdk\DTOs\Form($fields);
+        ? new \Example\EmptySdk\Bodies\Form\Items\Post((object) array_replace(
+            (array) $fields, ['labels' => new \TypedArray\StringArray($fields->labels)],
+        ))
+        : new \Example\EmptySdk\DTOs\Form($fields);
     $resource->post($form, new \Example\EmptySdk\Params\Query\Items\Post(...$values), new \Example\EmptySdk\Headers\Items\Post(XTrace: 'trace'));
     $client->resource(\Example\EmptySdk\Resources\Json::class)->post(new \Example\EmptySdk\DTOs\Form($fields),
         new \Example\EmptySdk\Params\Query\Json\Post(...$values), new \Example\EmptySdk\Headers\Json\Post(XTrace: 'trace'));
