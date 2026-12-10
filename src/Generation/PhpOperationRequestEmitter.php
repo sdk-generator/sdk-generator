@@ -5,59 +5,21 @@ namespace SDKGenerator\Generator\Generation;
 
 use SDKGenerator\Generator\Contract\ApiContract;
 use SDKGenerator\Generator\Contract\OperationDefinition;
-use SDKGenerator\Generator\Contract\SchemaKind;
-use SDKGenerator\Generator\Parsing\FormSupport;
 use InvalidArgumentException;
 
 /**
- * One source of truth for typed operation Request DTOs.
- *
- * The contract-only emitter uses Api\Requests; executable SDKs use route-based
- * namespaces beneath DTOs. Body-only operations reuse their schema model.
+ * The parameter classes of each operation: its path parameters (`PathParams`), and its query, header and cookie
+ * parameters (`Params\Query`, `Headers`, `Params\Cookie`), each in its own class, following the route.
  */
 final readonly class PhpOperationRequestEmitter
 {
     public function __construct(
         private string $namespace,
-        private ?PhpModelNameResolver $modelNames = null,
         /** @var array<string,string> */
         private array $bodyTypes = [],
         private ParameterTypes $parameterTypes = new ParameterTypes(),
     ) {}
 
-    /** @return array<string,string> */
-    public function emit(ApiContract $contract): array
-    {
-        $files = [];
-        foreach ($contract->operations as $operation) {
-            if ($operation->parameters === []) {
-                continue;
-            }
-            $class = self::name($operation);
-            $path = "src/Api/Requests/$class.php";
-            if (isset($files[strtolower($path)])) {
-                throw new InvalidArgumentException("Duplicate generated Request: $path");
-            }
-            $files[$path] = $this->render(
-                $operation, $class, $this->namespace . '\\Api\\Requests', $contract,
-                $operation->parameters, true,
-            );
-        }
-        ksort($files, SORT_STRING);
-        return $files;
-    }
-
-    /**
-     * Executable SDK arguments follow the URL tree, not operation IDs or
-     * inferred API groups. GET /v1/facturas => GetParams\V1\Facturas;
-     * GET /v1/facturas/{id} => GetParams\V1\Facturas\ById.
-     *
-     * A body-only operation uses the original referenced schema DTO;
-     * if query/header parameters exist, the verb-specific Params DTO holds
-     * those parameters and optionally the typed body.
-     *
-     * @return array{files:array<string,string>,types:array<string,array{identifier:?array,payload:?array}>}
-     */
     /** The parameter without the limits of its schema (length, range, pattern): what operations that differ only in those share. */
     private static function withoutLimits(\SDKGenerator\Generator\Contract\ParameterDefinition $parameter): \SDKGenerator\Generator\Contract\ParameterDefinition
     {
@@ -72,13 +34,18 @@ final readonly class PhpOperationRequestEmitter
         );
     }
 
-    public function emitExecutable(ApiContract $contract, bool $separateInputs = true): array
+    /**
+     * The parameter classes follow the URL tree, not operation IDs: the query of GET /v1/facturas/{id} is
+     * Params\Query\V1\Facturas\ById\Get. A single scalar path parameter is a method argument; more make a PathParams class.
+     *
+     * @return array{files:array<string,string>,types:array<string,array{identifier:?array,payload:?array,bodyType:?string,separated:array<string,array{type:string,required:bool}>}>}
+     */
+    public function emitExecutable(ApiContract $contract): array
     {
         $files = [];
         $relaxedPaths = [];
         $types = [];
         $routes = PhpRouteNameResolver::resolve($contract);
-        $names = $this->modelNames ?? new PhpModelNameResolver($this->namespace, $contract->models);
         foreach ($contract->operations as $operation) {
             $pathParameters = array_values(array_filter($operation->parameters,
                 static fn ($parameter): bool => $parameter->location === 'path'));
@@ -109,7 +76,7 @@ final readonly class PhpOperationRequestEmitter
                 $source = $this->render(
                     $operation, end($segments), $this->namespace . '\\PathParams'
                         . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                    $contract, $pathParameters, false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
+                    $contract, $pathParameters, 'PathParams',
                 );
                 if (isset($files[$filePath]) && $files[$filePath] !== $source) {
                     // Operations of one route share this class. Real contracts state the same identifier with different limits per
@@ -119,7 +86,7 @@ final readonly class PhpOperationRequestEmitter
                     $relaxedSource = $this->render(
                         $operation, end($segments), $this->namespace . '\\PathParams'
                             . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                        $contract, $relaxed, false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
+                        $contract, $relaxed, 'PathParams',
                     );
                     $previous = isset($relaxedPaths[$filePath]) ? $relaxedPaths[$filePath]() : null;
                     if ($previous === null || $previous !== $relaxedSource) {
@@ -132,93 +99,45 @@ final readonly class PhpOperationRequestEmitter
                 $relaxedPaths[$filePath] ??= fn (): string => $this->render(
                     $operation, end($segments), $this->namespace . '\\PathParams'
                         . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : ''),
-                    $contract, array_map(self::withoutLimits(...), $pathParameters), false, $separateInputs ? 'PathParams' : 'DTO', $separateInputs,
+                    $contract, array_map(self::withoutLimits(...), $pathParameters), 'PathParams',
                 );
                 $files[$filePath] = $source;
                 $identifier = ['kind' => 'dto', 'type' => $type,
                     'name' => 'identifier', 'wireName' => null];
             }
 
-            if ($separateInputs && $identifier !== null && in_array($identifier['name'], ['body', 'query', 'headers', 'cookies'], true)) {
+            if ($identifier !== null && in_array($identifier['name'], ['body', 'query', 'headers', 'cookies'], true)) {
                 $identifier['name'] = 'identifier';
             }
-            $payload = null;
-            if (!$separateInputs && $otherParameters !== []) {
-                $verb = ucfirst(strtolower($operation->method));
-                $root = $verb . 'Params';
-                $fullType = '\\' . $this->namespace . '\\' . $root . '\\' . $namespace;
-                $filePath = "src/$root/$path.php";
-                $ns = $this->namespace . '\\' . $root
-                    . (count($segments) > 1 ? '\\' . implode('\\', array_slice($segments, 0, -1)) : '');
-                if (isset($files[$filePath])) {
-                    throw new InvalidArgumentException("Duplicate operation parameters: $filePath");
-                }
-                $files[$filePath] = $this->render(
-                    $operation, end($segments), $ns, $contract, $otherParameters, true,
-                );
-                $hasRequired = count(array_filter($otherParameters,
-                    static fn ($p): bool => $p->required)) > 0;
-                $payload = [
-                    'kind' => 'dto', 'type' => $fullType,
-                    'required' => $hasRequired || ($operation->requestBody?->required ?? false),
-                ];
-            } elseif ($operation->requestBody !== null) {
-                $body = $operation->requestBody;
-                $payload = [
-                    'kind' => 'body',
-                    'type' => $this->bodyTypes[$operation->operationId]
-                        ?? throw new InvalidArgumentException(
-                            "Request body has no generated type at $operation->operationId"
-                        ),
-                    'required' => $body->required,
-                ];
-            }
             $separated = [];
-            if ($separateInputs) {
-                foreach (['query' => ['Params/Query', 'QueryParams'], 'header' => ['Headers', 'Headers'], 'cookie' => ['Params/Cookie', 'CookieParams']] as $location => [$folder, $base]) {
-                    $parameters = array_values(array_filter($otherParameters, static fn ($p): bool => $p->location === $location));
-                    if ($parameters === []) { continue; }
-                    $verb = ucfirst(strtolower($operation->method));
-                    $segmentsWithVerb = [...$segments, $verb];
-                    $type = '\\' . $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . implode('\\', $segmentsWithVerb);
-                    $file = "src/$folder/$path/$verb.php";
-                    $ns = $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . $namespace;
-                    if (isset($files[$file])) { throw new InvalidArgumentException("Duplicate operation parameters: $file"); }
-                    $files[$file] = $this->render($operation, $verb, $ns, $contract, $parameters, false, $base, true);
-                    $separated[$location] = ['type' => $type, 'required' => count(array_filter($parameters, static fn ($p): bool => $p->required)) > 0];
-                }
-                $payload = $operation->requestBody === null ? null : [
-                    'kind' => 'body', 'type' => $this->bodyTypes[$operation->operationId], 'required' => $operation->requestBody->required,
-                ];
+            foreach (['query' => ['Params/Query', 'QueryParams'], 'header' => ['Headers', 'Headers'], 'cookie' => ['Params/Cookie', 'CookieParams']] as $location => [$folder, $base]) {
+                $parameters = array_values(array_filter($otherParameters, static fn ($p): bool => $p->location === $location));
+                if ($parameters === []) { continue; }
+                $verb = ucfirst(strtolower($operation->method));
+                $segmentsWithVerb = [...$segments, $verb];
+                $type = '\\' . $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . implode('\\', $segmentsWithVerb);
+                $file = "src/$folder/$path/$verb.php";
+                $ns = $this->namespace . '\\' . str_replace('/', '\\', $folder) . '\\' . $namespace;
+                if (isset($files[$file])) { throw new InvalidArgumentException("Duplicate operation parameters: $file"); }
+                $files[$file] = $this->render($operation, $verb, $ns, $contract, $parameters, $base);
+                $separated[$location] = ['type' => $type, 'required' => count(array_filter($parameters, static fn ($p): bool => $p->required)) > 0];
             }
+            $payload = $operation->requestBody === null ? null : [
+                'kind' => 'body', 'type' => $this->bodyTypes[$operation->operationId], 'required' => $operation->requestBody->required,
+            ];
             $types[$operation->operationId] = [
                 'identifier' => $identifier,
                 'payload' => $payload,
                 'bodyType' => $this->bodyTypes[$operation->operationId] ?? null,
-                'separated' => $separateInputs ? $separated : null,
+                'separated' => $separated,
             ];
         }
         ksort($files, SORT_STRING);
         return ['files' => $files, 'types' => $types];
     }
 
-    public static function name(OperationDefinition $operation): string
-    {
-        return ucfirst(PhpOperationNameResolver::resolve($operation->operationId)) . 'Request';
-    }
-
-    public function fqcn(OperationDefinition $operation): string
-    {
-        return '\\' . $this->namespace . '\\Api\\Requests\\' . self::name($operation);
-    }
-
-    /** @return list<string> */
-    private static function segments(string $path): array
-    {
-        return array_values(array_filter(explode('/', trim($path, '/')), static fn (string $s): bool => $s !== ''));
-    }
-
-    private function render(OperationDefinition $operation, string $class, string $namespace, ApiContract $contract, array $parameters, bool $includeBody, string $baseClass = 'DTO', bool $constructor = false): string
+    /** @param 'PathParams'|'QueryParams'|'Headers'|'CookieParams' $baseClass */
+    private function render(OperationDefinition $operation, string $class, string $namespace, ApiContract $contract, array $parameters, string $baseClass): string
     {
         $arguments = [];
         $constructorDocs = [];
@@ -230,46 +149,23 @@ final readonly class PhpOperationRequestEmitter
         $runtimeValues = [];
         $required = [];
         $validation = [];
-        $wireNames = [];
-        $locations = $constructor
-            ? array_fill_keys(array_unique(array_map(static fn ($parameter): string => $parameter->location, $parameters)), [])
-            : ['path' => [], 'query' => [], 'header' => []];
-        if (count(array_filter($parameters, static fn ($p): bool => $p->location === 'cookie')) > 0) {
-            $locations['cookie'] = [];
-        }
+        $seen = [];
         $occupied = [];
-        $wireOccurrences = [];
         foreach ($parameters as $parameter) {
-            $wireOccurrences[$parameter->wireName] = ($wireOccurrences[$parameter->wireName] ?? 0) + 1;
-        }
-        if ($includeBody && $operation->requestBody !== null) {
-            $occupied['body'] = true;
-        }
-        foreach ($parameters as $parameter) {
-            if (!isset($locations[$parameter->location])) {
-                throw new InvalidArgumentException("Unsupported HTTP parameter location: $parameter->location");
-            }
-            if (isset($locations[$parameter->location][$parameter->wireName])) {
+            if (isset($seen[$parameter->wireName])) {
                 throw new InvalidArgumentException(
                     "Duplicate $parameter->location parameter $parameter->wireName at $operation->operationId",
                 );
             }
-            $base = PhpNameTransliterator::property($parameter->wireName);
-            $field = $base;
-            if (isset($occupied[strtolower($field)])) {
-                $field = PhpNameTransliterator::property($parameter->location . ucfirst($base));
-            }
+            $seen[$parameter->wireName] = true;
+            // Two wire names can give one PHP name (`X-Mode` and `x-mode`, `a.b` and `a-b`): the second takes a number.
+            $field = PhpNameTransliterator::property($parameter->wireName);
             $index = 2;
             $candidate = $field;
             while (isset($occupied[strtolower($field)])) {
                 $field = $candidate . $index++;
             }
             $occupied[strtolower($field)] = true;
-            $locations[$parameter->location][$parameter->wireName] = $field;
-            if ($field !== $parameter->wireName && $wireOccurrences[$parameter->wireName] === 1
-                && !($includeBody && $operation->requestBody !== null && $parameter->wireName === 'body')) {
-                $wireNames[$field] = $parameter->wireName;
-            }
             $parameterType = $this->parameterTypes->objects[$operation->operationId][$parameter->location][$parameter->wireName] ?? null;
             $resolved = $parameterType !== null
                 ? ['type' => $parameterType, 'nullable' => \SDKGenerator\Generator\Parsing\QueryObjectSupport::nullable($parameter->schema, $contract->models), 'enumValues' => []]
@@ -296,29 +192,27 @@ final readonly class PhpOperationRequestEmitter
                 $fields[] = '    /** @var ' . $resolved['phpDoc'] . ($nullable ? '|null' : '') . ' */';
             }
             $fieldType = PhpParameterTypeResolver::nullableType($resolved['type'], $nullable);
-            $fields[] = PhpContractEmitter::wireAttribute($wireNames[$field] ?? $field, $field) . '    public ' . $fieldType . ' $' . $field . ';';
-            if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && (in_array($baseClass, ['DTO', 'PathParams'], true) || $parameter->content !== [])) {
+            $fields[] = PhpContractEmitter::wireAttribute($parameter->wireName, $field) . '    public ' . $fieldType . ' $' . $field . ';';
+            if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && ($baseClass === 'PathParams' || $parameter->content !== [])) {
                 $runtimeValues[$field] = 'Map';
             }
             $fieldIndex = array_key_last($fields);
-            if ($constructor) {
-                $argumentType = $fieldType;
-                $default = '';
-                if (!$parameter->required) {
-                    $argumentType = $fieldType === 'mixed' ? 'mixed' : (str_starts_with($fieldType, '?') ? substr($fieldType, 1) . '|null' : $fieldType) . '|\\SDKGenerator\\Runtime\\Omitted';
-                    $default = ' = \\SDKGenerator\\Runtime\\Omitted::Value';
-                }
-                if (PhpDoc::hasArray($argumentType)) {
-                    $docType = isset($resolved['phpDoc'])
-                        ? $resolved['phpDoc'] . ($nullable ? '|null' : '') . ($parameter->required ? '' : '|\\SDKGenerator\\Runtime\\Omitted')
-                        : PhpDoc::type($argumentType);
-                    $constructorDocs[] = '@param ' . $docType . ' $' . $field;
-                }
-                $arguments[$field] = ['required' => $parameter->required, 'code' => $argumentType . ' $' . $field . $default];
-                $assignments[] = $parameter->required
-                    ? '        $this->' . $field . ' = $' . $field . ';'
-                    : '        if ($' . $field . ' !== \\SDKGenerator\\Runtime\\Omitted::Value) { $this->' . $field . ' = $' . $field . '; }';
+            $argumentType = $fieldType;
+            $default = '';
+            if (!$parameter->required) {
+                $argumentType = $fieldType === 'mixed' ? 'mixed' : (str_starts_with($fieldType, '?') ? substr($fieldType, 1) . '|null' : $fieldType) . '|\\SDKGenerator\\Runtime\\Omitted';
+                $default = ' = \\SDKGenerator\\Runtime\\Omitted::Value';
             }
+            if (PhpDoc::hasArray($argumentType)) {
+                $docType = isset($resolved['phpDoc'])
+                    ? $resolved['phpDoc'] . ($nullable ? '|null' : '') . ($parameter->required ? '' : '|\\SDKGenerator\\Runtime\\Omitted')
+                    : PhpDoc::type($argumentType);
+                $constructorDocs[] = '@param ' . $docType . ' $' . $field;
+            }
+            $arguments[$field] = ['required' => $parameter->required, 'code' => $argumentType . ' $' . $field . $default];
+            $assignments[] = $parameter->required
+                ? '        $this->' . $field . ' = $' . $field . ';'
+                : '        if ($' . $field . ' !== \\SDKGenerator\\Runtime\\Omitted::Value) { $this->' . $field . ' = $' . $field . '; }';
 
             $rules = $resolved['validation'] ?? $parameter->schema->validation;
             if ($resolved['enumValues'] !== []) {
@@ -336,49 +230,22 @@ final readonly class PhpOperationRequestEmitter
                 $required[] = $field;
             }
         }
-        if ($includeBody && $operation->requestBody !== null) {
-            $body = $operation->requestBody;
-            $type = $this->bodyTypes[$operation->operationId]
-                ?? ($body->schema->kind === SchemaKind::Reference && $body->schema->reference !== null
-                    ? ($this->modelNames ?? new PhpModelNameResolver($this->namespace, $contract->models))
-                        ->fqcn($body->schema->reference)
-                    : throw new InvalidArgumentException("Missing inline request body type at $operation->operationId"));
-            $type = PhpParameterTypeResolver::nullableType($type, !$body->required);
-            $fields[] = (PhpDoc::hasArray($type) ? PhpDoc::render([], ['@var ' . PhpDoc::type($type)]) : '') . '    public ' . $type . ' $body;';
-            if (ltrim($type, '?') === PhpContractEmitter::NATIVE_OBJECT
-                && in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)) {
-                $runtimeValues['body'] = 'DTO';
-            }
-            $schema = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($body->schema, $contract->models);
-            $rules = $schema->validation;
-            if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
-            if ($schema->enumValues !== []) { $rules['enum'] = $schema->enumValues; }
-            if ($rules !== []) { $validation['body'] = $rules; }
-            if ($body->required) {
-                $required[] = 'body';
-            }
-        }
         $source = "<?php\n"
             . "declare(strict_types=1);\n\n"
             . "namespace $namespace;\n\n"
             . "final class $class extends \\SDKGenerator\\Runtime\\$baseClass\n{\n"
-            . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n")
-            // Only the classes of the combined inputs still say where each of their fields travels; a parameter class holds one location.
-            . ($baseClass === 'DTO' ? '    public const array OPERATION_FIELDS = ' . PhpLiteral::export($locations) . ";\n" : '') . "\n";
+            . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n\n");
         if (in_array($baseClass, ['QueryParams', 'Headers', 'CookieParams'], true)) {
             foreach (['SERIALIZATION' => $formats, 'CONTENT' => $content, 'ALLOW_RESERVED' => $reserved] as $constant => $value) {
                 if ($value !== []) { $source .= "    protected const array $constant = " . PhpLiteral::export($value) . ";\n\n"; }
             }
-        }
-        if ($includeBody && $operation->requestBody !== null) {
-            $source .= "    public const bool OPERATION_BODY = true;\n\n";
         }
         if ($validation !== []) {
             $source .= '    protected const array VALIDATION = ' . PhpLiteral::export($validation) . ";\n\n";
         }
         $source .= implode("\n", $fields);
         if ($runtimeValues !== []) {
-            // Older runtime entry points accept structured input through shared models and maps.
+            // A native object parameter travels as a Map, which the parameter serializers know how to write.
             $source .= "\n\n    /** @return array<string, mixed> */\n"
                 . "    public function initializedProperties(): array\n    {\n"
                 . "        \$values = parent::initializedProperties();\n";
@@ -388,11 +255,9 @@ final readonly class PhpOperationRequestEmitter
             }
             $source .= "        return \$values;\n    }";
         }
-        if ($constructor) {
-            uasort($arguments, static fn (array $a, array $b): int => (int) $b['required'] <=> (int) $a['required']);
-            $source .= "\n\n" . PhpDoc::render([], $constructorDocs) . "    public function __construct(" . implode(', ', array_column($arguments, 'code')) . ")\n    {\n"
-                . implode("\n", $assignments) . "\n        \$this->validateLevel('request');\n    }";
-        }
+        uasort($arguments, static fn (array $a, array $b): int => (int) $b['required'] <=> (int) $a['required']);
+        $source .= "\n\n" . PhpDoc::render([], $constructorDocs) . "    public function __construct(" . implode(', ', array_column($arguments, 'code')) . ")\n    {\n"
+            . implode("\n", $assignments) . "\n        \$this->validateLevel('request');\n    }";
         return $source . "\n}\n";
     }
 }

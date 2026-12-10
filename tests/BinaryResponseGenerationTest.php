@@ -20,7 +20,7 @@ final class BinaryResponseGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -40,12 +40,12 @@ final class BinaryResponseGenerationTest extends TestCase
         $files = self::files($document);
         $document['openapi'] = '3.0.3';
         self::assertSame($files, self::files($document));
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads', separateInputs: false))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\DownloadSdk', 'example/downloads'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
         self::assertStringContainsString('): \\Psr\\Http\\Message\\ResponseInterface', $files['src/Resources/Download.php']);
         self::assertStringNotContainsString('Responses/', implode('\n', array_keys($files)));
     }
-    public function testGetPostParamsPreserveQueryHeadersAndJsonBodyWithBinaryResponses(): void
+    public function testQueryHeadersAndJsonBodyTravelWithBinaryResponses(): void
     {
         $http = new class implements ClientInterface {
             public array $requests = [];
@@ -58,10 +58,10 @@ final class BinaryResponseGenerationTest extends TestCase
         $config = new \Example\DownloadSdk\Configuration();
         $config->httpClient = $http;
         \Example\DownloadSdk\Client::configure($config);
-        $response = \Example\DownloadSdk\Download::get(new \Example\DownloadSdk\GetParams\Download((object) ['body' => 'get body', 'X-Trace' => 'get trace']));
+        $response = \Example\DownloadSdk\Download::get(new \Example\DownloadSdk\Params\Query\Download\Get(body: 'get body'), new \Example\DownloadSdk\Headers\Download\Get(XTrace: 'get trace'));
         self::assertSame(206, $response->getStatusCode());
         self::assertSame("\x00\xff\r\n", $response->getBody()->getContents());
-        $params = new \Example\DownloadSdk\PostParams\Download((object) ['queryBody' => 'post query', 'X-Trace' => 'post trace', 'body' => (object) ['name' => 'export']]);
+        $export = new \Example\DownloadSdk\DTOs\Export((object) ['name' => 'export']);
         // POST declares 200, so use an independent PSR client with that status.
         $postHttp = new class($http) implements ClientInterface {
             public function __construct(private ClientInterface $http) {}
@@ -69,7 +69,7 @@ final class BinaryResponseGenerationTest extends TestCase
         };
         $client = \Example\DownloadSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $postHttp));
         $resource = $client->resource(\Example\DownloadSdk\Resources\Download::class);
-        $post = $resource->post($params);
+        $post = $resource->post($export, new \Example\DownloadSdk\Params\Query\Download\Post(body: 'post query'), new \Example\DownloadSdk\Headers\Download\Post(XTrace: 'post trace'));
         self::assertSame('attachment; filename="file.bin"', $post->getHeaderLine('Content-Disposition'));
         self::assertSame('body=get%20body', $http->requests[0]->getUri()->getQuery());
         self::assertSame('', (string) $http->requests[0]->getBody());
@@ -78,7 +78,7 @@ final class BinaryResponseGenerationTest extends TestCase
         self::assertSame('application/json', $http->requests[1]->getHeaderLine('Content-Type'));
         self::assertSame('post trace', $http->requests[1]->getHeaderLine('X-Trace'));
         self::assertSame('application/octet-stream', $http->requests[1]->getHeaderLine('Accept'));
-        try { $params->body->name = ''; self::fail('Invalid mutation accepted.'); }
+        try { $export->name = ''; self::fail('Invalid mutation accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(2, $http->requests); }
     }
     public function testEmptySuccessAndTypedErrorRemainDistinct(): void

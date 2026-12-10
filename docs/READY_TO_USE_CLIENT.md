@@ -1,6 +1,6 @@
 # Configuring a generated PHP SDK
 
-The generator emits instantiable typed DTOs, typed inputs and responses, and two ways of calling HTTP operations. Both use the same shared transport, serialization, validation, security and middleware implementation from `sdk-generator/sdk-runtime`: `^2.1.0` by default, or `^2.0.0` when generating with `--legacy-inputs`.
+The generator emits instantiable typed DTOs, typed inputs and responses, and two ways of calling HTTP operations. Both use the same shared transport, serialization, validation, security and middleware implementation from `sdk-generator/sdk-runtime`.
 
 ## Static operations — one current connection per PHP execution context
 

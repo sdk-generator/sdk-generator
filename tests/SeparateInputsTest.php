@@ -17,14 +17,12 @@ final class SeparateInputsTest extends TestCase
         return (new PhpExecutableEmitter('SeparateSdk', 'example/separate'))->emit($contract);
     }
 
-    public function testLegacyOptionalNullableBodyProducesALoadableParameterClass(): void
+    public function testOptionalNullableBodyTellsNullFromAbsence(): void
     {
-        $contract = (new SpecificationNormalizer())->fromJson((string) file_get_contents(__DIR__ . '/fixtures/separate-inputs-openapi31.json'));
-        $files = (new PhpExecutableEmitter('LegacyNullableSdk', 'example/legacy-nullable', separateInputs: false))->emit($contract);
-        eval(substr($files['src/PostParams/Things/ByQuery.php'], strlen('<?php')));
-        $params = new \LegacyNullableSdk\PostParams\Things\ByQuery((object) ['on-behalf-of' => 'subuser', 'body' => null]);
-        self::assertNull($params->body);
-        self::assertSame('?string', (string) (new \ReflectionProperty($params, 'body'))->getType());
+        self::assertStringContainsString(
+            'string|null|\\SDKGenerator\\Runtime\\Omitted $body = \\SDKGenerator\\Runtime\\Omitted::Value,',
+            $this->files()['src/Resources/Things.php'],
+        );
     }
 
     public function testSeparateInputsDescribeTheNewPublicApi(): void
@@ -107,12 +105,9 @@ final class SeparateInputsTest extends TestCase
         self::assertStringContainsString('): \stdClass', $files['src/Resources/Json.php']);
         self::assertStringNotContainsString('$body', $files['src/Resources/Referenced.php']);
 
-        $legacy = (new PhpExecutableEmitter('LegacyEmptyFormSdk', 'example/legacy-empty-forms', separateInputs: false))->emit($contract);
-        self::assertStringNotContainsString('requestMediaType', $legacy['src/Resources/Widgets.php']);
-
-        $autoload = static function (string $class) use ($files, $legacy): void {
+        $autoload = static function (string $class) use ($files): void {
             [$namespace, $relative] = array_pad(explode('\\', $class, 2), 2, '');
-            $package = match ($namespace) { 'EmptyFormSdk' => $files, 'LegacyEmptyFormSdk' => $legacy, default => [] };
+            $package = $namespace === 'EmptyFormSdk' ? $files : [];
             $path = 'src/' . str_replace('\\', '/', $relative) . '.php';
             if (isset($package[$path])) { eval(substr($package[$path], strlen('<?php'))); }
         };
@@ -168,18 +163,6 @@ final class SeparateInputsTest extends TestCase
             } catch (\SDKGenerator\Runtime\ApiException $error) {
                 self::assertInstanceOf(\stdClass::class, $error->payload);
             }
-
-            $configuration = new \LegacyEmptyFormSdk\Configuration();
-            $configuration->transport = $transport;
-            \LegacyEmptyFormSdk\Client::configure($configuration);
-            $transport->status = 200;
-            self::assertInstanceOf(\stdClass::class, \LegacyEmptyFormSdk\Json::post(
-                new \LegacyEmptyFormSdk\PostParams\Json((object) ['body' => $value, 'filter' => $value]),
-            ));
-            self::assertSame($transport->calls[4], $transport->calls[6]);
-            $transport->status = 204;
-            \LegacyEmptyFormSdk\Required::post(new \LegacyEmptyFormSdk\PostParams\Required((object) ['body' => $value]));
-            self::assertSame($transport->calls[3], $transport->calls[7]);
         } finally {
             spl_autoload_unregister($autoload);
         }

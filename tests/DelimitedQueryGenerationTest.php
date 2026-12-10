@@ -31,12 +31,12 @@ final class DelimitedQueryGenerationTest extends TestCase
     private static function files(array $document, string $namespace = 'Example\\DelimitedQuery'): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter($namespace, 'example/delimited-query', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter($namespace, 'example/delimited-query'))->emit($contract);
     }
 
     private static function load(array $files): void
     {
-        foreach (['src/Client.php', 'src/GetParams/Items.php', 'src/Resources/Items.php'] as $path) {
+        foreach (['src/Client.php', 'src/Params/Query/Items/Get.php', 'src/Resources/Items.php'] as $path) {
             eval(substr($files[$path], strlen('<?php')));
         }
     }
@@ -69,7 +69,7 @@ final class DelimitedQueryGenerationTest extends TestCase
 
     public function testGeneratedOperationAndPsr18SendLegalEncodedSeparators(): void
     {
-        $params = new \Example\DelimitedQuery\GetParams\Items((object) [
+        $params = new \Example\DelimitedQuery\Params\Query\Items\Get(...[
             'ids' => [1, 2], 'codes' => ['a,b', 'ñ+&', '%7C'], 'flags' => [true, false], 'weights' => [0.5, 2], 'q' => 'a b|c',
         ]);
         $expected = 'https://api.example.test/v1/items?codes=a%2Cb%7C%C3%B1%2B%26%7C%257C&flags=true%20false&ids=1%202&q=a%20b%7Cc&weights=0.5%7C2';
@@ -90,8 +90,8 @@ final class DelimitedQueryGenerationTest extends TestCase
         $transport = new DelimitedQueryTransport();
         $client = \Example\DelimitedQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $resource = $client->resource(\Example\DelimitedQuery\Resources\Items::class);
-        $resource->get(new \Example\DelimitedQuery\GetParams\Items((object) ['ids' => [1], 'codes' => [], 'q' => null]));
-        $resource->get(new \Example\DelimitedQuery\GetParams\Items((object) ['ids' => [1], 'codes' => ['', 'x'], 'flags' => null]));
+        $resource->get(new \Example\DelimitedQuery\Params\Query\Items\Get(...['ids' => [1], 'codes' => [], 'q' => null]));
+        $resource->get(new \Example\DelimitedQuery\Params\Query\Items\Get(...['ids' => [1], 'codes' => ['', 'x'], 'flags' => null]));
         self::assertSame(['https://api.example.test/v1/items?ids=1', 'https://api.example.test/v1/items?codes=%7Cx&ids=1'], $transport->urls);
     }
 
@@ -100,7 +100,7 @@ final class DelimitedQueryGenerationTest extends TestCase
         $transport = new DelimitedQueryTransport();
         $client = \Example\DelimitedQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $resource = $client->resource(\Example\DelimitedQuery\Resources\Items::class);
-        $params = new \Example\DelimitedQuery\GetParams\Items((object) ['ids' => [1], 'codes' => ['a']]);
+        $params = new \Example\DelimitedQuery\Params\Query\Items\Get(...['ids' => [1], 'codes' => ['a']]);
         foreach (['a|b', 'x|'] as $value) {
             $params->codes[0] = $value;
             try {
@@ -142,7 +142,7 @@ final class DelimitedQueryGenerationTest extends TestCase
         $transport = new DelimitedQueryTransport();
         $client = \Example\TabQuery\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $resource = $client->resource(\Example\TabQuery\Resources\Items::class);
-        $params = new \Example\TabQuery\GetParams\Items((object) ['ids' => [1], 'codes' => ['a b|c', 'ñ']]);
+        $params = new \Example\TabQuery\Params\Query\Items\Get(...['ids' => [1], 'codes' => ['a b|c', 'ñ']]);
         $resource->get($params);
         self::assertSame(['https://api.example.test/v1/items?codes=a%20b%7Cc%09%C3%B1&ids=1'], $transport->urls);
         $params->codes[] = "a\tb";

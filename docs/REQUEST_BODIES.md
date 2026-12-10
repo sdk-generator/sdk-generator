@@ -1,7 +1,5 @@
 # JSON request bodies — v0.35.0
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 JSON bodies may be DTOs, maps, typed collections, native arrays, primitive values
 or null. Local named array schemas and their alias chains reuse the same array
@@ -10,8 +8,7 @@ PHP signatures. Existing forms and multipart retain their supported DTO shapes.
 
 Body presence is independent of its value. For an optional direct body, calling
 `post()` omits the body and Content-Type; `post(null)` sends JSON `null` only if
-the schema permits it. In a combined PostParams/GetParams DTO, an uninitialized
-`body` property is absent and an initialized null is explicitly present. Required
+the schema permits it. Required
 body, nullability, constraints and nested mutations are checked before transport.
 Static facades retain the same distinction.
 
@@ -21,10 +18,9 @@ serialization filters readOnly fields and retains JSON names through the existin
 Serializer, DTO, Map and TypedArray runtime classes. Declared JSON and +json media
 types are retained; all HTTP execution still uses the shared Guzzle/PSR transport.
 
-The runtime adds one protected native-body entry point while retaining the
-existing executeOperation/executeArguments signatures. New requestBody operation
-metadata is optional and appended to the constructor; previously emitted SDKs
-continue to use their established DTO executor contract.
+The generated method passes the body to `executeInputs(..., body: $body)`; a body
+the caller left out stays `Omitted::Value` and is not sent. The `requestBody`
+operation metadata describes its media type and rules.
 
 Stable dependency: `sdk-generator/sdk-runtime ^0.28.0`. This does not add text/binary
 request bodies, negotiation among incompatible request representations, arbitrary

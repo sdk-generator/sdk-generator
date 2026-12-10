@@ -31,13 +31,13 @@ final class QueryArrayGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\QueryLists', 'example/query-lists', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\QueryLists', 'example/query-lists'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
     {
         $files = self::files(self::document());
-        foreach (['src/Client.php', 'src/GetParams/Items.php', 'src/Resources/Items.php'] as $path) {
+        foreach (['src/Client.php', 'src/Params/Query/Items/Get.php', 'src/Resources/Items.php'] as $path) {
             eval(substr($files[$path], strlen('<?php')));
         }
     }
@@ -46,8 +46,8 @@ final class QueryArrayGenerationTest extends TestCase
     {
         $openapi = self::files(self::document());
         self::assertSame($openapi, self::files(self::document('query-arrays-swagger2.json')));
-        self::assertStringContainsString('public array $ids;', $openapi['src/GetParams/Items.php']);
-        self::assertStringContainsString('@var list<int>', $openapi['src/GetParams/Items.php']);
+        self::assertStringContainsString('public array $ids;', $openapi['src/Params/Query/Items/Get.php']);
+        self::assertStringContainsString('@var list<int>', $openapi['src/Params/Query/Items/Get.php']);
         self::assertSame([], array_values(array_filter(array_keys($openapi), static fn ($path): bool => str_starts_with($path, 'src/Collections/'))));
         $source = json_encode(self::document(), JSON_THROW_ON_ERROR);
         self::assertTrue((new DocumentInspector())->inspect($source)['strictlyAccepted']);
@@ -58,7 +58,7 @@ final class QueryArrayGenerationTest extends TestCase
     {
         $transport = new QueryProbeTransport();
         $client = \Example\QueryLists\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $params = new \Example\QueryLists\GetParams\Items((object) [
+        $params = new \Example\QueryLists\Params\Query\Items\Get(...[
             'ids' => [1, 2], 'codes' => ['a,b', 'x y'], 'flags' => [true, false], 'weights' => [0.5, 2], 'q' => 'ñ &+',
         ]);
         $client->resource(\Example\QueryLists\Resources\Items::class)->get($params);
@@ -69,7 +69,7 @@ final class QueryArrayGenerationTest extends TestCase
     {
         $transport = new QueryProbeTransport();
         $client = \Example\QueryLists\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\GetParams\Items((object) [
+        $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\Params\Query\Items\Get(...[
             'ids' => [1], 'codes' => [], 'flags' => null, 'q' => '',
         ]));
         self::assertSame('https://api.example.test/v1/items?ids=1&q=', $transport->urls[0]);
@@ -81,7 +81,7 @@ final class QueryArrayGenerationTest extends TestCase
         $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(204)]));
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\QueryLists\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
-        $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\GetParams\Items((object) ['ids' => [1, 2], 'codes' => ['a,b', 'x y']]));
+        $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\Params\Query\Items\Get(...['ids' => [1, 2], 'codes' => ['a,b', 'x y']]));
         self::assertSame('https://api.example.test/v1/items?codes=a%2Cb,x%20y&ids=1&ids=2', (string) $history[0]['request']->getUri());
     }
 
@@ -93,13 +93,13 @@ final class QueryArrayGenerationTest extends TestCase
             ['ids' => [1], 'codes' => ['invalid']], ['ids' => [1], 'flags' => ['false']],
             ['ids' => [1], 'weights' => [-1]]] as $data) {
             try {
-                $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\GetParams\Items((object) $data));
+                $client->resource(\Example\QueryLists\Resources\Items::class)->get(new \Example\QueryLists\Params\Query\Items\Get(...$data));
                 self::fail('Invalid query list accepted.');
             } catch (\UnexpectedValueException) {
                 self::assertSame([], $transport->urls);
             }
         }
-        $params = new \Example\QueryLists\GetParams\Items((object) ['ids' => [1]]);
+        $params = new \Example\QueryLists\Params\Query\Items\Get(...['ids' => [1]]);
         // A list has no hook and a call only serializes: an item added afterwards is sent as it is.
         $params->ids[] = 'wrong';
         $client->resource(\Example\QueryLists\Resources\Items::class)->get($params);
@@ -134,8 +134,8 @@ final class QueryArrayGenerationTest extends TestCase
         $schema = $document['paths']['/items']['get']['parameters'][0]['schema'];
         $document['paths']['/items']['get']['parameters'][0]['schema'] = ['anyOf' => [$schema, ['type' => 'null']]];
         $files = self::files($document);
-        self::assertStringContainsString('public ?array $ids;', $files['src/GetParams/Items.php']);
-        self::assertStringContainsString("'maxItems' => 3", $files['src/GetParams/Items.php']);
-        self::assertStringContainsString("'minimum' => 1", $files['src/GetParams/Items.php']);
+        self::assertStringContainsString('public ?array $ids;', $files['src/Params/Query/Items/Get.php']);
+        self::assertStringContainsString("'maxItems' => 3", $files['src/Params/Query/Items/Get.php']);
+        self::assertStringContainsString("'minimum' => 1", $files['src/Params/Query/Items/Get.php']);
     }
 }

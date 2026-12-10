@@ -235,9 +235,8 @@ unconstrained extra properties, ambiguous bracketed/empty names and other
 locations/styles remain unsupported. Runtime also rejects collisions between
 expanded deep keys and explicit query parameters before sending.
 
-Generated query groups (legacy GetParams/PostParams with `--legacy-inputs`) use typed query DTOs/Maps; query objects may
-coexist with a JSON body. A query named body has a distinct operation field;
-actual bodies are marked explicitly. Forms and multipart remain pending.
+Generated query groups (`Params\Query\<route>\<Verb>`) use typed query DTOs/Maps; query objects may
+coexist with a JSON body. A query parameter named `body` stays in the query class; the request body is always the `$body` argument. Forms and multipart remain pending.
 See [query objects](QUERY_OBJECTS.md).
 
 ## URL-encoded form requests (v0.12.0 / runtime v0.9.0)

@@ -19,13 +19,16 @@ $http = empty($argv[2]) ? new class () implements \Psr\Http\Client\ClientInterfa
     }
 } : null;
 $r = \Example\PathSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make(empty($argv[2]) ? 'https://api.example.test/v1' : $argv[2], httpClient:$http))->resource(\Example\PathSdk\Resources\Items\ByCode\ByIds::class);
-$p = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector((object) ['code' => 'x/y','ids' => ['a,b','ñ'],'selector' => (object)['active' => false,'code' => 'a/b','count' => 0]]);
-$get = new \Example\PathSdk\GetParams\Items\ByCode\ByIds\BySelector((object)['body' => 'query body','ids' => [2,3],'X-Trace' => 'trace']);
-$post = new \Example\PathSdk\PostParams\Items\ByCode\ByIds\BySelector((object)['queryBody' => 'query body','ids' => [2,3],'X-Trace' => 'trace','body' => (object)['name' => 'body name']]);
+$p = new \Example\PathSdk\PathParams\Items\ByCode\ByIds\BySelector(code: 'x/y', ids: ['a,b','ñ'], selector: new \Example\PathSdk\DTOs\Selector((object)['active' => false,'code' => 'a/b','count' => 0]));
+$get = new \Example\PathSdk\Params\Query\Items\ByCode\ByIds\BySelector\Get(body: 'query body', ids: [2,3]);
+$getHeaders = new \Example\PathSdk\Headers\Items\ByCode\ByIds\BySelector\Get(XTrace: 'trace');
+$form = new \Example\PathSdk\DTOs\Form((object)['name' => 'body name']);
+$post = new \Example\PathSdk\Params\Query\Items\ByCode\ByIds\BySelector\Post(body: 'query body', ids: [2,3]);
+$postHeaders = new \Example\PathSdk\Headers\Items\ByCode\ByIds\BySelector\Post(XTrace: 'trace');
 foreach (['x/y',''] as $code) {
     $p->code = $code;
-    $r->getBySelector($p, $get);
-    $r->postBySelector($p, $post);
+    $r->getBySelector($p, $get, $getHeaders);
+    $r->postBySelector($p, $form, $post, $postHeaders);
 }
 if ($http !== null && $http->calls !== 4) {
     throw new RuntimeException('Invalid mutation reached HTTP.');

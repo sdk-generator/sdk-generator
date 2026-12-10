@@ -20,12 +20,12 @@ final class StaticFacadeGenerationTest extends TestCase
     {
         $source = (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter('Example\\StaticFacadeSdk', 'example/static-facade-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\StaticFacadeSdk', 'example/static-facade-sdk'))->emit($contract);
         foreach ([
             'src/Enums/RoleEnum.php',
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php', 'src/DTOs/User.php',
-            'src/GetParams/Users/ById.php',
+            'src/Params/Query/Users/ById/Get.php',
             'src/Client.php', 'src/Configuration.php', 'src/ExampleAccountsSDK.php',
             'src/Resources/Users.php', 'src/Users.php',
         ] as $path) {
@@ -75,7 +75,7 @@ final class StaticFacadeGenerationTest extends TestCase
         };
         \Example\StaticFacadeSdk\ExampleAccountsSDK::configure($config);
         $first = \Example\StaticFacadeSdk\Client::current();
-        $params = new \Example\StaticFacadeSdk\GetParams\Users\ById((object) ['verbose' => false]);
+        $params = new \Example\StaticFacadeSdk\Params\Query\Users\ById\Get(verbose: false);
         $user = \Example\StaticFacadeSdk\Users::getById(88, $params);
         self::assertSame('Ada', $user->name);
         self::assertSame('Madrid', $user->profile->city);

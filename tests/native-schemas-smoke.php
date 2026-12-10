@@ -17,10 +17,12 @@ try {
     if ($client->resource(\Example\NativeSdk\Resources\Value::class)->get() !== false || $client->resource(\Example\NativeSdk\Resources\Any::class)->get()->nested !== [1, null]) { throw new RuntimeException('Native JSON kinds changed.'); }
     $client->resource(\Example\NativeSdk\Resources\NeverResource::class)->get(); // a schema nothing satisfies is not applied to an answer: it is trusted
     if ($client->resource(\Example\NativeSdk\Resources\Items::class)->get() !== [1, 'x', null]) { throw new RuntimeException('Native array items changed.'); }
-    $params = new \Example\NativeSdk\GetParams\Param\ById((object) ['value' => false, 'json' => 1.0, 'plain' => 'hello', 'X-Alias' => 'ab', 'session' => 'ab']);
+    $params = new \Example\NativeSdk\Params\Query\Param\ById\Get(value: false, json: 1, plain: 'hello');
+    $headers = new \Example\NativeSdk\Headers\Param\ById\Get(XAlias: 'ab');
+    $cookies = new \Example\NativeSdk\Params\Cookie\Param\ById\Get(session: 'ab');
     $parameter = $client->resource(\Example\NativeSdk\Resources\Param::class);
-    if ($parameter->getById(1, $params) !== 'result') { throw new RuntimeException('Wrong parameter response.'); }
-    $params->value = null; $parameter->getById(1, $params);
+    if ($parameter->getById(1, $params, $headers, $cookies) !== 'result') { throw new RuntimeException('Wrong parameter response.'); }
+    $params->value = null; $parameter->getById(1, $params, $headers, $cookies);
     try { $record->rejected = null; $native->post($record); throw new RuntimeException('False property mutation reached HTTP.'); } catch (UnexpectedValueException) {}
     $record->items[] = false; // a property with a hook cannot be unset (PHP 8.4), so `rejected` is left as it was
     try { $record->validateForRequest(); throw new RuntimeException('Invalid array mutation reached HTTP.'); } catch (UnexpectedValueException) {}

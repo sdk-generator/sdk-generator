@@ -25,7 +25,6 @@ final class PhpContractEmitter
     /** Namespace of the shared runtime that generated SDKs build on. */
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
     public const RUNTIME_CONSTRAINT = '^2.1.0';
-    public const LEGACY_RUNTIME_CONSTRAINT = '^2.0.0';
     /** Generated collections extend typed-array's classes directly, so the SDK requires it itself. */
     public const TYPED_ARRAY_CONSTRAINT = '^1.5.0';
     public const NATIVE_OBJECT = '\\stdClass';
@@ -38,8 +37,6 @@ final class PhpContractEmitter
     private array $flattened = [];
     /** @var array<string, array{type:?string,nullable:bool,schemaNullable:bool,noContentAllowed:bool,rules?:array<string,mixed>,byStatus?:array<int|string,array{type:?string,schemaNullable:bool,rules?:array<string,mixed>}>}> */
     private array $operationSuccessTypes = [];
-    /** @var array<string, array<string, ?string>> */
-    private array $operationErrorTypes = [];
     /** @var array<string,array<int|string,array{type:?string,schemaNullable:bool,rules?:array<string,mixed>,mediaType?:string}>> */
     private array $operationErrorResponses = [];
     /** @var array<string,int> "status|shape" => how many operations declare exactly that inline error body. */
@@ -122,7 +119,6 @@ final class PhpContractEmitter
         private readonly string $namespace = 'Generated\\Sdk',
         private readonly string $packageName = 'example/generated-sdk',
         private readonly bool $unionSchemas = false,
-        private readonly bool $separateInputs = true,
     ) {
         $this->policy = new \SDKGenerator\Generator\Parsing\RepairPolicy(false);
         foreach (explode('\\', $this->namespace) as $component) {
@@ -145,7 +141,6 @@ final class PhpContractEmitter
         $this->modelNames = new PhpModelNameResolver($this->namespace, $contract->models, $roles, $this->policy->enabled());
         $this->modelDefinitions = [];
         $this->operationSuccessTypes = [];
-        $this->operationErrorTypes = [];
         $this->operationErrorResponses = [];
         $this->errorShapeUses = [];
         $this->sharedErrorTypes = [];
@@ -233,15 +228,12 @@ final class PhpContractEmitter
             }
         }
 
-        $files['src/Api/Operations.php'] = $this->renderOperations($contract, $files);
-        $files = array_replace($files,
-            (new PhpOperationRequestEmitter($this->namespace, $this->modelNames, $this->operationBodyTypes, new ParameterTypes($this->operationParameterTypes, $this->operationParameterEnums)))->emit($contract));
-        $files['src/Api/OperationCatalog.php'] = $this->renderCatalog($contract);
+        $this->prepareOperations($contract, $files);
         $manifest = [
             'name' => $this->packageName,
             'description' => 'Contract-generated PHP SDK built on the shared sdk-generator/sdk-runtime.',
             'type' => 'library',
-            'require' => ['sdk-generator/sdk-runtime' => $this->separateInputs ? self::RUNTIME_CONSTRAINT : self::LEGACY_RUNTIME_CONSTRAINT, 'sdk-generator/typed-array' => self::TYPED_ARRAY_CONSTRAINT, 'php' => '^8.4'],
+            'require' => ['sdk-generator/sdk-runtime' => self::RUNTIME_CONSTRAINT, 'sdk-generator/typed-array' => self::TYPED_ARRAY_CONSTRAINT, 'php' => '^8.4'],
             'autoload' => ['psr-4' => [$this->namespace . '\\' => 'src/']],
         ];
         $files['composer.json'] = json_encode(
@@ -287,12 +279,6 @@ final class PhpContractEmitter
     public function operationSuccessTypes(): array
     {
         return $this->operationSuccessTypes;
-    }
-
-    /** @return array<string, array<string, ?string>> */
-    public function operationErrorTypes(): array
-    {
-        return $this->operationErrorTypes;
     }
 
     /** @return array<string,array<int|string,array{type:?string,schemaNullable:bool,rules?:array<string,mixed>,mediaType?:string}>> */
@@ -1013,10 +999,8 @@ final class PhpContractEmitter
             }
             $fallback = $this->unionFallback($schema, $selector, $unionMapping !== null, $fqcn);
             $source .= '    protected const array SELECTOR = ' . PhpLiteral::export($selector) . ";\n";
-            if ($this->separateInputs) {
-                $map = self::objectTagMap($selector, $branchTypes);
-                if ($map !== []) { $source .= '    protected const array MAP = ' . PhpLiteral::export($map) . ";\n"; }
-            }
+            $map = self::objectTagMap($selector, $branchTypes);
+            if ($map !== []) { $source .= '    protected const array MAP = ' . PhpLiteral::export($map) . ";\n"; }
 
             if ($fallback !== null) {
                 $source .= '    protected const string FALLBACK = ' . $fallback . "::class;\n";
@@ -2229,9 +2213,14 @@ final class PhpContractEmitter
         return "/**\n" . implode("\n", $safe) . "\n */\n";
     }
 
-    private function renderOperations(ApiContract $contract, array &$files): string
+    /**
+     * Checks each operation and records what its resource method needs: the types of its parameters, body and responses
+     * (classes it adds to $files), and the metadata of its error responses.
+     *
+     * @param array<string,string> $files
+     */
+    private function prepareOperations(ApiContract $contract, array &$files): void
     {
-        $methods = [];
         $seen = [];
         foreach ($contract->operations as $operation) {
             if (in_array($operation->requestBody?->mediaType, [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true)
@@ -2315,40 +2304,9 @@ final class PhpContractEmitter
                 throw new InvalidArgumentException("Duplicate PHP operation name: $operation->operationId");
             }
             $seen[strtolower($methodName)] = true;
-            $methodArgs = [];
-            if ($operation->parameters !== []) {
-                // Keep URL/header fields together in a discoverable typed
-                // Request instead of several unrelated scalar arguments.
-                $methodArgs[] = [
-                    'request',
-                    (new PhpOperationRequestEmitter($this->namespace))->fqcn($operation),
-                    true,
-                ];
-            } elseif ($operation->requestBody !== null) {
-                // A body-only model already extends Core\Request.
-                $methodArgs[] = [
-                    'body',
-                    $this->operationBodyTypes[$operation->operationId],
-                    $operation->requestBody->required,
-                ];
-            }
-            $args = [];
-            $seenArgs = [];
-            // Required arguments first, preserving order within each category.
-            usort($methodArgs, static fn (array $a, array $b): int => (int) $b[2] <=> (int) $a[2]);
-            foreach ($methodArgs as [$argName, $argType, $required]) {
-                $key = strtolower($argName);
-                if (isset($seenArgs[$key])) {
-                    throw new InvalidArgumentException("Duplicate operation parameter $argName in $operation->operationId");
-                }
-                $seenArgs[$key] = true;
-                $args[] = PhpParameterTypeResolver::nullableType($argType, !$required)
-                    . ' $' . $argName . ($required ? '' : ' = null');
-            }
-            $return = $this->successResponseType($operation, $files);
+            $this->successResponseType($operation, $files);
             foreach ($operation->responses as $response) {
                 if (preg_match('/^2(?:[0-9]{2}|XX)$/', $response->status) === 1) { continue; }
-                $this->operationErrorTypes[$operation->operationId][$response->status] = null;
                 if ($response->schema === null) {
                     $this->operationErrorResponses[$operation->operationId][$response->status] = ['type' => null, 'schemaNullable' => false];
                     continue;
@@ -2360,14 +2318,8 @@ final class PhpContractEmitter
                     $type = 'string';
                 } elseif ($schema->kind === SchemaKind::Reference) {
                     $type = $this->reference($schema);
-                    if ($type !== self::NATIVE_OBJECT && ($resolved->kind === SchemaKind::AllOf || ($resolved->kind === SchemaKind::Object && $resolved->properties !== []))) {
-                        $this->operationErrorTypes[$operation->operationId][$response->status] = $type;
-                    }
                 } elseif (($schema->kind === SchemaKind::Object && !($schema->properties === [] && $this->hasOpenAdditionalProperties($schema))) || $schema->kind === SchemaKind::AllOf) {
                     $type = $response->status === 'default' ? $this->responseSchemaType($schema, $hint, $files) : $this->errorModelType($response->status, $schema, $hint, $files);
-                    if ($type !== self::NATIVE_OBJECT) {
-                        $this->operationErrorTypes[$operation->operationId][$response->status] = $type;
-                    }
                 } else { $type = $this->responseSchemaType($schema, $hint, $files); }
                 $rules = $resolved->validation;
                 if ($resolved->pattern !== null) { $rules['pattern'] = $resolved->pattern; }
@@ -2377,14 +2329,7 @@ final class PhpContractEmitter
                 if ($response->mediaType !== null && \SDKGenerator\Generator\Parsing\RawMediaSupport::rawMedia($response->mediaType)) { $entry['encoding'] = $this->binaryResponse($response) ? 'binary' : 'text'; }
                 $this->operationErrorResponses[$operation->operationId][$response->status] = $entry;
             }
-            $returnDoc = ltrim($return, '?') === 'array' ? '    /** @return list<mixed>' . (str_starts_with($return, '?') ? '|null' : '') . " */\n" : '';
-            $methods[] = $returnDoc . '    public function ' . $methodName
-                . '(' . implode(', ', $args) . '): ' . $return . ';';
         }
-        return $this->header($this->namespace . '\\Api')
-            . "/** Typed operation signatures; runtime/transport implementation follows separately. */\n"
-            . "interface Operations\n{\n"
-            . implode("\n", $methods) . "\n}\n";
     }
 
     /** @param array<string,string> $files */
@@ -2425,12 +2370,10 @@ final class PhpContractEmitter
             $body->schema,
             implode('.', [...$segments, $verb]),
             $files,
-            $this->separateInputs
-                ? ($body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA ? 'FormBody' : 'DTO')
-                : 'Request',
+            $body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA ? 'FormBody' : 'DTO',
             $verb,
         );
-        if ($type !== self::NATIVE_OBJECT && $this->separateInputs && $body->mediaType === FormSupport::MEDIA) {
+        if ($type !== self::NATIVE_OBJECT && $body->mediaType === FormSupport::MEDIA) {
             $path = 'src/' . str_replace('\\', '/', substr(ltrim($type, '\\'), strlen($this->namespace) + 1)) . '.php';
             $formats = \SDKGenerator\Generator\Parsing\FormSupport::formats($body, array_values($this->modelDefinitions));
             if ($formats === null) { throw new InvalidArgumentException("Unsupported form body schema or encoding at $operation->operationId."); }
@@ -2711,32 +2654,6 @@ final class PhpContractEmitter
             ? ucfirst(strtolower($status))
             : 'Status' . preg_replace('/[^A-Za-z0-9]/', '', $status);
         return implode('.', ['Errors', ...$segments, $verb . $statusName]);
-    }
-
-    private function renderCatalog(ApiContract $contract): string
-    {
-        $routes = [];
-        foreach ($contract->operations as $operation) {
-            $routes[$operation->operationId] = [
-                'method' => $operation->method,
-                'path' => $operation->path,
-                'parameters' => array_map(static fn ($p): array => [
-                    'name' => $p->wireName,
-                    'in' => $p->location,
-                    'required' => $p->required,
-                ], $operation->parameters),
-                'requestMediaType' => $operation->requestBody?->mediaType,
-                'responses' => array_map(static fn ($r): array => [
-                    'status' => $r->status, 'mediaType' => $r->mediaType,
-                ], $operation->responses),
-            ];
-        }
-        ksort($routes);
-        $literal = PhpLiteral::export($routes);
-        return $this->header($this->namespace . '\\Api')
-            . "final class OperationCatalog\n{\n"
-            . "    public const array ROUTES = $literal;\n"
-            . "}\n";
     }
 
     /** `application/vnd.elife.article-poa+json;version=4` is `ArticlePoa`: the subtype without its vendor tree and suffix. */

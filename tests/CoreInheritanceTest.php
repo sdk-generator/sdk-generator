@@ -19,7 +19,7 @@ final class CoreInheritanceTest extends TestCase
         $json = file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         self::assertIsString($json);
         $contract = (new SpecificationNormalizer())->fromJson($json);
-        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -30,7 +30,7 @@ final class CoreInheritanceTest extends TestCase
 
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
-            'src/DTOs/User.php', 'src/GetParams/Users/ById.php',
+            'src/DTOs/User.php', 'src/Params/Query/Users/ById/Get.php',
             'src/Client.php',
             'src/Resources/Users.php',
             
@@ -128,7 +128,7 @@ final class CoreInheritanceTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/typed-collections-openapi31.json');
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk'))->emit($contract);
         foreach ([
             'src/Enums/RolesEnum.php',
             'src/Collections/EntryArray.php',
@@ -161,13 +161,13 @@ final class CoreInheritanceTest extends TestCase
     {
         $method = new \ReflectionMethod(\Example\InheritanceSdk\Resources\Users::class, 'getById');
         $parameters = $method->getParameters();
-        self::assertSame(['id', 'params'], array_map(
+        self::assertSame(['id', 'query'], array_map(
             static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
             $parameters,
         ));
         self::assertSame('int', $parameters[0]->getType()->getName());
-        self::assertSame(\Example\InheritanceSdk\GetParams\Users\ById::class, $parameters[1]->getType()->getName());
-        $verbose = (new \ReflectionClass(\Example\InheritanceSdk\GetParams\Users\ById::class))->getProperty('verbose');
+        self::assertSame(\Example\InheritanceSdk\Params\Query\Users\ById\Get::class, $parameters[1]->getType()->getName());
+        $verbose = (new \ReflectionClass(\Example\InheritanceSdk\Params\Query\Users\ById\Get::class))->getProperty('verbose');
         self::assertSame('bool', $verbose->getType()->getName());
         self::assertTrue($parameters[1]->allowsNull());
         self::assertSame(null, $parameters[1]->getDefaultValue());

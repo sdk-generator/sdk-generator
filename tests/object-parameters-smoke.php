@@ -18,21 +18,24 @@ $http = empty($argv[2]) ? new class implements \Psr\Http\Client\ClientInterface 
     }
 } : null;
 $resource = \Example\ObjectSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make(empty($argv[2]) ? 'https://api.example.test/v1' : $argv[2], httpClient: $http))->resource(\Example\ObjectSdk\Resources\Items::class);
-$path = new \Example\ObjectSdk\PathParams\Items\BySelector((object) ['selector' => (object) ['code' => 'a,b/ñ', 'active' => false, 'count' => 0, 'server-id' => 'hidden,field']]);
-$filter = (object) ['code' => 'safe', 'active' => false, 'count' => 0, 'server-id' => 'hidden,field'];
-$get = new \Example\ObjectSdk\GetParams\Items\BySelector((object) ['X-Filter' => $filter, 'filter' => $filter, 'labels' => (object) ['tag' => 'x y'], 'body' => 'query body']);
-$post = new \Example\ObjectSdk\PostParams\Items\BySelector((object) ['X-Filter' => $filter, 'filter' => $filter, 'labels' => (object) ['tag' => 'x y'], 'queryBody' => 'query body', 'body' => (object) ['name' => 'body name']]);
+$path = new \Example\ObjectSdk\PathParams\Items\BySelector(selector: new \Example\ObjectSdk\DTOs\Selector((object) ['code' => 'a,b/ñ', 'active' => false, 'count' => 0, 'server-id' => 'hidden,field']));
+$filter = static fn (): \Example\ObjectSdk\DTOs\Selector => new \Example\ObjectSdk\DTOs\Selector((object) ['code' => 'safe', 'active' => false, 'count' => 0, 'server-id' => 'hidden,field']);
+$get = new \Example\ObjectSdk\Params\Query\Items\BySelector\Get(filter: $filter(), labels: new \Example\ObjectSdk\DTOs\Items\BySelector\Get\Query\QueryLabelsMap(['tag' => 'x y']), body: 'query body');
+$getHeaders = new \Example\ObjectSdk\Headers\Items\BySelector\Get(XFilter: $filter());
+$form = new \Example\ObjectSdk\DTOs\Form((object) ['name' => 'body name']);
+$post = new \Example\ObjectSdk\Params\Query\Items\BySelector\Post(filter: $filter(), labels: new \Example\ObjectSdk\DTOs\Items\BySelector\Post\Query\QueryLabelsMap(['tag' => 'x y']), body: 'query body');
+$postHeaders = new \Example\ObjectSdk\Headers\Items\BySelector\Post(XFilter: $filter());
 for ($attempt = 0; $attempt < 2; ++$attempt) {
-    $resource->getBySelector($path, $get); $resource->postBySelector($path, $post);
+    $resource->getBySelector($path, $get, $getHeaders); $resource->postBySelector($path, $form, $post, $postHeaders);
 }
-$post->XFilter->code = 'a,b';
-try { $resource->postBySelector($path, $post); throw new RuntimeException('Ambiguous header mutation accepted.'); }
+$postHeaders->XFilter->code = 'a,b';
+try { $resource->postBySelector($path, $form, $post, $postHeaders); throw new RuntimeException('Ambiguous header mutation accepted.'); }
 catch (UnexpectedValueException) {}
-$post->XFilter->code = 'safe';
-try { $path->selector->code = ''; $resource->postBySelector($path, $post); throw new RuntimeException('Invalid nested path mutation accepted.'); }
+$postHeaders->XFilter->code = 'safe';
+try { $path->selector->code = ''; $resource->postBySelector($path, $form, $post, $postHeaders); throw new RuntimeException('Invalid nested path mutation accepted.'); }
 catch (UnexpectedValueException) {}
 $path->selector->code = 'valid'; $post->labels['body'] = 'collision';
-try { $resource->postBySelector($path, $post); throw new RuntimeException('Expanded query collision accepted.'); }
+try { $resource->postBySelector($path, $form, $post, $postHeaders); throw new RuntimeException('Expanded query collision accepted.'); }
 catch (UnexpectedValueException) {}
 if ($http !== null && $http->calls !== 4) { throw new RuntimeException('Invalid mutations reached HTTP.'); }
 echo 'PUBLISHED_OBJECT_PARAMETER_SDK_OK', PHP_EOL;

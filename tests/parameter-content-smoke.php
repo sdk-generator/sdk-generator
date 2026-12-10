@@ -18,20 +18,28 @@ try {
     }
     $client = \Example\ContentSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port, headers: ['Cookie' => 'default=base'], securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => 'token+/=='])));
     $resource = $client->resource(\Example\ContentSdk\Resources\Items\BySelector::class);
-    $path = new \Example\ContentSdk\PathParams\Items\BySelector\ByToken((object) ['selector' => (object) ['code' => 'path/x', 'flag' => false], 'token' => 'a/b%']);
-    $values = ['body' => (object) ['id' => 7, 'name' => 'query/x'], 'records' => [(object) ['id' => 8, 'name' => 'row/x']], 'empty' => [], 'scalar' => '', 'active' => false, 'values' => (object) ['0' => 'zero'], 'plain' => '100% / ñ', 'optional' => null, 'X-JSON' => (object) ['code' => 'header/x', 'flag' => false], 'X-Trace' => 'h,/=x', 'session' => 'a+/b==', 'theme' => 'a/b'];
-    $get = new \Example\ContentSdk\GetParams\Items\BySelector\ByToken((object) $values);
-    $resource->getByToken($path, $get);
-    $values['queryBody'] = $values['body'];
-    $values['body'] = (object) ['id' => 9, 'name' => 'body/x'];
-    $post = new \Example\ContentSdk\PostParams\Items\BySelector\ByToken((object) $values);
-    $resource->postByToken($path, $post);
+    $path = new \Example\ContentSdk\PathParams\Items\BySelector\ByToken(selector: new \Example\ContentSdk\DTOs\Filter((object) ['code' => 'path/x', 'flag' => false]), token: 'a/b%');
+    $query = static fn (string $verb): array => [
+        'body' => new \Example\ContentSdk\DTOs\Payload((object) ['id' => 7, 'name' => 'query/x']),
+        'records' => new \Example\ContentSdk\Collections\PayloadArray([new \Example\ContentSdk\DTOs\Payload((object) ['id' => 8, 'name' => 'row/x'])]),
+        'empty' => new \TypedArray\StringArray([]), 'scalar' => '', 'active' => false, 'plain' => '100% / ñ', 'optional' => null,
+        'values' => new ('Example\\ContentSdk\\DTOs\\Items\\BySelector\\ByToken\\' . $verb . '\\Query\\QueryValuesMap')((object) ['0' => 'zero']), // an array with key 0 would be a list
+    ];
+    $headers = static fn (): array => ['XJSON' => new \Example\ContentSdk\DTOs\Filter((object) ['code' => 'header/x', 'flag' => false]), 'XTrace' => 'h,/=x'];
+    $cookies = ['session' => 'a+/b==', 'theme' => 'a/b'];
+    $resource->getByToken($path, new \Example\ContentSdk\Params\Query\Items\BySelector\ByToken\Get(...$query('Get')),
+        new \Example\ContentSdk\Headers\Items\BySelector\ByToken\Get(...$headers()), new \Example\ContentSdk\Params\Cookie\Items\BySelector\ByToken\Get(...$cookies));
+    $body = new \Example\ContentSdk\DTOs\Payload((object) ['id' => 9, 'name' => 'body/x']);
+    $post = new \Example\ContentSdk\Params\Query\Items\BySelector\ByToken\Post(...$query('Post'));
+    $postHeaders = new \Example\ContentSdk\Headers\Items\BySelector\ByToken\Post(...$headers());
+    $postCookies = new \Example\ContentSdk\Params\Cookie\Items\BySelector\ByToken\Post(...$cookies);
+    $resource->postByToken($path, $body, $post, $postHeaders, $postCookies);
     $client->resource(\Example\ContentSdk\Resources\Scalar::class)->getById('Cat');
     $post->records[] = new \Example\ContentSdk\DTOs\Payload((object) ['id' => 10, 'name' => 'second']);
-    unset($post->records[0]); $resource->postByToken($path, $post);
+    unset($post->records[0]); $resource->postByToken($path, $body, $post, $postHeaders, $postCookies);
     try {
         $post->records[1]->name = '';
-        $resource->postByToken($path, $post);
+        $resource->postByToken($path, $body, $post, $postHeaders, $postCookies);
         throw new RuntimeException('Invalid mutation accepted.');
     } catch (UnexpectedValueException) {
     }

@@ -18,13 +18,15 @@ try {
     }
     $client = \Example\OverrideSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port));
     $resource = $client->resource(\Example\OverrideSdk\Resources\Items::class);
-    $get = new \Example\OverrideSdk\GetParams\Items\ById((object) ['querySelector' => [0], 'selector' => 'hdr', 'body' => 'query body', 'theme' => 'dark']);
-    $resource->getById('a', $get);
-    $post = new \Example\OverrideSdk\PostParams\Items\ById((object) ['querySelector' => 'x/y', 'selector' => 'h', 'queryBody' => 'query body', 'theme' => 'dark', 'body' => (object) ['name' => 'body name']]);
-    $resource->postById('a', $post);
+    // The query and the headers each have their own `selector`: the location of the class tells them apart.
+    $resource->getById('a', new \Example\OverrideSdk\Params\Query\Items\ById\Get(selector: [0], body: 'query body'),
+        new \Example\OverrideSdk\Headers\Items\ById\Get(selector: 'hdr'), new \Example\OverrideSdk\Params\Cookie\Items\ById\Get(theme: 'dark'));
+    $post = new \Example\OverrideSdk\Params\Query\Items\ById\Post(selector: 'x/y', body: 'query body');
+    $resource->postById('a', new \Example\OverrideSdk\DTOs\Form((object) ['name' => 'body name']), $post,
+        new \Example\OverrideSdk\Headers\Items\ById\Post(selector: 'h'), new \Example\OverrideSdk\Params\Cookie\Items\ById\Post(theme: 'dark'));
     // A list has no hook and a call only serializes; a scalar parameter checks its rule where it is assigned.
     try {
-        $post->querySelector = '';
+        $post->selector = '';
         throw new RuntimeException('Invalid POST mutation accepted.');
     } catch (UnexpectedValueException) {
     }

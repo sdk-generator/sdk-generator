@@ -31,7 +31,7 @@ final class FormGenerationTest extends TestCase
     private static function files(array $document, string $namespace = 'Example\\Forms'): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter($namespace, 'example/forms', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter($namespace, 'example/forms'))->emit($contract);
     }
 
     private static function load(array $files): void
@@ -57,40 +57,38 @@ final class FormGenerationTest extends TestCase
         $document = self::document();
         $expected = self::files($document);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Forms', 'example/forms', separateInputs: false))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\Forms', 'example/forms'))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];
         }
         self::assertSame($expected, self::files($document));
-        self::assertArrayNotHasKey('src/PostParams/BodyOnly.php', $expected);
+        self::assertArrayNotHasKey('src/Params/Query/BodyOnly/Post.php', $expected);
         self::assertTrue((new DocumentInspector())->inspect(json_encode($document, JSON_THROW_ON_ERROR))['strictlyAccepted']);
     }
 
-    public function testGetParamsRemainQueryAndDoNotBecomeFormFields(): void
+    public function testGetQueryDoesNotBecomeFormFields(): void
     {
         $transport = new FormGenerationTransport();
         $client = \Example\Forms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $client->resource(\Example\Forms\Resources\Items::class)->get(new \Example\Forms\GetParams\Items((object) ['name' => 'get +~']));
+        $client->resource(\Example\Forms\Resources\Items::class)->get(new \Example\Forms\Params\Query\Items\Get(name: 'get +~'));
         self::assertSame('https://api.example.test/v1/items?name=get%20%2B~', $transport->calls[0]['url']);
         self::assertNull($transport->calls[0]['body']);
         self::assertArrayNotHasKey('Content-Type', $transport->calls[0]['headers']);
     }
 
-    public function testPostParamsStaticFacadeKeepsQueryHeadersAndFormFieldsSeparate(): void
+    public function testStaticFacadeKeepsQueryHeadersAndFormFieldsSeparate(): void
     {
         $transport = new FormGenerationTransport();
         $configuration = new \Example\Forms\Configuration();
         $configuration->baseUrl = 'https://api.example.test/v1';
         $configuration->transport = $transport;
         \Example\Forms\Client::configure($configuration);
-        $params = new \Example\Forms\PostParams\Items((object) [
-            'name' => 'query name', 'queryBody' => 'query-body', 'X-Trace' => 'trace',
-            'body' => (object) ['name' => 'body name', 'active' => false, 'body' => 'form-body',
-                'city-name' => 'ñ +~%20', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2],
-                'note' => null, 'internal' => 'hidden', 'secret' => '', 'state' => 'open'],
-        ]);
-        \Example\Forms\Items::post($params);
+        $form = new \Example\Forms\DTOs\Form((object) ['name' => 'body name', 'active' => false, 'body' => 'form-body',
+            'city-name' => 'ñ +~%20', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2],
+            'note' => null, 'internal' => 'hidden', 'secret' => '', 'state' => 'open']);
+        \Example\Forms\Items::post($form, new \Example\Forms\Params\Query\Items\Post(name: 'query name', body: 'query-body'),
+            new \Example\Forms\Headers\Items\Post(XTrace: 'trace'));
         self::assertSame('POST', $transport->calls[0]['method']);
         self::assertSame('https://api.example.test/v1/items?body=query-body&name=query%20name', $transport->calls[0]['url']);
         self::assertSame('active=false&body=form-body&city-name=%C3%B1+%2B%7E%2520&codes=a%2Cb,x+y&ids=1&ids=2&name=body+name&secret=&state=open', $transport->calls[0]['body']);
@@ -104,9 +102,8 @@ final class FormGenerationTest extends TestCase
         $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(204)]));
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\Forms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
-        $client->resource(\Example\Forms\Resources\Items::class)->post(new \Example\Forms\PostParams\Items((object) [
-            'name' => 'query', 'body' => (object) ['name' => 'Ada +', 'ids' => [1, 2]],
-        ]));
+        $client->resource(\Example\Forms\Resources\Items::class)->post(new \Example\Forms\DTOs\Form((object) ['name' => 'Ada +', 'ids' => [1, 2]]),
+            new \Example\Forms\Params\Query\Items\Post(name: 'query'));
         self::assertSame('https://api.example.test/v1/items?name=query', (string) $history[0]['request']->getUri());
         self::assertSame('ids=1&ids=2&name=Ada+%2B', (string) $history[0]['request']->getBody());
         self::assertSame('application/x-www-form-urlencoded', $history[0]['request']->getHeaderLine('Content-Type'));
@@ -142,23 +139,23 @@ final class FormGenerationTest extends TestCase
         foreach ([(object) [], (object) ['name' => ''], (object) ['name' => 'Ada', 'ids' => [0]],
             (object) ['name' => 'Ada', 'state' => 'unknown'], (object) ['name' => 'Ada', 'extra' => 1]] as $body) {
             try {
-                $client->resource(\Example\Forms\Resources\Items::class)->post(new \Example\Forms\PostParams\Items((object) ['body' => $body]));
+                $client->resource(\Example\Forms\Resources\Items::class)->post(new \Example\Forms\DTOs\Form($body));
                 self::fail('Invalid form accepted.');
             } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError) {
                 self::assertSame([], $transport->calls);
             }
         }
-        $params = new \Example\Forms\PostParams\Items((object) ['body' => (object) ['name' => 'Ada', 'ids' => [1]]]);
+        $form = new \Example\Forms\DTOs\Form((object) ['name' => 'Ada', 'ids' => [1]]);
         try {
-            $params->body->ids[] = 0;
-            $client->resource(\Example\Forms\Resources\Items::class)->post($params);
+            $form->ids[] = 0;
+            $client->resource(\Example\Forms\Resources\Items::class)->post($form);
             self::fail('Invalid form mutation accepted.');
         } catch (\TypedArray\RuleViolation) {
             self::assertSame([], $transport->calls);
         }
         try {
-            $params->body->name = '';
-            $client->resource(\Example\Forms\Resources\Items::class)->post($params);
+            $form->name = '';
+            $client->resource(\Example\Forms\Resources\Items::class)->post($form);
             self::fail('Invalid scalar form mutation accepted.');
         } catch (\UnexpectedValueException) {
             self::assertSame([], $transport->calls);
@@ -212,9 +209,7 @@ final class FormGenerationTest extends TestCase
         self::load(self::files($document, 'Example\\DefaultForms'));
         $transport = new FormGenerationTransport();
         $client = \Example\DefaultForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $client->resource(\Example\DefaultForms\Resources\Items::class)->post(new \Example\DefaultForms\PostParams\Items((object) [
-            'body' => (object) ['name' => 'Ada', 'codes' => ['a,b', 'x y']],
-        ]));
+        $client->resource(\Example\DefaultForms\Resources\Items::class)->post(new \Example\DefaultForms\DTOs\Form((object) ['name' => 'Ada', 'codes' => ['a,b', 'x y']]));
         self::assertSame('codes=a%2Cb&codes=x+y&name=Ada', $transport->calls[0]['body']);
     }
 }

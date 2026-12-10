@@ -1,7 +1,5 @@
 # Binary downloads — v0.20.0 / runtime v0.15.0
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 JSON or YAML operations can return a native
 `Psr\Http\Message\ResponseInterface` for a successful
@@ -12,9 +10,8 @@ DTO, download factory or per-SDK transport implementation.
 
 ```php
 $response = $client->resource(\Example\DownloadSdk\Resources\Download::class)->get(
-    new \Example\DownloadSdk\GetParams\Download((object) [
-        'body' => 'query value', 'X-Trace' => 'trace',
-    ]),
+    new \Example\DownloadSdk\Params\Query\Download\Get(body: 'query value'),
+    new \Example\DownloadSdk\Headers\Download\Get(XTrace: 'trace'),
 );
 // PSR headers retain all values, including Content-Disposition and Set-Cookie.
 $status = $response->getStatusCode();
@@ -26,8 +23,8 @@ $response->getBody()->close();
 ```
 
 The fixture [downloads-openapi31.json](../tests/fixtures/downloads-openapi31.json)
-also demonstrates `PostParams\Download`: query `body` becomes `queryBody`, while
-`body` carries the JSON Export DTO. Query/header/request validation, including
+also demonstrates `post($export, $query, $headers)`: the query parameter `body` is a property
+of `Params\Query\Download\Post`, while the `$body` argument carries the JSON `Export` DTO. Query/header/request validation, including
 mutations, remains inherited from the runtime and independent of response bytes.
 Static façades and instance resources expose the same native return type.
 
@@ -74,7 +71,7 @@ Swagger responses with `schema: {type: file}` and one explicit
 contract. Use root produces or override it on an operation. Local `#/responses/`
 references and aliases resolve before selection; each use checks its effective
 produces. Request consumes remains independent, so a POST can submit a JSON DTO
-and download bytes while GetParams/PostParams preserve query and header values.
+and download bytes while the query and header arguments keep their values.
 
 ```yaml
 swagger: '2.0'

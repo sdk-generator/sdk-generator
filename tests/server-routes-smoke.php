@@ -15,12 +15,13 @@ try {
     $configuration->serverOverrides['https://audit.us.example.test/v2'] = 'https://changed.invalid';
     $client = \Example\ServerRoutesSdk\Client::current();
     $client->resource(\Example\ServerRoutesSdk\Resources\Root::class)->getById('a/b');
-    \Example\ServerRoutesSdk\Items::getById('a/b', new \Example\ServerRoutesSdk\GetParams\Items\ById((object) ['body' => 'query body', 'X-Trace' => 'trace']));
-    $params = new \Example\ServerRoutesSdk\PostParams\Items\ById((object) ['queryBody' => 'query body', 'X-Trace' => 'trace', 'body' => (object) ['value' => 'valid']]);
-    \Example\ServerRoutesSdk\Items::postById('a/b', $params);
+    \Example\ServerRoutesSdk\Items::getById('a/b', new \Example\ServerRoutesSdk\Params\Query\Items\ById\Get(body: 'query body'), new \Example\ServerRoutesSdk\Headers\Items\ById\Get(XTrace: 'trace'));
+    $body = new \Example\ServerRoutesSdk\DTOs\Items\ById\Post((object) ['value' => 'valid']);
+    $postArguments = [new \Example\ServerRoutesSdk\Params\Query\Items\ById\Post(body: 'query body'), new \Example\ServerRoutesSdk\Headers\Items\ById\Post(XTrace: 'trace')];
+    \Example\ServerRoutesSdk\Items::postById('a/b', $body, ...$postArguments);
     $client->resource(\Example\ServerRoutesSdk\Resources\Equivalent::class)->getById('a/b');
     $client->resource(\Example\ServerRoutesSdk\Resources\Mirror\ById::class)->getById('a/b');
-    $client->resource(\Example\ServerRoutesSdk\Resources\Assets\StemExt::class)->get(new \Example\ServerRoutesSdk\PathParams\Assets\StemExt((object) ['stem' => 'report', 'ext' => 'csv']));
-    try { $params->body->value = 'x'; \Example\ServerRoutesSdk\Items::postById('a/b', $params); throw new RuntimeException('Nested mutation reached HTTP.'); } catch (UnexpectedValueException) {}
+    $client->resource(\Example\ServerRoutesSdk\Resources\Assets\StemExt::class)->get(new \Example\ServerRoutesSdk\PathParams\Assets\StemExt(stem: 'report', ext: 'csv'));
+    try { $body->value = 'x'; \Example\ServerRoutesSdk\Items::postById('a/b', $body, ...$postArguments); throw new RuntimeException('Nested mutation reached HTTP.'); } catch (UnexpectedValueException) {}
 } finally { foreach ($pipes as $pipe) { fclose($pipe); } proc_terminate($process); proc_close($process); }
 echo 'PUBLISHED_SERVER_ROUTES_SDK_HTTP_OK', PHP_EOL;

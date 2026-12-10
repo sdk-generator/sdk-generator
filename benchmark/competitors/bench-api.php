@@ -22,14 +22,18 @@ $answers = rtrim(($argv[6] ?? null) ?: getenv('ANSWERS') ?: throw new RuntimeExc
 $body = file_get_contents("$answers/$scenario.json") ?: throw new RuntimeException("Missing $scenario.json");
 $sent = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
 
-/** Sets the properties of a generated parameter model, turning a string into the enum the property declares. */
-$fill = static function (object $dto, array $values): object {
-    foreach ($values as $name => $value) {
-        $type = (new ReflectionProperty($dto, $name))->getType();
-        $class = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
-        $dto->{$name} = $class !== null && enum_exists($class) ? $class::from($value) : $value;
+/** Builds a generated parameter class from named arguments, turning a string into the enum the argument declares. */
+$build = static function (string $class, array $values): object {
+    foreach ((new ReflectionMethod($class, '__construct'))->getParameters() as $parameter) {
+        $type = $parameter->getType();
+        foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $option) {
+            $name = $parameter->getName();
+            if ($option instanceof ReflectionNamedType && enum_exists($option->getName()) && is_string($values[$name] ?? null)) {
+                $values[$name] = $option->getName()::from($values[$name]);
+            }
+        }
     }
-    return $dto;
+    return new $class(...$values);
 };
 
 $handler = static fn ($request, $options) => Create::promiseFor(new Response(200, ['Content-Type' => 'application/json'], $body));
@@ -60,12 +64,7 @@ switch ("$api/$scenario") {
         } else {
             $client = $ours('PokeApiSDK')->resource(PokeApiSDK\Resources\Api\V2\Pokemon::class);
             if (!$pokemon) {
-                if (class_exists(PokeApiSDK\Params\Query\Api\V2\Pokemon\Get::class)) {
-                    $params = new PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
-                } else {
-                    $params = new PokeApiSDK\GetParams\Api\V2\Pokemon();
-                    $params->limit = 20;
-                }
+                $params = new PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
             }
             $call = $pokemon ? static fn () => $client->getById('25') : static fn () => $client->get($params);
             $read = $pokemon ? static fn ($m) => $m->name : static fn ($m) => count($m->results);
@@ -82,11 +81,7 @@ switch ("$api/$scenario") {
         } else {
             $connection = $ours('MetNoSDK');
             $resource = $connection->resource($compact ? MetNoSDK\Resources\Compact::class : MetNoSDK\Resources\Complete::class);
-            if (class_exists(MetNoSDK\Params\Query\Compact\Get::class)) {
-                $params = $compact ? new MetNoSDK\Params\Query\Compact\Get(lat: 41.39, lon: 2.17) : new MetNoSDK\Params\Query\Complete\Get(lat: 41.39, lon: 2.17);
-            } else {
-                $params = $fill($compact ? new MetNoSDK\GetParams\Compact() : new MetNoSDK\GetParams\Complete(), ['lat' => 41.39, 'lon' => 2.17]);
-            }
+            $params = $compact ? new MetNoSDK\Params\Query\Compact\Get(lat: 41.39, lon: 2.17) : new MetNoSDK\Params\Query\Complete\Get(lat: 41.39, lon: 2.17);
             $call = static fn () => $resource->get($params);
             $read = static fn ($m) => count($m->properties->timeseries);
         }
@@ -105,11 +100,11 @@ switch ("$api/$scenario") {
             $connection = $ours('WikimediaSDK');
             if ($top) {
                 $resource = $connection->resource(WikimediaSDK\Resources\Metrics\Pageviews\Top\ByProject\ByAccess\ByYear\ByMonth::class);
-                $ids = $fill(new WikimediaSDK\PathParams\Metrics\Pageviews\Top\ByProject\ByAccess\ByYear\ByMonth\ByDay(), ['project' => 'en.wikipedia', 'access' => 'all-access', 'year' => '2024', 'month' => '01', 'day' => 'all-days']);
+                $ids = $build(WikimediaSDK\PathParams\Metrics\Pageviews\Top\ByProject\ByAccess\ByYear\ByMonth\ByDay::class, ['project' => 'en.wikipedia', 'access' => 'all-access', 'year' => '2024', 'month' => '01', 'day' => 'all-days']);
                 $call = static fn () => $resource->getByDay($ids);
             } else {
                 $resource = $connection->resource(WikimediaSDK\Resources\Metrics\Pageviews\PerArticle\ByProject\ByAccess\ByAgent\ByArticle\ByGranularity\ByStart::class);
-                $ids = $fill(new WikimediaSDK\PathParams\Metrics\Pageviews\PerArticle\ByProject\ByAccess\ByAgent\ByArticle\ByGranularity\ByStart\ByEnd(), ['project' => 'en.wikipedia', 'access' => 'all-access', 'agent' => 'user', 'article' => 'Albert_Einstein', 'granularity' => 'daily', 'start' => '20240101', 'end' => '20240131']);
+                $ids = $build(WikimediaSDK\PathParams\Metrics\Pageviews\PerArticle\ByProject\ByAccess\ByAgent\ByArticle\ByGranularity\ByStart\ByEnd::class, ['project' => 'en.wikipedia', 'access' => 'all-access', 'agent' => 'user', 'article' => 'Albert_Einstein', 'granularity' => 'daily', 'start' => '20240101', 'end' => '20240131']);
                 $call = static fn () => $resource->getByEnd($ids);
             }
             $read = static fn ($m) => count($m->items);

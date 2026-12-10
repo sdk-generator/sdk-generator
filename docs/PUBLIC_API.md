@@ -20,7 +20,7 @@ Query, header and cookie classes follow the full route tree, including `ById` fo
 
 Arguments appear in this order: identifier, body, query, headers, cookies, including only arguments relevant to the operation. Query, headers and cookies can be omitted when their contract parameters are optional. A group containing required parameters must be supplied, even though its PHP argument defaults to null. See [locations, required groups and call examples](SEPARATE_INPUTS.md).
 
-Use `--legacy-inputs` to retain the previous combined `GetParams`/`PostParams` signatures. `--separate-inputs` is an explicit alias for the default.
+Separate inputs are the only mode: `--legacy-inputs` was removed in 4.0.0 and stops generation with an error, and `--separate-inputs` is accepted and does nothing.
 
 ## Source structure
 

@@ -11,13 +11,13 @@ lines=[
  "OpenAPI Generator 7.26.0 pinned, PHP target with modern=true and library=guzzle, no custom templates.",
  "Identical OpenAPI 3.0 JSON file for each API; Accounts and Catalog are two synthetic APIs.",
  "Three fresh-process runs per tool/API on the same host; tool order alternates.",
- "ours uses the default separate inputs; legacy uses --legacy-inputs from the same generator checkout.",
+
  "Time includes CLI startup and code emission; RSS is generator-process memory, not runtime.","",
  "| API | Generator | Wall s median | Peak RSS MiB | PHP files | PHP KiB | PHP LOC | Full generated KiB | Composer direct deps excluding PHP |",
  "|---|---|---:|---:|---:|---:|---:|---:|---:|",
 ]
 for api in ("accounts","catalog"):
-  for tool in ("ours","legacy","openapi"):
+  for tool in ("ours","openapi"):
     m=lambda k:med(api,tool,k)
     lines.append(f"| {api} | {tool} | {m('wall_seconds'):.3f} | {m('peak_rss_kib')/1024:.1f} | {m('php_files'):.0f} | {m('php_source_bytes')/1024:.1f} | {m('php_source_lines'):.0f} | {m('package_total_bytes')/1024:.1f} | {m('composer_require_count'):.0f} |")
 lines+=["",

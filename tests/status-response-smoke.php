@@ -34,13 +34,13 @@ $resource = \Example\StatusSdk\Client::connect(\SDKGenerator\Generator\Tests\Sup
 foreach (['GET', 'POST'] as $verb) {
     foreach ($cases as $scenario => [$status, $body]) {
         try {
-            $values = (object) ['scenario' => $scenario, 'X-Trace' => 'trace'];
             if ($verb === 'GET') {
-                $values->body = 'query body';
-                $result = $resource->get(new \Example\StatusSdk\GetParams\Users($values));
+                $result = $resource->get(new \Example\StatusSdk\Params\Query\Users\Get(body: 'query body', scenario: $scenario),
+                    new \Example\StatusSdk\Headers\Users\Get(XTrace: 'trace'));
             } else {
-                $values->queryBody = 'query body'; $values->body = (object) ['name' => 'export'];
-                $result = $resource->post(new \Example\StatusSdk\PostParams\Users($values));
+                $result = $resource->post(new \Example\StatusSdk\DTOs\Export((object) ['name' => 'export']),
+                    new \Example\StatusSdk\Params\Query\Users\Post(body: 'query body', scenario: $scenario),
+                    new \Example\StatusSdk\Headers\Users\Post(XTrace: 'trace'));
             }
         } catch (\SDKGenerator\Runtime\ApiException $e) {
             if ($status < 400 || $e->response->status !== $status || $e->response->body !== $body

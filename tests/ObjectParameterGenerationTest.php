@@ -16,7 +16,7 @@ final class ObjectParameterGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/object-parameters-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -28,7 +28,7 @@ final class ObjectParameterGenerationTest extends TestCase {
     }
     public function testVersionsYamlReferencesDefaultsAndExplicitFormats(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\ObjectSdk', 'example/object-parameters'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3';
         foreach (['get', 'post'] as $verb) {
@@ -43,36 +43,39 @@ final class ObjectParameterGenerationTest extends TestCase {
         foreach (['get', 'post'] as $verb) { $document['paths']['/items/{selector}'][$verb]['parameters'][0] = ['$ref' => '#/components/parameters/Alias']; }
         self::assertSame($expected, self::files($document));
         self::assertStringContainsString('public \\Example\\ObjectSdk\\DTOs\\Selector $selector;', $expected['src/PathParams/Items/BySelector.php']);
-        self::assertStringContainsString("'form-object-explode'", $expected['src/Resources/Items.php']);
+        self::assertStringContainsString("'form-object-explode'", $expected['src/Params/Query/Items/BySelector/Get.php']);
     }
-    public function testGetPostLocationsRequiredDirectionsAndBodyRemainIndependent(): void {
+    public function testLocationsRequiredDirectionsAndBodyRemainIndependent(): void {
         $http = new class implements ClientInterface {
             public array $calls = [];
             public function sendRequest(RequestInterface $request): ResponseInterface { $this->calls[] = $request; return new Response(204); }
         };
         $config = new \Example\ObjectSdk\Configuration(); $config->httpClient = $http;
         \Example\ObjectSdk\Client::configure($config);
-        $path = new \Example\ObjectSdk\PathParams\Items\BySelector((object) ['selector' => (object) ['code' => 'a,b/ñ', 'active' => false, 'count' => 0, 'server-id' => 'x,y']]);
-        $filter = (object) ['code' => 'safe', 'active' => false, 'count' => 0, 'server-id' => 'x,y'];
-        $get = new \Example\ObjectSdk\GetParams\Items\BySelector((object) ['X-Filter' => $filter, 'filter' => $filter, 'labels' => (object) ['tag' => 'x y'], 'body' => 'query body']);
-        \Example\ObjectSdk\Items::getBySelector($path, $get);
-        $post = new \Example\ObjectSdk\PostParams\Items\BySelector((object) ['X-Filter' => $filter, 'filter' => $filter, 'labels' => (object) ['tag' => 'x y'], 'queryBody' => 'query body', 'body' => (object) ['name' => 'body name']]);
+        $path = new \Example\ObjectSdk\PathParams\Items\BySelector(new \Example\ObjectSdk\DTOs\Selector((object) ['code' => 'a,b/ñ', 'active' => false, 'count' => 0, 'server-id' => 'x,y']));
+        $filter = static fn () => new \Example\ObjectSdk\DTOs\Selector((object) ['code' => 'safe', 'active' => false, 'count' => 0, 'server-id' => 'x,y']);
+        \Example\ObjectSdk\Items::getBySelector($path,
+            new \Example\ObjectSdk\Params\Query\Items\BySelector\Get(body: 'query body', filter: $filter(), labels: new \Example\ObjectSdk\DTOs\Items\BySelector\Get\Query\QueryLabelsMap(['tag' => 'x y'])),
+            new \Example\ObjectSdk\Headers\Items\BySelector\Get(XFilter: $filter()));
+        $query = new \Example\ObjectSdk\Params\Query\Items\BySelector\Post(body: 'query body', filter: $filter(), labels: new \Example\ObjectSdk\DTOs\Items\BySelector\Post\Query\QueryLabelsMap(['tag' => 'x y']));
+        $headers = new \Example\ObjectSdk\Headers\Items\BySelector\Post(XFilter: $filter());
+        $form = new \Example\ObjectSdk\DTOs\Form((object) ['name' => 'body name']);
         $resource = \Example\ObjectSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http))->resource(\Example\ObjectSdk\Resources\Items::class);
-        $resource->postBySelector($path, $post);
+        $resource->postBySelector($path, $form, $query, $headers);
         foreach ($http->calls as $request) {
             self::assertSame('https://api.example.test/v1/items/active,false,code,a%2Cb%2F%C3%B1,count,0?body=query%20body&filter=active,false,code,safe,count,0&tag=x%20y', (string) $request->getUri());
             self::assertSame('active=false,code=safe,count=0', $request->getHeaderLine('X-Filter'));
         }
         self::assertSame('', (string) $http->calls[0]->getBody());
         self::assertSame('{"name":"body name"}', (string) $http->calls[1]->getBody());
-        $post->XFilter->code = 'a,b';
-        try { $resource->postBySelector($path, $post); self::fail('Ambiguous header accepted.'); }
+        $headers->XFilter->code = 'a,b';
+        try { $resource->postBySelector($path, $form, $query, $headers); self::fail('Ambiguous header accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
-        $post->XFilter->code = 'safe';
+        $headers->XFilter->code = 'safe';
         try { $path->selector->code = ''; self::fail('Nested path mutation accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
-        $path->selector->code = 'valid'; $post->labels['body'] = 'collision';
-        try { $resource->postBySelector($path, $post); self::fail('Expanded query collision accepted.'); }
+        $path->selector->code = 'valid'; $query->labels['body'] = 'collision';
+        try { $resource->postBySelector($path, $form, $query, $headers); self::fail('Expanded query collision accepted.'); }
         catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
     }
     public function testExplodedPathAndQueryWithCompactHeaderUseTheOtherSimpleForms(): void {
@@ -82,7 +85,7 @@ final class ObjectParameterGenerationTest extends TestCase {
             $document['paths']['/items/{selector}'][$verb]['parameters'][1]['explode'] = false;
             $document['paths']['/items/{selector}'][$verb]['parameters'][2]['explode'] = true;
         }
-        $files = (new PhpExecutableEmitter('Example\\ExplodedObjectSdk', 'example/exploded-objects', separateInputs: false))->emit(
+        $files = (new PhpExecutableEmitter('Example\\ExplodedObjectSdk', 'example/exploded-objects'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
         foreach (['src/Client.php', 'src/Configuration.php', 'src/ObjectParametersAPISDK.php'] as $path) {
             eval(substr($files[$path], strlen('<?php'))); unset($files[$path]);
@@ -95,8 +98,10 @@ final class ObjectParameterGenerationTest extends TestCase {
             }
         };
         $resource = \Example\ExplodedObjectSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', transport: $transport))->resource(\Example\ExplodedObjectSdk\Resources\Items::class);
-        $resource->getBySelector(new \Example\ExplodedObjectSdk\PathParams\Items\BySelector((object) ['selector' => (object) ['code' => 'a,b', 'active' => false, 'count' => 0]]),
-            new \Example\ExplodedObjectSdk\GetParams\Items\BySelector((object) ['X-Filter' => (object) ['code' => 'header=value', 'active' => false, 'count' => 0], 'filter' => (object) ['code' => 'safe', 'active' => false, 'count' => 0]]));
+        $selector = static fn (string $code) => new \Example\ExplodedObjectSdk\DTOs\Selector((object) ['code' => $code, 'active' => false, 'count' => 0]);
+        $resource->getBySelector(new \Example\ExplodedObjectSdk\PathParams\Items\BySelector($selector('a,b')),
+            new \Example\ExplodedObjectSdk\Params\Query\Items\BySelector\Get(filter: $selector('safe')),
+            new \Example\ExplodedObjectSdk\Headers\Items\BySelector\Get(XFilter: $selector('header=value')));
         self::assertSame('https://example.test/items/active=false,code=a%2Cb,count=0?active=false&code=safe&count=0', $transport->calls[0]['url']);
         self::assertSame('active,false,code,header=value,count,0', $transport->calls[0]['headers']['X-Filter']);
     }
@@ -108,9 +113,10 @@ final class ObjectParameterGenerationTest extends TestCase {
             }
         };
         $resource = \Example\ObjectSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', transport: $transport))->resource(\Example\ObjectSdk\Resources\Items::class);
-        $path = new \Example\ObjectSdk\PathParams\Items\BySelector((object) ['selector' => (object) ['code' => 'safe', 'active' => false]]);
+        $path = new \Example\ObjectSdk\PathParams\Items\BySelector(new \Example\ObjectSdk\DTOs\Selector((object) ['code' => 'safe', 'active' => false]));
         $resource->getBySelector($path);
-        $resource->getBySelector($path, new \Example\ObjectSdk\GetParams\Items\BySelector((object) ['X-Filter' => null, 'filter' => null, 'labels' => (object) []]));
+        $resource->getBySelector($path, new \Example\ObjectSdk\Params\Query\Items\BySelector\Get(filter: null, labels: new \Example\ObjectSdk\DTOs\Items\BySelector\Get\Query\QueryLabelsMap()),
+            new \Example\ObjectSdk\Headers\Items\BySelector\Get(XFilter: null));
         foreach ($transport->calls as $call) {
             self::assertSame('https://example.test/items/active,false,code,safe', $call['url']);
             self::assertArrayNotHasKey('X-Filter', $call['headers']);
@@ -127,8 +133,8 @@ final class ObjectParameterGenerationTest extends TestCase {
         }
         $files = self::files($document);
         self::assertStringContainsString('DTOs\\Selector $selector', $files['src/PathParams/Items/BySelector.php']);
-        self::assertStringContainsString('DTOs\\HeaderSelector $selector', $files['src/GetParams/Items/BySelector.php']);
-        self::assertStringContainsString('DTOs\\QuerySelector $querySelector', $files['src/GetParams/Items/BySelector.php']);
+        self::assertStringContainsString('DTOs\\HeaderSelector $selector', $files['src/Headers/Items/BySelector/Get.php']);
+        self::assertStringContainsString('DTOs\\QuerySelector $selector', $files['src/Params/Query/Items/BySelector/Get.php']);
     }
     public function testUnsupportedNestingNullablePathsOpenObjectsAndStylesStayDiagnosed(): void {
         $variants = [];

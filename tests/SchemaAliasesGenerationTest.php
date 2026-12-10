@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SchemaAliasesGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/schema-aliases-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document, string $namespace = 'Example\\AliasSdk'): array { return (new PhpExecutableEmitter($namespace, 'example/aliases', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document, string $namespace = 'Example\\AliasSdk'): array { return (new PhpExecutableEmitter($namespace, 'example/aliases'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/SchemaAliasAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -16,7 +16,7 @@ final class SchemaAliasesGenerationTest extends TestCase {
     }
     public function testAliasChainsReuseCanonicalTypesAndPhpInheritance(): void {
         $files = self::files(self::document());
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\AliasSdk', 'example/aliases', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\AliasSdk', 'example/aliases'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
         foreach (array_keys($files) as $path) { if (str_starts_with($path, 'src/DTOs/') || str_starts_with($path, 'src/Enums/')) { self::assertStringNotContainsString('Alias', basename($path)); } }
         $child = new \Example\AliasSdk\DTOs\ChildRecord((object) ['id' => 1, 'name' => 'Alice', 'status' => 'open']);
         self::assertInstanceOf(\Example\AliasSdk\DTOs\BaseRecord::class, $child);
@@ -40,7 +40,7 @@ final class SchemaAliasesGenerationTest extends TestCase {
         $child = new \Example\AliasSdk\DTOs\ChildRecord((object) ['id' => 1, 'name' => 'Alice', 'status' => 'open']);
         $result = $client->resource(\Example\AliasSdk\Resources\Record::class)->post($child); self::assertInstanceOf($child::class, $result); self::assertSame($child->status, $result->status);
         self::assertSame(\Example\AliasSdk\Enums\StatusCodeEnum::Open, $client->resource(\Example\AliasSdk\Resources\Status::class)->post($child->status));
-        $params = new \Example\AliasSdk\GetParams\Filter((object) ['filter' => (object) ['state' => 'closed']]);
+        $params = new \Example\AliasSdk\Params\Query\Filter\Get(filter: new \Example\AliasSdk\DTOs\FilterRecord((object) ['state' => 'closed']));
         self::assertSame(\Example\AliasSdk\Enums\StatusCodeEnum::Open, $client->resource(\Example\AliasSdk\Resources\Filter::class)->get($params));
         parse_str($http->calls[2]->getUri()->getQuery(), $query); self::assertSame(['filter' => ['state' => 'closed']], $query);
     }

@@ -18,16 +18,16 @@ try {
     }
     $client = \Example\ReservedSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('http://127.0.0.1:' . $port, securityCredentials: new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => '%2F'])));
     $resource = $client->resource(\Example\ReservedSdk\Resources\Items::class);
-    $values = ['q' => 'a/b%26c?x', 'body' => 'query/body', 'labels' => ['a/b', 'c?d'], 'filter' => (object) ['code' => 'x/y'], 'plain' => 'a/b', 'k' => 'ignored/value', 'X-Trace' => 'h/x', 'theme' => 'a/b'];
-    $get = new \Example\ReservedSdk\GetParams\Items((object) $values);
-    $resource->get($get);
-    $values['queryBody'] = $values['body'];
-    $values['body'] = (object) ['name' => 'body/x'];
-    $post = new \Example\ReservedSdk\PostParams\Items((object) $values);
-    $resource->post($post);
+    $values = static fn (): array => ['q' => 'a/b%26c?x', 'body' => 'query/body', 'labels' => ['a/b', 'c?d'], 'filter' => new \Example\ReservedSdk\DTOs\Filter((object) ['code' => 'x/y']), 'plain' => 'a/b', 'k' => 'ignored/value'];
+    $get = new \Example\ReservedSdk\Params\Query\Items\Get(...$values());
+    $headers = new \Example\ReservedSdk\Headers\Items\Get(XTrace: 'h/x');
+    $cookies = new \Example\ReservedSdk\Params\Cookie\Items\Get(theme: 'a/b');
+    $resource->get($get, $headers, $cookies);
+    $resource->post(new \Example\ReservedSdk\DTOs\Form((object) ['name' => 'body/x']), new \Example\ReservedSdk\Params\Query\Items\Post(...$values()),
+        new \Example\ReservedSdk\Headers\Items\Post(XTrace: 'h/x'), new \Example\ReservedSdk\Params\Cookie\Items\Post(theme: 'a/b'));
     $get->q = 'bad&extra=value';
     try {
-        $resource->get($get);
+        $resource->get($get, $headers, $cookies);
         throw new RuntimeException('Unsafe mutation accepted.');
     } catch (UnexpectedValueException) {
     }

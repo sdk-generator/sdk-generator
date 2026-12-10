@@ -84,7 +84,7 @@ final class HierarchicalNamesTest extends TestCase
         $source = json_encode($this->specification(), JSON_THROW_ON_ERROR);
         $contract = (new SpecificationNormalizer())->fromJson($source);
         self::assertSame('Casafari CRM API', $contract->title);
-        return (new PhpExecutableEmitter('CasafariCrmApi', 'example/casafari-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('CasafariCrmApi', 'example/casafari-sdk'))->emit($contract);
     }
 
     public function testApiNameComesFromMetadataNotRepeatedModelPrefix(): void
@@ -128,7 +128,7 @@ final class HierarchicalNamesTest extends TestCase
         );
         self::assertArrayNotHasKey('src/Collections/StringCollection.php', $files);
         self::assertStringContainsString(
-            '\CasafariCrmApi\DTOs\Casafari\Crm\Api\Dtos\Agency\AgencyDto $payload',
+            '\CasafariCrmApi\DTOs\Casafari\Crm\Api\Dtos\Agency\AgencyDto $body',
             $files['src/Resources/Agencies.php'],
         );
         self::assertStringContainsString(

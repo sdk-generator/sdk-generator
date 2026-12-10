@@ -1,7 +1,5 @@
 # Typed parameter content (v0.29.0 / runtime v0.22.1)
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 parameters may declare one content representation instead of a root schema/style. This SDK supports application/json for path/query/header parameters and text/plain for path/query/header/cookie parameters. The media name is case-insensitive. Unsupported MIME variants/parameters, multiple representations and schema/style conflicts fail explicitly in normal and strict generation; no representation is silently chosen.
 
@@ -15,7 +13,7 @@ For example a string path id with JSON content becomes %22Cat%22; the native met
 
 A text/plain cookie is a string already in its RFC6265 wire form. Values such as a+/b== are retained rather than query-encoded; illegal octets or conflicting values fail before HTTP. Schema-form cookies keep their existing percent encoding. Configured cookies, parameter cookies and API key cookies coexist in one header. Cookie names must be valid HTTP tokens. Cookie JSON is outside scope because general JSON punctuation is not a legal cookie value.
 
-GetParams/PostParams and PathParams retain their existing API. A query named body is distinct from the real JSON payload. Transport, execution and configuration remain inherited from the runtime. Operation only gains optional parameterContent metadata after existing constructor arguments; executor signatures are unchanged.
+A content parameter is a property of its location's class (`Params\Query\…`, `Headers\…`, `Params\Cookie\…`), listed in that class's `CONTENT` constant with its media type; a path content parameter is declared in the operation's `parameterContent`. A query named body is distinct from the real JSON payload. Transport, execution and configuration remain inherited from the runtime.
 
 ## Validation and limits
 

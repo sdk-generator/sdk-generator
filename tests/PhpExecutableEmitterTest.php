@@ -17,7 +17,7 @@ final class PhpExecutableEmitterTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/' . $fixture);
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        return (new PhpExecutableEmitter('Example\\ExecutableSdk', 'example/executable-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\ExecutableSdk', 'example/executable-sdk'))->emit($contract);
     }
 
     private function loadGeneratedClasses(): void
@@ -32,7 +32,7 @@ final class PhpExecutableEmitterTest extends TestCase
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
             'src/DTOs/User.php',
-            'src/GetParams/Users/ById.php',
+            'src/Params/Query/Users/ById/Get.php',
             'src/Client.php',
             'src/Resources/Users.php',
             
@@ -53,7 +53,7 @@ final class PhpExecutableEmitterTest extends TestCase
         );
         $raw['paths']['/users']['post']['operationId'] = 'operation-with-hyphens';
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter(separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter())->emit($contract);
 
         self::assertStringContainsString("public function post(", $files['src/Resources/Users.php']);
         self::assertStringContainsString("'method' => 'POST'", $files['src/Resources/Users.php']);
@@ -63,7 +63,7 @@ final class PhpExecutableEmitterTest extends TestCase
             'extends \\Generated\\Sdk\\Client',
             $files['src/Resources/Users.php'],
         );
-        self::assertStringContainsString('$this->executeBody(', $files['src/Resources/Users.php']);
+        self::assertStringContainsString('$this->executeInputs(', $files['src/Resources/Users.php']);
     }
 
     public function testNullablePrimitiveAnyOfIsSupportedForHttpParameters(): void
@@ -81,11 +81,11 @@ final class PhpExecutableEmitterTest extends TestCase
             ],
         ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($raw, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter(separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter())->emit($contract);
 
         self::assertStringContainsString(
             'public ?string $verbose;',
-            $files['src/GetParams/Users/ById.php'],
+            $files['src/Params/Query/Users/ById/Get.php'],
         );
     }
 
@@ -105,17 +105,17 @@ final class PhpExecutableEmitterTest extends TestCase
         $files = (new PhpExecutableEmitter(
             'Example\\EnumParameterSdk',
             'example/enum-parameter-sdk',
-            separateInputs: false,
+            
         ))->emit($contract);
 
         // The parameter is an enum, which already refuses any other value, so no rule repeats the list.
-        self::assertStringNotContainsString("'enum' => [", $files['src/GetParams/Users/ById.php']);
+        self::assertStringNotContainsString("'enum' => [", $files['src/Params/Query/Users/ById/Get.php']);
         $enumFiles = array_values(array_filter(array_keys($files), static fn (string $path): bool => str_starts_with($path, 'src/Enums/') && str_contains($files[$path], "'brief'")));
         self::assertCount(1, $enumFiles);
         self::assertStringContainsString("case Brief = 'brief';", $files[$enumFiles[0]]);
         self::assertStringContainsString("case Full = 'full';", $files[$enumFiles[0]]);
 
-        foreach ([...$enumFiles, 'src/Client.php', 'src/Resources/Users.php', 'src/GetParams/Users/ById.php'] as $file) {
+        foreach ([...$enumFiles, 'src/Client.php', 'src/Resources/Users.php', 'src/Params/Query/Users/ById/Get.php'] as $file) {
             eval(substr($files[$file], strlen('<?php')));
         }
         $transport = new class implements \SDKGenerator\Runtime\Transport\TransportInterface {
@@ -128,15 +128,16 @@ final class PhpExecutableEmitterTest extends TestCase
             'https://api.example.test',
             transport: $transport,
         ));
+        $enum = 'Example\\EnumParameterSdk\\' . str_replace('/', '\\', substr($enumFiles[0], strlen('src/'), -strlen('.php')));
         try {
-            new \Example\EnumParameterSdk\GetParams\Users\ById((object) ['verbose' => 'invalid']);
+            new \Example\EnumParameterSdk\Params\Query\Users\ById\Get(verbose: $enum::from('invalid'));
             self::fail('A value outside the declared set was accepted.');
         } catch (\ValueError) {
             self::assertTrue(true);
         }
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Valid enum value reached transport.');
-        $client->resource(\Example\EnumParameterSdk\Resources\Users::class)->getById(1, new \Example\EnumParameterSdk\GetParams\Users\ById((object) ['verbose' => 'brief']));
+        $client->resource(\Example\EnumParameterSdk\Resources\Users::class)->getById(1, new \Example\EnumParameterSdk\Params\Query\Users\ById\Get(verbose: $enum::from('brief')));
     }
 
     public function testInlineSuccessAndErrorResponsesGenerateAndHydrateNamedTypes(): void
@@ -174,7 +175,7 @@ final class PhpExecutableEmitterTest extends TestCase
         $files = (new PhpExecutableEmitter(
             'Example\\InlineResponseSdk',
             'example/inline-response-sdk',
-            separateInputs: false,
+            
         ))->emit($contract);
 
         self::assertArrayHasKey('src/Collections/Responses/Users/ById/Get/UsersByIdResponseArray.php', $files);
@@ -266,7 +267,7 @@ final class PhpExecutableEmitterTest extends TestCase
             }
         };
         $client = \Example\ExecutableSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1/', transport: $fake));
-        $user = $client->resource(\Example\ExecutableSdk\Resources\Users::class)->getById(42, new \Example\ExecutableSdk\GetParams\Users\ById((object) ['verbose' => false]));
+        $user = $client->resource(\Example\ExecutableSdk\Resources\Users::class)->getById(42, new \Example\ExecutableSdk\Params\Query\Users\ById\Get(verbose: false));
         self::assertInstanceOf(\Example\ExecutableSdk\DTOs\User::class, $user);
         self::assertSame(42, $user->id);
         self::assertSame('Ada', $user->name);

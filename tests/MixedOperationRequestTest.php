@@ -7,7 +7,7 @@ use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
-/** Functional acceptance of combined path/query/body Request semantics. */
+/** Functional acceptance of an operation with a path parameter, a query parameter and a body. */
 final class MixedOperationRequestTest extends TestCase
 {
     /** @return array<string, string> */
@@ -25,7 +25,7 @@ final class MixedOperationRequestTest extends TestCase
         $spec['paths']['/groups/{group}/users'] = ['post' => $post];
 
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        return (new PhpExecutableEmitter('Example\\MixedSdk', 'example/mixed-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\MixedSdk', 'example/mixed-sdk'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -35,7 +35,7 @@ final class MixedOperationRequestTest extends TestCase
             'src/Enums/RoleEnum.php',
 
             'src/DTOs/Profile.php',
-            'src/DTOs/NewUser.php', 'src/PostParams/Groups/ByGroup/Users.php',
+            'src/DTOs/NewUser.php', 'src/Params/Query/Groups/ByGroup/Users/Post.php',
             'src/DTOs/User.php',
             'src/Client.php',
             'src/Resources/Groups/ByGroup/Users.php',
@@ -44,7 +44,7 @@ final class MixedOperationRequestTest extends TestCase
         }
     }
 
-    public function testPathQueryAndBodyUseOneTypedRequestWithoutDoubleJsonEncoding(): void
+    public function testPathQueryAndBodyTravelWithoutDoubleJsonEncoding(): void
     {
         $transport = new class implements \SDKGenerator\Runtime\Transport\TransportInterface {
             /** @var list<array<string, mixed>> */
@@ -63,10 +63,8 @@ final class MixedOperationRequestTest extends TestCase
         $client = \Example\MixedSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $body = new \Example\MixedSdk\DTOs\NewUser((object) ['name' => 'Ada', 'role' => 'viewer']);
 
-        $params = new \Example\MixedSdk\PostParams\Groups\ByGroup\Users();
-        $params->trace = false;
-        $params->body = $body;
-        $result = $client->resource(\Example\MixedSdk\Resources\Groups\ByGroup\Users::class)->post('my group', $params);
+        $query = new \Example\MixedSdk\Params\Query\Groups\ByGroup\Users\Post(trace: false);
+        $result = $client->resource(\Example\MixedSdk\Resources\Groups\ByGroup\Users::class)->post('my group', $body, $query);
         self::assertInstanceOf(\SDKGenerator\Runtime\DTO::class, $result);
         self::assertSame('Ada', $result->name);
         self::assertCount(1, $transport->calls);
@@ -92,9 +90,7 @@ final class MixedOperationRequestTest extends TestCase
         $client = \Example\MixedSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         try {
             $client->resource(\Example\MixedSdk\Resources\Groups\ByGroup\Users::class)->post(
-                params: new \Example\MixedSdk\PostParams\Groups\ByGroup\Users((object) [
-                    'body' => (object) ['name' => 'Ada'],
-                ]),
+                body: new \Example\MixedSdk\DTOs\NewUser((object) ['name' => 'Ada']),
             );
             self::fail('Missing group was sent');
         } catch (\ArgumentCountError) {

@@ -31,7 +31,7 @@ final class SwaggerFormGenerationTest extends TestCase
     private static function files(array $document): array
     {
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true);
-        return (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
@@ -53,33 +53,33 @@ final class SwaggerFormGenerationTest extends TestCase
         $expected = self::files(self::document('forms-equivalent-openapi31.json'));
         self::assertSame($expected, self::files(self::document()));
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms', separateInputs: false))->emit($contract));
-        self::assertArrayNotHasKey('src/PostParams/BodyOnly.php', $expected);
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SwaggerForms', 'example/swagger-forms'))->emit($contract));
+        self::assertArrayNotHasKey('src/Params/Query/BodyOnly/Post.php', $expected);
     }
 
-    public function testGetParamsIgnoreConsumesWithoutFormFieldsAndRemainQuery(): void
+    public function testGetIgnoresConsumesWithoutFormFieldsAndRemainsQuery(): void
     {
         $transport = new SwaggerFormTransport();
         $client = \Example\SwaggerForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
-        $client->resource(\Example\SwaggerForms\Resources\Items::class)->get(new \Example\SwaggerForms\GetParams\Items((object) ['name' => 'get +']));
+        $client->resource(\Example\SwaggerForms\Resources\Items::class)->get(new \Example\SwaggerForms\Params\Query\Items\Get(name: 'get +'));
         self::assertSame('https://api.example.test/v1/items?name=get%20%2B', $transport->calls[0]['url']);
         self::assertNull($transport->calls[0]['body']);
         self::assertArrayNotHasKey('Content-Type', $transport->calls[0]['headers']);
     }
 
-    public function testPostParamsUseSwaggerCsvDefaultAndExplicitMultiWithIndependentQuery(): void
+    public function testFormUsesSwaggerCsvDefaultAndExplicitMultiWithIndependentQuery(): void
     {
         $transport = new SwaggerFormTransport();
         $configuration = new \Example\SwaggerForms\Configuration();
         $configuration->baseUrl = 'https://api.example.test/v1';
         $configuration->transport = $transport;
         \Example\SwaggerForms\Client::configure($configuration);
-        $params = new \Example\SwaggerForms\PostParams\Items((object) [
-            'name' => 'query name', 'queryBody' => 'query-body', 'X-Trace' => 'trace',
-            'body' => (object) ['name' => 'body name', 'body' => 'form-body', 'active' => false,
-                'city-name' => 'ñ +~%20', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2], 'note' => null, 'state' => 'new'],
-        ]);
-        \Example\SwaggerForms\Items::post($params);
+        \Example\SwaggerForms\Items::post(
+            new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'body name', 'body' => 'form-body', 'active' => false,
+                'city-name' => 'ñ +~%20', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2], 'note' => null, 'state' => 'new']),
+            new \Example\SwaggerForms\Params\Query\Items\Post(name: 'query name', body: 'query-body'),
+            new \Example\SwaggerForms\Headers\Items\Post(XTrace: 'trace'),
+        );
         self::assertSame('https://api.example.test/v1/items?body=query-body&name=query%20name', $transport->calls[0]['url']);
         self::assertSame('active=false&body=form-body&city-name=%C3%B1+%2B%7E%2520&codes=a%2Cb,x+y&ids=1&ids=2&name=body+name&state=new', $transport->calls[0]['body']);
         self::assertSame('application/x-www-form-urlencoded', $transport->calls[0]['headers']['Content-Type']);
@@ -92,9 +92,10 @@ final class SwaggerFormGenerationTest extends TestCase
         $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(204)]));
         $stack->push(\GuzzleHttp\Middleware::history($history));
         $client = \Example\SwaggerForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', new \GuzzleHttp\Client(['handler' => $stack])));
-        $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(new \Example\SwaggerForms\PostParams\Items((object) [
-            'name' => 'query', 'body' => (object) ['name' => 'Ada +', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]],
-        ]));
+        $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(
+            new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'Ada +', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]]),
+            new \Example\SwaggerForms\Params\Query\Items\Post(name: 'query'),
+        );
         self::assertSame('https://api.example.test/v1/items?name=query', (string) $history[0]['request']->getUri());
         self::assertSame('codes=a%2Cb,x+y&ids=1&ids=2&name=Ada+%2B', (string) $history[0]['request']->getBody());
         self::assertSame('application/x-www-form-urlencoded', $history[0]['request']->getHeaderLine('Content-Type'));
@@ -106,10 +107,10 @@ final class SwaggerFormGenerationTest extends TestCase
         $client = \Example\SwaggerForms\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport));
         $optional = $client->resource(\Example\SwaggerForms\Resources\Optional::class);
         $optional->post();
-        $optional->post(new \Example\SwaggerForms\Requests\Optional\Post((object) ['note' => null, 'labels' => []]));
-        $optional->post(new \Example\SwaggerForms\Requests\Optional\Post((object) ['note' => '']));
+        $optional->post(new \Example\SwaggerForms\Bodies\Form\Optional\Post((object) ['note' => null, 'labels' => []]));
+        $optional->post(new \Example\SwaggerForms\Bodies\Form\Optional\Post((object) ['note' => '']));
         $client->resource(\Example\SwaggerForms\Resources\Overrides::class)->post();
-        $client->resource(\Example\SwaggerForms\Resources\Overrides::class)->post(new \Example\SwaggerForms\Requests\Overrides\Post((object) ['name' => 'A']));
+        $client->resource(\Example\SwaggerForms\Resources\Overrides::class)->post(new \Example\SwaggerForms\Bodies\Form\Overrides\Post((object) ['name' => 'A']));
         self::assertSame([null, '', 'note=', null, 'name=A'], array_column($transport->calls, 'body'));
         self::assertArrayNotHasKey('Content-Type', $transport->calls[0]['headers']);
         self::assertSame('application/x-www-form-urlencoded', $transport->calls[1]['headers']['Content-Type']);
@@ -122,16 +123,16 @@ final class SwaggerFormGenerationTest extends TestCase
         foreach ([(object) [], (object) ['name' => ''], (object) ['name' => 'Ada', 'state' => 'invalid'],
             (object) ['name' => 'Ada', 'ids' => [0]]] as $body) {
             try {
-                $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(new \Example\SwaggerForms\PostParams\Items((object) ['body' => $body]));
+                $client->resource(\Example\SwaggerForms\Resources\Items::class)->post(new \Example\SwaggerForms\Bodies\Form\Items\Post($body));
                 self::fail('Invalid Swagger form accepted.');
             } catch (\UnexpectedValueException|\InvalidArgumentException|\ValueError) {
                 self::assertSame([], $transport->calls);
             }
         }
-        $params = new \Example\SwaggerForms\PostParams\Items((object) ['body' => (object) ['name' => 'Ada']]);
+        $form = new \Example\SwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'Ada']);
         try {
-            $params->body->name = '';
-            $client->resource(\Example\SwaggerForms\Resources\Items::class)->post($params);
+            $form->name = '';
+            $client->resource(\Example\SwaggerForms\Resources\Items::class)->post($form);
             self::fail('Invalid mutation accepted.');
         } catch (\UnexpectedValueException) {
             self::assertSame([], $transport->calls);

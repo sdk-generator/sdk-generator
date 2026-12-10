@@ -12,7 +12,7 @@ final class NativeSchemasGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/native-schemas-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -25,7 +25,7 @@ final class NativeSchemasGenerationTest extends TestCase {
     }
     public function testNativeAliasesUnionsBooleanNodesAndJsonYaml(): void {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native', separateInputs: false))->emit(
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\NativeSdk', 'example/native'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         self::assertStringContainsString('public string|int|bool|null $value', $files['src/DTOs/Record.php']);
         self::assertStringContainsString('public int $id', $files['src/DTOs/Record.php']);
@@ -62,16 +62,18 @@ final class NativeSchemasGenerationTest extends TestCase {
             public array $calls = [];
             public function sendRequest(\Psr\Http\Message\RequestInterface $request): \Psr\Http\Message\ResponseInterface { $this->calls[] = $request; return new \GuzzleHttp\Psr7\Response(200, [], '"result"'); }
         };
-        $params = new \Example\NativeSdk\GetParams\Param\ById((object) ['value' => false, 'json' => 1.0, 'plain' => 'hello', 'X-Alias' => 'ab', 'session' => 'ab']);
+        $params = new \Example\NativeSdk\Params\Query\Param\ById\Get(value: false, json: 1, plain: 'hello');
+        $headers = new \Example\NativeSdk\Headers\Param\ById\Get(XAlias: 'ab');
+        $cookies = new \Example\NativeSdk\Params\Cookie\Param\ById\Get(session: 'ab');
         $resource = \Example\NativeSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http))->resource(\Example\NativeSdk\Resources\Param::class);
-        self::assertSame('result', $resource->getById(1, $params));
+        self::assertSame('result', $resource->getById(1, $params, $headers, $cookies));
         parse_str($http->calls[0]->getUri()->getQuery(), $query);
         self::assertSame(['value' => 'false', 'json' => '1', 'plain' => 'hello'], array_replace(['value' => null, 'json' => null, 'plain' => null], $query));
         self::assertSame('ab', $http->calls[0]->getHeaderLine('X-Alias'));
         self::assertSame('session=ab', $http->calls[0]->getHeaderLine('Cookie'));
-        $params->value = null; $resource->getById(1, $params);
+        $params->value = null; $resource->getById(1, $params, $headers, $cookies);
         parse_str($http->calls[1]->getUri()->getQuery(), $query); self::assertArrayNotHasKey('value', $query);
-        try { $params->XAlias = 'x'; self::fail('Alias constraint mutation accepted.'); } // checked where the value is assigned
+        try { $headers->XAlias = 'x'; self::fail('Alias constraint mutation accepted.'); } // checked where the value is assigned
         catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
     }
     public function testRootBooleanAndUnionResponsesRetainOriginalJsonKinds(): void {

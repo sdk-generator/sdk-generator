@@ -26,7 +26,7 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/casafari-openapi31.json');
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter(self::SDK_NAMESPACE, 'example/casafari-runtime-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter(self::SDK_NAMESPACE, 'example/casafari-runtime-sdk'))->emit($contract);
         foreach ($files as $relative => $contents) {
             $path = $this->directory . '/' . $relative;
             $parent = dirname($path);
@@ -92,7 +92,11 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
             $type = $parameters[$index]->getType();
             self::assertInstanceOf(\ReflectionNamedType::class, $type);
             $name = $type->getName();
-            $arguments[] = $type->isBuiltin() ? $value : new $name((object) $value);
+            $arguments[] = match (true) {
+                $type->isBuiltin() => $value,
+                is_subclass_of($name, \SDKGenerator\Runtime\Param::class) => self::parameters($name, $value),
+                default => new $name((object) $value),
+            };
         }
         try {
             $resource->{$method}(...$arguments);
@@ -139,7 +143,7 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
         ));
         $feedsResource = \CasafariRuntimeSdk\Resources\Api\V1\ListingAlerts\Feeds::class;
 
-        $feeds = $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\GetParams\Api\V1\ListingAlerts\Feeds((object) ['filter' => true, 'only_self' => false]));
+        $feeds = $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\Params\Query\Api\V1\ListingAlerts\Feeds\Get(filter: true, only_self: false));
 
         self::assertInstanceOf(\TypedArray\TypedArray::class, $feeds);
         self::assertCount(1, $feeds);
@@ -180,7 +184,7 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
         );
 
         try {
-            $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\GetParams\Api\V1\ListingAlerts\Feeds((object) ['filter' => false]));
+            $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\Params\Query\Api\V1\ListingAlerts\Feeds\Get(filter: false));
             self::fail('The generated client did not throw for HTTP 401.');
         } catch (\SDKGenerator\Runtime\ApiException $exception) {
             self::assertSame(401, $exception->getCode());
@@ -199,12 +203,34 @@ final class CasafariRuntimeAcceptanceTest extends TestCase
             new Client(['handler' => $unauthenticatedStack]),
         ));
         try {
-            $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\GetParams\Api\V1\ListingAlerts\Feeds((object) ['filter' => true]));
+            $client->resource($feedsResource)->get(new \CasafariRuntimeSdk\Params\Query\Api\V1\ListingAlerts\Feeds\Get(filter: true));
             self::fail('The generated client sent a secured request without credentials.');
         } catch (\InvalidArgumentException $exception) {
             self::assertStringContainsString('No configured credentials', $exception->getMessage());
         }
         self::assertSame([], $unauthenticatedHistory);
+    }
+
+    /**
+     * A parameter class takes named arguments; a plain string stands for the case of an enum argument.
+     *
+     * @param class-string $class
+     * @param array<string, mixed> $values
+     */
+    private static function parameters(string $class, array $values): object
+    {
+        foreach ((new \ReflectionMethod($class, '__construct'))->getParameters() as $parameter) {
+            $name = $parameter->getName();
+            if (!is_string($values[$name] ?? null)) {
+                continue;
+            }
+            foreach ($parameter->getType() instanceof \ReflectionUnionType ? $parameter->getType()->getTypes() : [] as $type) {
+                if (is_subclass_of($type->getName(), \BackedEnum::class)) {
+                    $values[$name] = $type->getName()::from($values[$name]);
+                }
+            }
+        }
+        return new $class(...$values);
     }
 
     private function removeDirectory(string $path): void
