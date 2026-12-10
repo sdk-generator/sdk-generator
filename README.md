@@ -150,9 +150,9 @@ $list = Pokemon::get($filters);
 - **Policies are one object**: retries with `Retry-After`, redirects, timeouts (30 s by default), middleware, proxies and servers are one `Configuration`.
 - **It says what it cannot do**: `--inspect` reports what a contract needs that is not supported, and `--skip-unsupported` leaves such an operation out and lists it instead of refusing the API.
 
-Details, method and limits: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), the [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md) and the comparison with Fern, Speakeasy and APIMatic in [docs/COMPARISON.md](docs/COMPARISON.md). **Every benchmark, its scripts, its last results and how to repeat it: [benchmark/README.md](benchmark/README.md).**
+Details, method and limits: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), the [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md) and the comparison with Fern, Speakeasy and APIMatic in [docs/COMPARISON.md](docs/COMPARISON.md). **Methods, raw results and reproduction:** [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark).
 
-The [object-owned serialization rerun](benchmark/inputs/results/2026-12-08-owned-serialization/REPORT.md) retains 798 installed-SDK samples, 252 controlled samples and 18 generation samples. The controlled warm path improves 8.2–19.8% over the previous separate-input implementation. Real-API default/legacy warm differences range from -11.1% to +3.4%; Stripe cold startup without OPcache remains +7.9% in this run and is reported explicitly. Original and released-version measurements remain dated separately.
+The [object-owned serialization rerun](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/inputs/results/2026-12-08-owned-serialization/REPORT.md) retains 798 installed-SDK samples, 252 controlled samples and 18 generation samples. The controlled warm path improves 8.2–19.8% over the previous separate-input implementation. Real-API default/legacy warm differences range from -11.1% to +3.4%; Stripe cold startup without OPcache remains +7.9% in this run and is reported explicitly. Original and released-version measurements remain dated separately.
 
 ## Documentation
 

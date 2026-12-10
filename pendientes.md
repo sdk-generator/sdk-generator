@@ -16,7 +16,7 @@ El workflow `Live public APIs` genera un SDK desde la especificación **sin modi
 
 ## Benchmarks
 
-Todos están listados en [benchmark/README.md](benchmark/README.md) con dónde se publica cada cifra y cómo se repite. Última medición completa: **2026-12-04** (generador 1.19.0, runtime 1.16.0). Al publicar una versión que cambie el código generado o el runtime, repetir los tres workflows de auditoría del runtime y los scripts de `benchmark/competitors/`, y actualizar las cifras en todos los sitios de la última columna de esa tabla (incluido el portfolio).
+La comparación completa con otros generadores, medida el 4 de diciembre de 2026 con generador 1.19.0 y runtime 1.16.0, se conserva en [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark). Las cifras se actualizan aquí y en el portfolio cuando hay nuevas mediciones validadas.
 
 - [ ] Fern y la generación se miden en una sola máquina; no hay workflow para ellos (Fern necesita su CLI y Docker).
 - [ ] PHPStan sobre el código de Fern y OpenAPI Generator (COMPARISON §5) se midió el 2026-12-03 y no se ha repetido.

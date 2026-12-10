@@ -27,7 +27,7 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 Also in this release, merged after 1.19.0 and unchanged by the rename:
 
-- **Benchmarks in one place and re-measured (2026-12-04) with 1.19.0 and runtime 1.16.0.** `benchmark/README.md` lists every benchmark, where its numbers are published, how to repeat it and its last results. The comparison with Fern and OpenAPI Generator is reproducible from scratch (`benchmark/competitors/setup.sh`, `run-pokeapi.sh`, `run-stripe.sh`, `validate.php`), with its raw results in `benchmark/competitors/results/`; the generation baseline moved to `benchmark/generation/` and the first exploratory comparison to `benchmark/history/`. README, `docs/CAPABILITIES.md` and `docs/COMPARISON.md` carry the new figures. The *Compare with OpenAPI Generator* workflow no longer fails when Maven Central answers 429: the jar is kept in the Actions cache and `benchmark/oag-jar.sh` retries, tries the second Maven host and falls back to the official Docker image.
+- **Competitor benchmarks re-measured (2026-12-04) with generator 1.19.0 and runtime 1.16.0.** README, CAPABILITIES and COMPARISON carry the figures. The methodology and data are in [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark).
 
 Found by generating SDKs from published RAML (eLife, commercetools), Postman (Mollie, Rick and Morty) and captured HAR (TheMealDB, Dog CEO) descriptions; each shape is tested in `RealApiInputsTest`.
 
