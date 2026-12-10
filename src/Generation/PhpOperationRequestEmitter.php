@@ -6,6 +6,7 @@ namespace SDKGenerator\Generator\Generation;
 use SDKGenerator\Generator\Contract\ApiContract;
 use SDKGenerator\Generator\Contract\OperationDefinition;
 use SDKGenerator\Generator\Contract\SchemaKind;
+use SDKGenerator\Generator\Parsing\FormSupport;
 use InvalidArgumentException;
 
 /**
@@ -226,6 +227,7 @@ final readonly class PhpOperationRequestEmitter
         $content = [];
         $reserved = [];
         $fields = [];
+        $runtimeValues = [];
         $required = [];
         $validation = [];
         $propertyMap = [];
@@ -297,6 +299,9 @@ final readonly class PhpOperationRequestEmitter
             }
             $fieldType = PhpParameterTypeResolver::nullableType($resolved['type'], $nullable);
             $fields[] = '    public ' . $fieldType . ' $' . $field . ';';
+            if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && ($baseClass === 'DTO' || $parameter->content !== [])) {
+                $runtimeValues[$field] = 'Map';
+            }
             $fieldIndex = array_key_last($fields);
             if ($constructor) {
                 $argumentType = $fieldType;
@@ -342,6 +347,10 @@ final readonly class PhpOperationRequestEmitter
                     : throw new InvalidArgumentException("Missing inline request body type at $operation->operationId"));
             $type = PhpParameterTypeResolver::nullableType($type, !$body->required);
             $fields[] = (PhpDoc::hasArray($type) ? PhpDoc::render([], ['@var ' . PhpDoc::type($type)]) : '') . '    public ' . $type . ' $body;';
+            if (ltrim($type, '?') === PhpContractEmitter::NATIVE_OBJECT
+                && in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)) {
+                $runtimeValues['body'] = 'DTO';
+            }
             $schema = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($body->schema, $contract->models);
             $rules = $schema->validation;
             if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
@@ -373,6 +382,17 @@ final readonly class PhpOperationRequestEmitter
             $source .= '    protected const array VALIDATION = ' . PhpLiteral::export($validation) . ";\n\n";
         }
         $source .= implode("\n", $fields);
+        if ($runtimeValues !== []) {
+            // Older runtime entry points accept structured input through shared models and maps.
+            $source .= "\n\n    /** @return array<string, mixed> */\n"
+                . "    public function initializedProperties(): array\n    {\n"
+                . "        \$values = parent::initializedProperties();\n";
+            foreach ($runtimeValues as $field => $runtimeClass) {
+                $member = '$values[' . var_export($field, true) . ']';
+                $source .= "        if (isset($member)) { $member = new \\SDKGenerator\\Runtime\\$runtimeClass($member); }\n";
+            }
+            $source .= "        return \$values;\n    }";
+        }
         if ($constructor) {
             uasort($arguments, static fn (array $a, array $b): int => (int) $b['required'] <=> (int) $a['required']);
             $source .= "\n\n" . PhpDoc::render([], $constructorDocs) . "    public function __construct(" . implode(', ', array_column($arguments, 'code')) . ")\n    {\n"

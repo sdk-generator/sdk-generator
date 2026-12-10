@@ -9,6 +9,7 @@ use SDKGenerator\Generator\Contract\OperationDefinition;
 use SDKGenerator\Generator\Contract\SchemaDefinition;
 use SDKGenerator\Generator\Contract\SchemaKind;
 use SDKGenerator\Generator\Parsing\FormSupport;
+use SDKGenerator\Generator\Parsing\SchemaReferences;
 use InvalidArgumentException;
 
 /**
@@ -24,6 +25,7 @@ final class PhpContractEmitter
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
     public const RUNTIME_CONSTRAINT = '^2.1.0';
     public const LEGACY_RUNTIME_CONSTRAINT = '^2.0.0';
+    public const NATIVE_OBJECT = '\\stdClass';
     private ?PhpModelNameResolver $modelNames = null;
     /** @var array<string, ModelDefinition> */
     private array $modelDefinitions = [];
@@ -131,9 +133,7 @@ final class PhpContractEmitter
         $files = [];
         $this->policy = new \SDKGenerator\Generator\Parsing\RepairPolicy(($contract->annotations['x-sdk-repair'] ?? false) === true);
         $contract = $this->withSameShapeUnionsAsModels($contract);
-        if ($this->separateInputs) {
-            $contract = $this->withoutEmptyOptionalForms($contract);
-        }
+        $contract = $this->withoutEmptyOptionalForms($contract);
         $this->emittedContract = $contract;
         $roles = self::modelRolesFor($contract);
         $this->modelNames = new PhpModelNameResolver($this->namespace, $contract->models, $roles, $this->policy->enabled());
@@ -166,6 +166,7 @@ final class PhpContractEmitter
             $this->multipartSchemas[spl_object_id($bodySchema)] = true;
         }
         $this->modelParents = [];
+        $this->flattened = [];
         foreach ($contract->models as $model) {
             $parent = $this->inheritanceParent($model->schema, $model->name);
             if ($parent !== null) {
@@ -202,6 +203,9 @@ final class PhpContractEmitter
             }
             if ($model->schema->kind === SchemaKind::AllOf) {
                 $model = new ModelDefinition($model->name, $this->expandAllOf($model->schema, $model->name));
+            }
+            if (self::emptyObject($model->schema)) {
+                continue;
             }
             if ($model->schema->kind !== SchemaKind::Object) {
                 throw new InvalidArgumentException("Unsupported non-object model: $model->name");
@@ -247,7 +251,14 @@ final class PhpContractEmitter
     {
         $operations = $contract->operations;
         foreach ($operations as $index => $operation) {
-            if ($operation->requestBody !== null && FormSupport::isEmptyOptionalUrlEncodedForm($operation->requestBody)) {
+            $body = $operation->requestBody;
+            if ($body === null || $body->required || !in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
+                || count($body->content) > 1) {
+                continue;
+            }
+            $schema = SchemaReferences::resolve($body->schema, $contract->models);
+            if (self::emptyObject($schema) && $schema->additionalProperties === false && !$schema->nullable
+                && !$schema->hasDefault && FormSupport::formats($body, $contract->models) === []) {
                 $operations[$index] = new OperationDefinition(...array_replace(get_object_vars($operation), ['requestBody' => null]));
             }
         }
@@ -708,6 +719,9 @@ final class PhpContractEmitter
         ?string $className = null,
     ): string
     {
+        if (self::emptyObject($schema)) {
+            return self::NATIVE_OBJECT;
+        }
         if ($schema->properties === [] && $this->hasOpenAdditionalProperties($schema)) {
             return $this->inlineMapType($schema->additionalProperties, $hint, $files, $baseClass, $schema->validation);
         }
@@ -788,6 +802,14 @@ final class PhpContractEmitter
     {
         return $schema->additionalProperties === true
             || $schema->additionalProperties instanceof SchemaDefinition;
+    }
+
+    private static function emptyObject(SchemaDefinition $schema): bool
+    {
+        return $schema->kind === SchemaKind::Object && $schema->properties === []
+            && !($schema->additionalProperties instanceof SchemaDefinition)
+            && $schema->validation === [] && $schema->discriminator === null
+            && $schema->enumValues === [] && $schema->branches === [];
     }
 
     /** @param array<string,string> $files */
@@ -1212,7 +1234,7 @@ final class PhpContractEmitter
         $this->unionWarnings[] = ['where' => $where, 'message' => "No mark tells branches $label apart$when: a value is read by its members, as the narrowest of them "
             . 'that declares every member it carries; '
             . ($shared !== null ? "a value whose members do not decide is built as $shared, the model they extend." : 'a value whose members do not decide is refused.') . " $advice"];
-        return $shared !== null ? $this->modelNames->fqcn($shared) : null;
+        return $shared !== null ? $this->reference(new SchemaDefinition(SchemaKind::Reference, reference: $shared)) : null;
     }
 
     /**
@@ -1871,6 +1893,13 @@ final class PhpContractEmitter
         if ($schema->reference === null) {
             throw new InvalidArgumentException('Missing model reference.');
         }
+        $target = $this->modelDefinitions[$schema->reference]->schema ?? null;
+        if ($target?->kind === SchemaKind::Reference) {
+            $target = SchemaReferences::resolve($target, array_values($this->modelDefinitions));
+        }
+        if ($target !== null && self::emptyObject($this->expandAllOf($target, $schema->reference))) {
+            return self::NATIVE_OBJECT;
+        }
         return $this->modelNames->fqcn($schema->reference);
     }
 
@@ -2108,12 +2137,14 @@ final class PhpContractEmitter
                     $type = 'string';
                 } elseif ($schema->kind === SchemaKind::Reference) {
                     $type = $this->reference($schema);
-                    if ($resolved->kind === SchemaKind::AllOf || ($resolved->kind === SchemaKind::Object && $resolved->properties !== [])) {
+                    if ($type !== self::NATIVE_OBJECT && ($resolved->kind === SchemaKind::AllOf || ($resolved->kind === SchemaKind::Object && $resolved->properties !== []))) {
                         $this->operationErrorTypes[$operation->operationId][$response->status] = $type;
                     }
                 } elseif (($schema->kind === SchemaKind::Object && !($schema->properties === [] && $this->hasOpenAdditionalProperties($schema))) || $schema->kind === SchemaKind::AllOf) {
                     $type = $response->status === 'default' ? $this->responseSchemaType($schema, $hint, $files) : $this->errorModelType($response->status, $schema, $hint, $files);
-                    $this->operationErrorTypes[$operation->operationId][$response->status] = $type;
+                    if ($type !== self::NATIVE_OBJECT) {
+                        $this->operationErrorTypes[$operation->operationId][$response->status] = $type;
+                    }
                 } else { $type = $this->responseSchemaType($schema, $hint, $files); }
                 $rules = $resolved->validation;
                 if ($resolved->pattern !== null) { $rules['pattern'] = $resolved->pattern; }
@@ -2176,7 +2207,7 @@ final class PhpContractEmitter
                 : 'Request',
             $verb,
         );
-        if ($this->separateInputs && $body->mediaType === \SDKGenerator\Generator\Parsing\FormSupport::MEDIA) {
+        if ($type !== self::NATIVE_OBJECT && $this->separateInputs && $body->mediaType === FormSupport::MEDIA) {
             $path = 'src/' . str_replace('\\', '/', substr(ltrim($type, '\\'), strlen($this->namespace) + 1)) . '.php';
             $formats = \SDKGenerator\Generator\Parsing\FormSupport::formats($body, array_values($this->modelDefinitions));
             if ($formats === null) { throw new InvalidArgumentException("Unsupported form body schema or encoding at $operation->operationId."); }
@@ -2380,7 +2411,7 @@ final class PhpContractEmitter
             return null;
         }
         $schema = $this->effectiveSchema($response->schema);
-        if ($schema->kind === SchemaKind::Reference) {
+        if ($schema->kind === SchemaKind::Reference || self::emptyObject($schema)) {
             return null;
         }
         $model = ($schema->kind === SchemaKind::Object && !($schema->properties === [] && $this->hasOpenAdditionalProperties($schema)))

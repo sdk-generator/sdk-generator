@@ -233,6 +233,8 @@ PHP;
         $separated = $signature['separated'] ?? null;
         $nativeBody = $operation->requestBody !== null && !in_array($operation->requestBody->mediaType,
             [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true);
+        $emptyForm = !$nativeBody && ($payload['kind'] ?? null) === 'body'
+            && $payload['type'] === PhpContractEmitter::NATIVE_OBJECT;
         $arguments = [];
         $forward = [];
         if ($identifier !== null) {
@@ -450,7 +452,13 @@ PHP;
         $requiredInputs = '';
         if ($separated !== null) {
             $parts = array_filter([$built, $path]);
-            if ($payload !== null) { $parts[] = 'body: $body'; }
+            if ($payload !== null) {
+                $parts[] = match (true) {
+                    !$emptyForm => 'body: $body',
+                    $payload['required'] => 'body: new \SDKGenerator\Runtime\DTO($body)',
+                    default => 'body: $body instanceof \stdClass ? new \SDKGenerator\Runtime\DTO($body) : $body',
+                };
+            }
             foreach (['query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $name) {
                 if (isset($separated[$location])) {
                     $parts[] = "$name: \$$name";
@@ -472,7 +480,12 @@ PHP;
         } else {
             $parts = array_filter([$built, $path]);
             if ($payload !== null) {
-                $parts[] = $payload['kind'] === 'body' ? 'body: $payload' : 'parameters: $params';
+                $parts[] = match (true) {
+                    $emptyForm && $payload['required'] => 'body: new \SDKGenerator\Runtime\DTO($payload)',
+                    $emptyForm => 'body: $payload === null ? null : new \SDKGenerator\Runtime\DTO($payload)',
+                    $payload['kind'] === 'body' => 'body: $payload',
+                    default => 'parameters: $params',
+                };
             }
             $call = '$this->executeArguments(' . implode(', ', $parts) . ')';
         }

@@ -28,6 +28,8 @@ The schema hierarchy comes from the source schema identifier, not the endpoint U
 
 The operation verb appears in query, header and cookie class names because GET and POST on the same route can declare different parameters. A group and its method argument are generated only when that operation declares parameters in that location.
 
+Object schemas with no fields, typed additional properties or validation metadata use PHP's `\stdClass` wherever a value is needed. The SDK preserves JSON `{}` as an object, including in properties, collection items and decoded responses. This applies to both input modes.
+
 Fields and validation are shared by `Model`. JSON DTOs add hydration and JSON interfaces. Query, header and cookie objects extend `Param` through `QueryParams`, `Headers` and `CookieParams`. Inline form bodies extend `FormBody`. Existing collections retain their native collection inheritance and validation. A referenced form body also keeps its schema DTO; the operation's media type and encoding metadata determine how it travels on the wire. See [forms and multipart](FORMS.md).
 
 ## Send a reusable DTO as the body
@@ -105,7 +107,7 @@ Users::post(
 | Only optional header parameters | Omit `headers`, or provide its generated header object. |
 | A required query or header parameter | Provide its group and fill all required fields. Omitting the group is rejected before the HTTP request is sent. |
 | A required request body | Provide `body`, independently of whether query or headers are optional. |
-| An optional inline URL-encoded form with a closed, empty schema | Call the operation without `body`. The SDK sends no request body. |
+| An optional form with a closed, empty schema | Call the operation without `body`. The SDK sends no request body. |
 
 Generated query and header arguments have nullable types and default to `null` so the position of other arguments remains stable. That signature does not make required contract fields optional: the generated operation checks required groups, and the parameter objects validate required fields. Passing `null` does not bypass those requirements. The same rules apply to cookies. Header groups here describe operation parameters; authentication and configured client headers are handled separately.
 

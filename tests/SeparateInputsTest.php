@@ -42,15 +42,18 @@ final class SeparateInputsTest extends TestCase
         self::assertSame('^2.1.0', json_decode($files['composer.json'], true)['require']['sdk-generator/sdk-runtime']);
     }
 
-    public function testEmptyOptionalFormsAreOmittedFromSignaturesAndRequests(): void
+    public function testEmptyObjectsUseNativeTypesAcrossTheContract(): void
     {
         $empty = ['type' => 'object', 'properties' => [], 'additionalProperties' => false];
-        $form = static fn (array $schema, bool $required = false, string $media = 'application/x-www-form-urlencoded'): array => [
+        $emptyRef = ['$ref' => '#/components/schemas/EmptyObject'];
+        $request = static fn (array $schema, bool $required = false, string $media = 'application/x-www-form-urlencoded'): array => [
             'requestBody' => ['required' => $required, 'content' => [$media => ['schema' => $schema]]],
             'responses' => ['204' => ['description' => 'No content']],
         ];
+        $json = static fn (array $schema): array => ['description' => 'JSON', 'content' => ['application/json' => ['schema' => $schema]]];
         $path = ['in' => 'path', 'name' => 'id', 'required' => true, 'schema' => ['type' => 'string']];
         $query = ['in' => 'query', 'name' => 'search', 'schema' => ['type' => 'string']];
+        $filter = ['in' => 'query', 'name' => 'filter', 'content' => ['application/json' => ['schema' => $emptyRef]]];
         $header = ['in' => 'header', 'name' => 'X-Trace', 'schema' => ['type' => 'string']];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode([
             'openapi' => '3.1.0', 'info' => ['title' => 'Empty Form API', 'version' => '1.0'],
@@ -58,16 +61,32 @@ final class SeparateInputsTest extends TestCase
             'paths' => [
                 '/widgets/{id}' => [
                     'parameters' => [$path],
-                    'get' => $form($empty) + ['parameters' => [$query, $header]],
-                    'delete' => $form($empty),
+                    'get' => $request($empty) + ['parameters' => [$query, $header]],
+                    'delete' => $request($empty),
                 ],
-                '/jobs' => ['delete' => $form(array_replace($empty, ['properties' => ['reason' => ['type' => 'string']]]))],
-                '/required' => ['post' => $form($empty, required: true)],
-                '/json' => ['post' => $form($empty, media: 'application/json')],
-                '/implicit' => ['post' => $form(['type' => 'object', 'properties' => []])],
-                '/referenced' => ['get' => $form(['$ref' => '#/components/schemas/EmptyForm'])],
+                '/jobs' => ['delete' => $request(array_replace($empty, ['properties' => ['reason' => ['type' => 'string']]]))],
+                '/required' => ['post' => $request($empty, required: true) + ['parameters' => [$query]]],
+                '/json' => ['post' => array_replace($request($empty, media: 'application/json'), [
+                    'parameters' => [$filter],
+                    'responses' => [
+                        '200' => $json(['$ref' => '#/components/schemas/EmptyAllOf']),
+                        '400' => $json($empty),
+                    ],
+                ])],
+                '/implicit' => ['post' => $request(['type' => 'object', 'properties' => []])],
+                '/referenced' => ['get' => $request($emptyRef)],
             ],
-            'components' => ['schemas' => ['EmptyForm' => $empty]],
+            'components' => ['schemas' => [
+                'EmptyObject' => $empty,
+                'EmptyAlias' => $emptyRef,
+                'EmptyAllOf' => ['allOf' => [$emptyRef, $empty]],
+                'Envelope' => ['type' => 'object', 'properties' => [
+                    'inline' => $empty,
+                    'alias' => ['$ref' => '#/components/schemas/EmptyAlias'],
+                    'open' => ['type' => 'object', 'additionalProperties' => true],
+                    'items' => ['type' => 'array', 'items' => $emptyRef],
+                ]],
+            ]],
         ], JSON_THROW_ON_ERROR));
         $files = (new PhpExecutableEmitter('EmptyFormSdk', 'example/empty-forms'))->emit($contract);
 
@@ -79,28 +98,33 @@ final class SeparateInputsTest extends TestCase
             self::assertStringNotContainsString('requestMediaType', $files[$file]);
         }
         self::assertArrayHasKey('src/Bodies/Form/Jobs/Delete.php', $files);
-        self::assertArrayHasKey('src/Bodies/Form/Required/Post.php', $files);
-        self::assertArrayHasKey('src/Bodies/Form/Implicit/Post.php', $files);
-        self::assertStringContainsString('$body', $files['src/Resources/Json.php']);
-        self::assertStringContainsString('$body', $files['src/Resources/Referenced.php']);
+        self::assertArrayNotHasKey('src/Bodies/Form/Required/Post.php', $files);
+        self::assertArrayNotHasKey('src/Bodies/Form/Implicit/Post.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/EmptyObject.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/EmptyAllOf.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/Envelope/InlineDTO.php', $files);
+        self::assertStringContainsString('\stdClass $body', $files['src/Resources/Required.php']);
+        self::assertStringContainsString('): \stdClass', $files['src/Resources/Json.php']);
+        self::assertStringNotContainsString('$body', $files['src/Resources/Referenced.php']);
 
         $legacy = (new PhpExecutableEmitter('LegacyEmptyFormSdk', 'example/legacy-empty-forms', separateInputs: false))->emit($contract);
-        self::assertStringContainsString("'requestMediaType' => 'application/x-www-form-urlencoded'", $legacy['src/Resources/Widgets.php']);
+        self::assertStringNotContainsString('requestMediaType', $legacy['src/Resources/Widgets.php']);
 
-        $autoload = static function (string $class) use ($files): void {
-            if (str_starts_with($class, 'EmptyFormSdk\\')) {
-                $path = 'src/' . str_replace('\\', '/', substr($class, strlen('EmptyFormSdk\\'))) . '.php';
-                if (isset($files[$path])) { eval(substr($files[$path], strlen('<?php'))); }
-            }
+        $autoload = static function (string $class) use ($files, $legacy): void {
+            [$namespace, $relative] = array_pad(explode('\\', $class, 2), 2, '');
+            $package = match ($namespace) { 'EmptyFormSdk' => $files, 'LegacyEmptyFormSdk' => $legacy, default => [] };
+            $path = 'src/' . str_replace('\\', '/', $relative) . '.php';
+            if (isset($package[$path])) { eval(substr($package[$path], strlen('<?php'))); }
         };
         spl_autoload_register($autoload);
         try {
             $transport = new class implements TransportInterface {
                 public array $calls = [];
+                public int $status = 204;
                 public function send(string $method, string $url, array $headers, ?string $body): HttpResponse
                 {
                     $this->calls[] = compact('method', 'url', 'headers', 'body');
-                    return new HttpResponse(204, '');
+                    return new HttpResponse($this->status, $this->status === 204 ? '' : '{}');
                 }
             };
             $configuration = new \EmptyFormSdk\Configuration();
@@ -112,7 +136,7 @@ final class SeparateInputsTest extends TestCase
             );
             \EmptyFormSdk\Widgets::deleteById('a/b');
             \EmptyFormSdk\Jobs::delete(new \EmptyFormSdk\Bodies\Form\Jobs\Delete(reason: 'not needed'));
-            \EmptyFormSdk\Required::post(new \EmptyFormSdk\Bodies\Form\Required\Post());
+            \EmptyFormSdk\Required::post(new \stdClass());
 
             self::assertSame([
                 ['method' => 'GET', 'url' => 'https://example.test/widgets/a%2Fb?search=a%20b', 'headers' => ['Accept' => 'application/json', 'X-Trace' => 'trace-1'], 'body' => null],
@@ -122,6 +146,40 @@ final class SeparateInputsTest extends TestCase
             self::assertSame('application/x-www-form-urlencoded', $transport->calls[2]['headers']['Content-Type']);
             self::assertSame('', $transport->calls[3]['body']);
             self::assertSame('application/x-www-form-urlencoded', $transport->calls[3]['headers']['Content-Type']);
+
+            $value = new \stdClass();
+            $envelope = new \EmptyFormSdk\DTOs\Envelope((object) [
+                'inline' => $value, 'alias' => $value, 'open' => (object) ['key' => 'value'], 'items' => [$value],
+            ]);
+            self::assertEquals(
+                (object) ['inline' => $value, 'alias' => $value, 'open' => (object) ['key' => 'value'], 'items' => [$value]],
+                json_decode($envelope->toJsonForRequest(), flags: JSON_THROW_ON_ERROR),
+            );
+
+            $transport->status = 200;
+            $reply = \EmptyFormSdk\Json::post($value, new \EmptyFormSdk\Params\Query\Json\Post(filter: $value));
+            self::assertInstanceOf(\stdClass::class, $reply);
+            self::assertSame('https://example.test/json?filter=%7B%7D', $transport->calls[4]['url']);
+            self::assertSame('{}', $transport->calls[4]['body']);
+            $transport->status = 400;
+            try {
+                \EmptyFormSdk\Json::post($value);
+                self::fail('Expected an API error');
+            } catch (\SDKGenerator\Runtime\ApiException $error) {
+                self::assertInstanceOf(\stdClass::class, $error->payload);
+            }
+
+            $configuration = new \LegacyEmptyFormSdk\Configuration();
+            $configuration->transport = $transport;
+            \LegacyEmptyFormSdk\Client::configure($configuration);
+            $transport->status = 200;
+            self::assertInstanceOf(\stdClass::class, \LegacyEmptyFormSdk\Json::post(
+                new \LegacyEmptyFormSdk\PostParams\Json((object) ['body' => $value, 'filter' => $value]),
+            ));
+            self::assertSame($transport->calls[4], $transport->calls[6]);
+            $transport->status = 204;
+            \LegacyEmptyFormSdk\Required::post(new \LegacyEmptyFormSdk\PostParams\Required((object) ['body' => $value]));
+            self::assertSame($transport->calls[3], $transport->calls[7]);
         } finally {
             spl_autoload_unregister($autoload);
         }

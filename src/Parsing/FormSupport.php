@@ -14,17 +14,6 @@ final class FormSupport
     public const MEDIA = 'application/x-www-form-urlencoded';
     public const MULTIPART = 'multipart/form-data';
 
-    public static function isEmptyOptionalUrlEncodedForm(RequestBodyDefinition $body): bool
-    {
-        $schema = $body->schema;
-        return !$body->required && $body->mediaType === self::MEDIA
-            && ($body->content === [] || (count($body->content) === 1 && $body->content[0]->mediaType === self::MEDIA))
-            && $schema->kind === SchemaKind::Object && !$schema->nullable
-            && $schema->properties === [] && $schema->additionalProperties === false
-            && $schema->validation === [] && $schema->enumValues === [] && !$schema->hasDefault
-            && self::formats($body, []) === [];
-    }
-
     /** A single explicit media type, without silently selecting between alternatives. */
     /**
      * The one form media an operation consumes. `false` means `consumes` is declared nowhere (httpbin's `formData`
