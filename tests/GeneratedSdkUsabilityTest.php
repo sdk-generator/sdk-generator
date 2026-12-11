@@ -108,7 +108,7 @@ final class GeneratedSdkUsabilityTest extends TestCase
         $lists = new \ReflectionClass(\UsableSdk\DTOs\ReusableLists::class);
         self::assertSame($lists->getProperty('names')->getType()->getName(), $lists->getProperty('labels')->getType()->getName());
         self::assertNotSame($lists->getProperty('names')->getType()->getName(), $lists->getProperty('codes')->getType()->getName());
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(\TypedArray\RuleViolation::class);
         new \UsableSdk\DTOs\ReusableLists((object) ['codes' => ['x']]);
     }
 

@@ -12,7 +12,7 @@ final class ResponseSelectionGenerationTest extends TestCase {
         return json_decode(file_get_contents(__DIR__ . '/fixtures/response-selection-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
     }
     private static function files(array $document): array {
-        return (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void {
@@ -24,11 +24,11 @@ final class ResponseSelectionGenerationTest extends TestCase {
     }
     public function testVersionsAliasesJsonYamlAndNativeUnions(): void {
         $document = self::document(); $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\SelectionSdk', 'example/selection'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($expected, self::files($document));
         self::assertStringContainsString('DTOs\\Exact|\\Psr\\Http\\Message\\ResponseInterface|\\Example\\SelectionSdk\\DTOs\\Range|null', $expected['src/Resources/Responses.php']);
-        self::assertStringContainsString("400 => NULL", $expected['src/Resources/Responses.php']);
+        self::assertStringContainsString("400 => [\n                'type' => NULL,", $expected['src/Resources/Responses.php']);
         self::assertStringContainsString("'2XX' =>", $expected['src/Resources/Responses.php']);
         $document['components']['responses']['Range'] = $document['paths']['/responses']['get']['responses']['2XX'];
         $document['paths']['/responses']['get']['responses']['2XX'] = ['$ref' => '#/components/responses/Range'];
@@ -45,7 +45,7 @@ final class ResponseSelectionGenerationTest extends TestCase {
             };
             $resource = \Example\SelectionSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http))->resource(\Example\SelectionSdk\Resources\Responses::class);
             try {
-                $result = $resource->get(new \Example\SelectionSdk\GetParams\Responses((object) ['status' => $status]));
+                $result = $resource->get(new \Example\SelectionSdk\Params\Query\Responses\Get(status: $status));
                 self::assertLessThan(400, $status);
                 if ($status === 201) {
                     self::assertInstanceOf(\Psr\Http\Message\ResponseInterface::class, $result);
@@ -67,7 +67,7 @@ final class ResponseSelectionGenerationTest extends TestCase {
             };
             $resource = \Example\SelectionSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http))->resource(\Example\SelectionSdk\Resources\Responses::class);
             // A body that lacks what the schema of its status requires is read as that schema's model, never as another status's.
-            try { self::assertNotNull($resource->get(new \Example\SelectionSdk\GetParams\Responses((object) ['status' => $status]))); self::assertLessThan(400, $status); }
+            try { self::assertNotNull($resource->get(new \Example\SelectionSdk\Params\Query\Responses\Get(status: $status))); self::assertLessThan(400, $status); }
             catch (\SDKGenerator\Runtime\ApiException $error) { self::assertGreaterThanOrEqual(400, $status); self::assertSame('{}', $error->response->body); }
         }
     }

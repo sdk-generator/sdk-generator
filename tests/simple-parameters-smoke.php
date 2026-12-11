@@ -21,21 +21,24 @@ $http = empty($argv[2]) ? new class implements \Psr\Http\Client\ClientInterface 
 } : null;
 $resource = \Example\SimpleSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make(empty($argv[2]) ? 'https://api.example.test/v1' : $argv[2], httpClient: $http))
     ->resource(\Example\SimpleSdk\Resources\Items::class);
-$path = new \Example\SimpleSdk\PathParams\Items\ByIds((object) ['ids' => ['a,b', 'c/d', '%2F', 'ñ']]);
-$get = new \Example\SimpleSdk\GetParams\Items\ByIds((object) ['body' => 'query body', 'ids' => [2, 3], 'X-Codes' => ['alpha', 'x y']]);
-$post = new \Example\SimpleSdk\PostParams\Items\ByIds((object) ['queryBody' => 'query body', 'ids' => [2, 3], 'X-Codes' => ['alpha', 'x y'], 'body' => (object) ['name' => 'body name']]);
+$path = new \Example\SimpleSdk\PathParams\Items\ByIds(ids: ['a,b', 'c/d', '%2F', 'ñ']);
+$get = new \Example\SimpleSdk\Params\Query\Items\ByIds\Get(body: 'query body', ids: [2, 3]);
+$getHeaders = new \Example\SimpleSdk\Headers\Items\ByIds\Get(XCodes: ['alpha', 'x y']);
+$form = new \Example\SimpleSdk\DTOs\Form((object) ['name' => 'body name']);
+$post = new \Example\SimpleSdk\Params\Query\Items\ByIds\Post(body: 'query body', ids: [2, 3]);
+$postHeaders = new \Example\SimpleSdk\Headers\Items\ByIds\Post(XCodes: ['alpha', 'x y']);
 for ($attempt = 0; $attempt < 2; ++$attempt) {
-    $resource->getByIds($path, $get);
-    $resource->postByIds($path, $post);
+    $resource->getByIds($path, $get, $getHeaders);
+    $resource->postByIds($path, $form, $post, $postHeaders);
 }
 foreach ([['a,b'], ["a\r\nX: value"], [' a']] as $invalid) {
-    $post->XCodes = $invalid;
-    try { $resource->postByIds($path, $post); throw new RuntimeException('Invalid header mutation accepted.'); }
+    $postHeaders->XCodes = $invalid;
+    try { $resource->postByIds($path, $form, $post, $postHeaders); throw new RuntimeException('Invalid header mutation accepted.'); }
     catch (UnexpectedValueException) {}
 }
-$post->XCodes = ['alpha'];
+$postHeaders->XCodes = ['alpha'];
 $path->ids = ['valid'];
-try { $post->body->name = ''; $resource->postByIds($path, $post); throw new RuntimeException('Invalid body mutation accepted.'); }
+try { $form->name = ''; $resource->postByIds($path, $form, $post, $postHeaders); throw new RuntimeException('Invalid body mutation accepted.'); }
 catch (UnexpectedValueException) {}
 if ($http !== null && $http->calls !== 4) { throw new RuntimeException('Invalid mutations reached HTTP.'); }
 echo 'PUBLISHED_SIMPLE_PARAMETER_SDK_OK', PHP_EOL;

@@ -23,7 +23,7 @@ final class ParameterOverrideTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides', separateInputs: false))->emit(self::contract($document));
+        return (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides'))->emit(self::contract($document));
     }
     private static function swagger(): array
     {
@@ -76,7 +76,7 @@ final class ParameterOverrideTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\OverrideSdk', 'example/overrides'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.4';
         self::assertSame($expected, self::files($document));
         foreach (['parameters', 'get', 'post'] as $level) {
@@ -114,7 +114,7 @@ final class ParameterOverrideTest extends TestCase
             }
         }
     }
-    public function testBothParameterDtosUseOnlyEffectiveTypesStylesAndValidation(): void
+    public function testEveryParameterClassUsesOnlyEffectiveTypesStylesAndValidation(): void
     {
         $http = new class () implements \Psr\Http\Client\ClientInterface {
             public array $requests = [];
@@ -127,11 +127,14 @@ final class ParameterOverrideTest extends TestCase
         $configuration = new \Example\OverrideSdk\Configuration();
         $configuration->httpClient = $http;
         \Example\OverrideSdk\Client::configure($configuration);
-        $get = new \Example\OverrideSdk\GetParams\Items\ById((object) ['querySelector' => [0], 'selector' => 'hdr', 'body' => 'query body', 'theme' => 'dark']);
-        \Example\OverrideSdk\Items::getById('a', $get);
-        $post = new \Example\OverrideSdk\PostParams\Items\ById((object) ['querySelector' => 'x/y', 'selector' => 'h', 'queryBody' => 'query body', 'theme' => 'dark', 'body' => (object) ['name' => 'body name']]);
+        $get = new \Example\OverrideSdk\Params\Query\Items\ById\Get(selector: [0], body: 'query body');
+        $getHeaders = new \Example\OverrideSdk\Headers\Items\ById\Get(selector: 'hdr');
+        $getCookies = new \Example\OverrideSdk\Params\Cookie\Items\ById\Get(theme: 'dark');
+        \Example\OverrideSdk\Items::getById('a', $get, $getHeaders, $getCookies);
+        $post = new \Example\OverrideSdk\Params\Query\Items\ById\Post(selector: 'x/y', body: 'query body');
         $resource = \Example\OverrideSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($configuration->baseUrl, httpClient: $http))->resource(\Example\OverrideSdk\Resources\Items::class);
-        $resource->postById('a', $post);
+        $resource->postById('a', new \Example\OverrideSdk\DTOs\Form((object) ['name' => 'body name']), $post,
+            new \Example\OverrideSdk\Headers\Items\ById\Post(selector: 'h'), new \Example\OverrideSdk\Params\Cookie\Items\ById\Post(theme: 'dark'));
         self::assertSame('https://example.test/items/.a?body=query%20body&selector=0', (string) $http->requests[0]->getUri());
         self::assertSame('hdr', $http->requests[0]->getHeaderLine('selector'));
         self::assertSame('https://example.test/items/;id=a?body=query%20body&selector=x%2Fy', (string) $http->requests[1]->getUri());
@@ -141,11 +144,11 @@ final class ParameterOverrideTest extends TestCase
             self::assertSame('theme=dark', $request->getHeaderLine('Cookie'));
         }
         // A list has no hook and a call only serializes: the list is sent as it is.
-        $get->querySelector = [];
-        $resource->getById('a', $get);
+        $get->selector = [];
+        $resource->getById('a', $get, $getHeaders, $getCookies);
         self::assertCount(3, $http->requests);
         try {
-            $post->querySelector = ''; // a scalar parameter checks its rules where it is assigned
+            $post->selector = ''; // a scalar parameter checks its rules where it is assigned
             self::fail('Invalid assignment accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(3, $http->requests);

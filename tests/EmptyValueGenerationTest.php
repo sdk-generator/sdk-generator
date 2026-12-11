@@ -18,7 +18,7 @@ final class EmptyValueGenerationTest extends TestCase
     }
     private static function files(array $document, string $namespace = 'Example\\EmptySdk', bool $strict = true): array
     {
-        return (new PhpExecutableEmitter($namespace, 'example/empty', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
+        return (new PhpExecutableEmitter($namespace, 'example/empty'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
     }
     public static function setUpBeforeClass(): void
     {
@@ -40,7 +40,7 @@ final class EmptyValueGenerationTest extends TestCase
         foreach (['empty-values-openapi30.json','empty-values-swagger2.json'] as $fixture) {
             $document = self::document($fixture);
             $expected = self::files($document);
-            self::assertSame($expected, (new PhpExecutableEmitter('Example\\EmptySdk', 'example/empty', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+            self::assertSame($expected, (new PhpExecutableEmitter('Example\\EmptySdk', 'example/empty'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
             $without = $document;
             $parameters = isset($document['swagger']) ? $without['parameters'] : $without['components']['parameters'];
             foreach ($parameters as &$parameter) {
@@ -103,27 +103,35 @@ final class EmptyValueGenerationTest extends TestCase
             };
             $clientType = $namespace.'\\Client';
             $configurationType = $namespace.'\\Configuration';
-            $getType = $namespace.'\\GetParams\\Items';
-            $postType = $namespace.'\\PostParams\\Items';
-            $jsonType = $namespace.'\\PostParams\\Json';
+            $getType = $namespace.'\\Params\\Query\\Items\\Get';
+            $postType = $namespace.'\\Params\\Query\\Items\\Post';
+            $jsonType = $namespace.'\\Params\\Query\\Json\\Post';
+            $formType = $namespace.'\\DTOs\\Form';
             $configuration = new $configurationType();
             $configuration->httpClient = $http;
             $clientType::configure($configuration);
-            $values = ['requiredEmpty' => '', 'q' => '', 'body' => '', 'nullable' => null, 'count' => 0, 'enabled' => false, 'labels' => [''], 'csv' => [''], 'strict' => 'x', 'X-Trace' => 'trace'];
-            $get = new $getType((object) $values);
+            $values = ['requiredEmpty' => '', 'q' => '', 'body' => '', 'nullable' => null, 'count' => 0, 'enabled' => false, 'labels' => [''], 'csv' => [''], 'strict' => 'x'];
+            $get = new $getType(...$values);
+            $headers = static fn (string $verb, string $resource = 'Items') => new ($namespace.'\\Headers\\'.$resource.'\\'.$verb)(XTrace: 'trace');
             $facade = $namespace.'\\Items';
-            $facade::get($get);
+            $facade::get($get, $headers('Get'));
             $client = $clientType::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($configuration->baseUrl, httpClient: $http));
             $resource = $client->resource($namespace.'\\Resources\\Items');
             $get->q = null;
             $get->labels = [];
             $get->csv = [];
-            $resource->get($get);
-            $values['queryBody'] = $values['body'];
-            $values['body'] = (object) ['name' => '', 'nullable' => null, 'strict' => 'x', 'count' => 0, 'enabled' => false, 'labels' => ['']];
-            $post = new $postType((object) $values);
-            $resource->post($post);
-            $client->resource($namespace.'\\Resources\\Json')->post(new $jsonType((object) $values));
+            $resource->get($get, $headers('Get'));
+            $fields = (object) ['name' => '', 'nullable' => null, 'strict' => 'x', 'count' => 0, 'enabled' => false, 'labels' => ['']];
+            $form = new $formType($fields);
+            // Swagger declares the form fields inline, so that body has a form class of its own.
+            $formBodyType = $namespace.'\\Bodies\\Form\\Items\\Post';
+            $itemsForm = class_exists($formBodyType)
+                ? new $formBodyType((object) array_replace(
+                    (array) $fields, ['labels' => new \TypedArray\StringArray($fields->labels)],
+                ))
+                : $form;
+            $resource->post($itemsForm, new $postType(...$values), $headers('Post'));
+            $client->resource($namespace.'\\Resources\\Json')->post($form, new $jsonType(...$values), $headers('Post', 'Json'));
             $query = 'body=&count=0&csv=&enabled=false&labels=&q=&requiredEmpty=&strict=x';
             self::assertSame('https://example.test/items?'.$query, (string) $http->requests[0]->getUri());
             self::assertSame('https://example.test/items?body=&count=0&enabled=false&requiredEmpty=&strict=x', (string) $http->requests[1]->getUri());
@@ -144,7 +152,7 @@ final class EmptyValueGenerationTest extends TestCase
                 self::assertCount(4, $http->requests);
             }
             try {
-                $post->body->strict = '';
+                $itemsForm->strict = '';
                 self::fail('allowEmptyValue bypassed form constraints.');
             } catch (\UnexpectedValueException) {
                 self::assertCount(4, $http->requests);
@@ -154,12 +162,12 @@ final class EmptyValueGenerationTest extends TestCase
     public function testRequiredAndNativeTypesRemainAuthoritative(): void
     {
         foreach (['Example\\EmptySdk','Example\\EmptySwaggerSdk'] as $namespace) {
-            $getType = $namespace.'\\GetParams\\Items';
-            foreach ([(object) [], (object) ['requiredEmpty' => null], (object) ['requiredEmpty' => '', 'count' => ''], (object) ['requiredEmpty' => '', 'labels' => '']] as $value) {
+            $getType = $namespace.'\\Params\\Query\\Items\\Get';
+            foreach ([[], ['requiredEmpty' => null], ['requiredEmpty' => '', 'count' => ''], ['requiredEmpty' => '', 'labels' => '']] as $value) {
                 try {
-                    new $getType($value);
+                    new $getType(...$value);
                     self::fail('Flag bypassed required or native type.');
-                } catch (\UnexpectedValueException) {
+                } catch (\ArgumentCountError|\TypeError) {
                     self::assertTrue(true);
                 }
             }

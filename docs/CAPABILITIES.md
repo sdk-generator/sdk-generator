@@ -10,7 +10,7 @@ One page with what **sdk-generator** and **[sdk-runtime](https://github.com/sdk-
 - [5. Authentication](#5-authentication)
 - [6. Contracts as they are published](#6-contracts-as-they-are-published)
 - [7. The runtime without a specification](#7-the-runtime-without-a-specification)
-- [8. Faster and lighter than OpenAPI Generator](#8-faster-and-lighter-than-openapi-generator)
+- [8. Performance and installed size](#8-performance-and-installed-size)
 - [9. Proven on real APIs](#9-proven-on-real-apis)
 - [10. What it does not do (yet)](#10-what-it-does-not-do-yet)
 
@@ -62,14 +62,14 @@ What a contract describes becomes ordinary PHP 8.4, without getters, setters or 
 | --- | --- |
 | An object schema | A `DTO` with native typed properties (`public ?string $email`), renamed for PHP when the wire name is not a valid identifier |
 | `enum` | A backed `enum` |
-| An array | A typed collection on [TypedArray](https://github.com/sdk-generator/typed-array) (`/** @extends TypedArray<User> */`, so PHPStan knows the items) |
+| An array | A typed list on [typed-array](https://github.com/sdk-generator/typed-array): the library's `StringArray`, `IntegerArray`... for plain scalars, or a class next to its item (`Collections\UserArray`, `/** @extends TypedArray<User> */`, so PHPStan knows the items). See [Collections](COLLECTIONS.md) |
 | `additionalProperties` | A typed `Map` |
 | `allOf` with one parent | PHP class inheritance; refinements of the parent are merged |
 | `oneOf` / `anyOf` | A union class that recognizes its branch by a declared discriminator, or else by marks computed at generation (JSON type, required members, fixed values); branches nothing tells apart are built as the model they extend. No schema is embedded (`--union-schemas` embeds them for whole-schema checks) |
 | Type sets (`[string, integer]`) | Native PHP union types (`int\|string`) |
 | `readOnly` / `writeOnly` | Not required or not sent in the direction where they do not apply |
 | An operation | A static method on the class of its route (`Users::getById(88)`) and the same method on an instance client (`Client::connect($config)->resource(Users::class)`) |
-| Parameters | `Params\Query`, `Headers`, `Params\Cookie` and `PathParams`, with typed constructors/hooks; `--legacy-inputs` retains `GetParams`/`PostParams` |
+| Parameters | `Params\Query`, `Headers`, `Params\Cookie` and `PathParams`, with typed constructors/hooks, one class per location (`GetParams`/`PostParams` and `--legacy-inputs` were removed in 4.0.0) |
 | An error body | A typed `ApiException::$error`; identical error bodies across operations are one shared class (Casafari: 79 error classes became 7) |
 | Servers and variables | Named servers you choose in `Configuration`, variables validated against their enum |
 
@@ -80,9 +80,9 @@ Names are stable: the same document always gives the same classes, and a name PH
 Validation is about what **you** put into a model, and it happens on the line where you put it.
 
 - **The PHP type is the first rule.** A property is natively typed, so `$location->id = 'abc'` on an integer is a `TypeError`, not a value stored and sent. OpenAPI Generator's setters take untyped parameters and store it.
-- **Every rule of the contract becomes a PHP 8.4 `set` hook** on the property: `minLength`, `maxLength`, `pattern`, `minimum`/`maximum`, `multipleOf`, `enum`, `const`, `minItems`/`maxItems`/`uniqueItems`, property counts, and compositions (`allOf`, `oneOf`, `not`, `if`/`then`/`else`...) through an embedded JSON Schema validator.
-- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
-- **A call only serializes, and an answer is trusted.** Nothing is checked twice: a request is not validated again when sent, and an answer is read as the API sent it. PHP's own type errors still refuse a value that does not fit, as an `InvalidResponseException` carrying the raw response.
+- **Assignment and construction.** PHP 8.4 hooks enforce supported model property rules. Typed collections check their own item and list rules on writes such as `append` and `$list[] = $x`. Generated JSON Schema rules cover supported constraints that need to inspect multiple values.
+- **Request validation.** The operation checks rules on native bodies. Use `$dto->validateForRequest()` for a check of the DTO's required fields and nested changes before sending.
+- **Response validation.** Hydration preserves values compatible with the response type. An incompatible value raises `InvalidResponseException` with the raw response. Use `$dto->validateForResponse()` or `$list->validateContents()` to check received data explicitly.
 - **Formats** (`date-time`, `uuid`, `email`, `ipv4`...) are documentation, as JSON Schema says, and are asserted with `--validate-formats`. `int32` is always asserted, since PHP has no 32-bit integer.
 
 Messages say where and why: `Validation maxLength failed at Acme\Accounts\DTOs\NewUser::name (limit 50).` Details: the runtime's [validation guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/validation.md) and [formats](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/FORMATS.md); this repository's [schema rules](SCHEMA_RULES.md).
@@ -96,6 +96,7 @@ Messages say where and why: `Validation maxLength failed at Acme\Accounts\DTOs\N
 | Headers and cookies | Typed header parameters, cookie parameters and API keys in cookies | [Cookies](COOKIES.md) |
 | Bodies | JSON (models, maps, lists, scalars, `null`), URL-encoded and multipart forms nested at any depth, file uploads and lists of files, text and raw bytes, `+json` vendor types | [Request bodies](REQUEST_BODIES.md), [Forms](FORMS.md), [MIME](MIME_MEDIA.md) |
 | Empty, omitted, `null` | Three different things on the wire, kept apart | [Empty values](EMPTY_VALUES.md) |
+| Empty objects | An object with nothing to type is `\stdClass`, with no generated class; optional empty forms disappear from the signature | [Empty objects](EMPTY_OBJECTS.md) |
 | Responses | Exact, range (`4XX`) and `default` status selection; several media types per status; headers; bodies with no content | [Responses](RESPONSES.md) |
 | Files and streams | Downloads as PSR-7 streams, never loaded whole into memory; raw CSV/XML/text kept as bytes | [Downloads](DOWNLOADS.md), [Raw media](RAW_MEDIA.md) |
 | Transport | Guzzle by default, any PSR-18 client, or your own; middleware; compression; tests without a network | [Transport](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/transport.md) |
@@ -130,28 +131,13 @@ The runtime is a library, not only the base of generated code. For an API with n
 
 When there is no contract but there is traffic, there is a third way: save the calls as a HAR from the browser, or the requests as a Postman collection, and generate (section 1).
 
-## 8. Faster and lighter than OpenAPI Generator
+## 8. Performance and installed size
 
-Candidate input-mode measurements (2026-12-08), including the overhead of separate inputs, are recorded in the [paired report and raw data](../benchmark/inputs/results/2026-12-08/REPORT.md). The released-version comparisons below keep their original measurement dates.
+The [2026-12-11 follow-up in the README](../README.md#performance-on-the-same-api-contracts) gives the measured latency and installed size for five SDKs. It includes the isolated changes to nested allOf DTOs and scalar collections and the direct-constructor timing control for Wikimedia. [Full results](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md)
 
-The same published contract, generated by this tool and by **OpenAPI Generator 7.26** (PHP, Guzzle, `modern`), PHP 8.4, one clean process per measurement, the same real answer served to both, median of 7. Last measured on **2026-12-04** with generator 1.19.0 and runtime 1.16.0. Anyone can rerun the workflows (`audit-casafari`, `audit-apis`, `audit-speed` in the runtime; `compare-openapi-generator` here); every benchmark and how to repeat it is listed in [benchmark/README.md](../benchmark/README.md).
+The shared runtime implements transport, authentication and validation for all generated SDKs in a Composer project. Typed DTOs hydrate JSON, and generated DTOs can construct their typed maps directly. Form bodies inherit from Model, whose assignment hooks and validation work on already-typed values. Only the classes used by a call are autoloaded.
 
-| API | Generated code | Installed (code + dependencies) | A call: time | A call: peak memory |
-| --- | ---: | ---: | ---: | ---: |
-| **PokeAPI** (102 operations, OpenAPI 3.1), one Pokémon of 350 KB | **0.91 MB** vs 5.15 MB | **3.6 MB** vs 6.7 MB | **0.50×** (5.2 ms vs 10.5 ms) | **0.67×** (9.7 MB vs 14.4 MB) |
-| PokeAPI, a list of 20 | | | **0.80×** | **0.52×** |
-| **Casafari** (46 operations, OpenAPI 3.1) | **1.16 MB** vs 4.74 MB | **4.0 MB** vs 6.3 MB | 0.74× (flat) to 1.04× (nested) | **0.25×** (2.5 MB vs 10 MB) |
-| **Wikimedia** (35 operations, Swagger 2.0) | **0.26 MB** vs 1.8 MB | **3.0 MB** vs 3.3 MB | **0.52×** | 0.87× |
-| **met.no** (12 operations, Swagger 2.0) | **58 KB** vs 386 KB | 2.8 MB vs **1.9 MB** | **0.33×** | **0.47×** |
-| **Stripe** (612 operations, OpenAPI 3.0), client + first call | **13.6 MB** vs 66.8 MB | | **0.05×** (6.2 ms vs 126 ms; 1.9 vs 16.4 ms with OPcache) | **0.05×** (1.3 MB vs 28 MB) |
-| PokeAPI + Wikimedia + met.no in one project | | **3.9 MB** vs 8.6 MB | | |
-| Memory growth over thousands of calls | | | | **4 KiB** vs 163 to 3,130 KiB |
-
-Why: the engine lives once in the runtime instead of being copied into every SDK; a union recognizes its branch by marks computed at generation instead of carrying schemas (Stripe went from 336 MB to 13.6 MB with 1.19.0); a value is checked once, where it enters a model; each model hydrates inline from a `match` written for it; and only the classes a call uses are loaded.
-
-**Where it is not better.** On a small API with a small answer, the first call in a fresh process is about **1.25× slower** (5.81 ms against 4.62 ms with runtime and generator 2.0.0 on the runner of 2026-12-04; 1.25× with OPcache's file cache; the whole process 1.14×), because more files are compiled (36 against 26). With larger answers it is faster (one PokeAPI Pokémon 0.62×), and on a large API client + first call is a twentieth (Stripe, table above). `opcache.preload` brought it to about 0.75 ms in a local measurement (runtime 1.14.2). The runtime is paid once, so a single very small API installs more (met.no alone). It needs PHP 8.4, and it covers less of OpenAPI. Method and every table: [Why this runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md), [audit](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/AUDIT.md).
-
-**Against the commercial generators.** Fern, Speakeasy and APIMatic, with what was measured (Fern and OpenAPI Generator on the same contract) and what comes from their documentation, including where they win: [Comparison with Fern, Speakeasy and APIMatic](COMPARISON.md).
+The size and speed tradeoffs depend on the contract, payload and startup conditions. The [runtime performance notes](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md) cover first-call cost and OPcache. The [commercial comparison](COMPARISON.md) covers Fern, Speakeasy and APIMatic.
 
 ## 9. Proven on real APIs
 
@@ -161,7 +147,7 @@ Each of these is generated from the API's contract as published (or, where none 
 | --- | ---: | --- |
 | [infobip-sdk](https://github.com/sdk-generator/infobip-sdk) | 1,004 | Published OpenAPI: SMS, WhatsApp, voice, email, RCS... |
 | [commercetools-sdk](https://github.com/sdk-generator/commercetools-sdk) | 828 | Published RAML 1.0 reference (5 binary/deprecated operations left out) |
-| [stripe-sdk](https://github.com/sdk-generator/stripe-sdk) | 612 | Published OpenAPI 3.0: 611 nested form bodies, 13,564 files |
+| [stripe-sdk](https://github.com/sdk-generator/stripe-sdk) | 612 | Published OpenAPI 3.0 |
 | [sendgrid-sdk](https://github.com/sdk-generator/sendgrid-sdk) | 391 | 46 published OpenAPI 3.1 documents merged into one |
 | [marketo-sdk](https://github.com/sdk-generator/marketo-sdk) | 381 | Published Swagger 2.0, four APIs |
 | [mailjet-sdk](https://github.com/sdk-generator/mailjet-sdk) | 151 | Published OpenAPI 3.1 |
@@ -186,7 +172,7 @@ Each of these is generated from the API's contract as published (or, where none 
 | [restb-sdk](https://github.com/sdk-generator/restb-sdk) | 4 | Reconstructed from its public SDK |
 | [redsys-sdk](https://github.com/sdk-generator/redsys-sdk) | 4 + signing | The runtime by hand (section 7) |
 
-Besides these, CI generates SDKs from the unmodified contracts of Swagger Petstore (v2 and v3), Frankfurter and httpbin and calls the real servers, and benchmarks PokeAPI, Wikimedia and met.no. Every API added found something to fix, and each fix is a regression test.
+Besides these, CI generates SDKs from the unmodified contracts of Swagger Petstore (v2 and v3), Frankfurter and httpbin and calls the real servers. [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark) measures PokeAPI, Wikimedia and met.no. Every API added found something to fix, and each fix is a regression test.
 
 **Quality gates on every change:** PHPUnit on PHP 8.4 and 8.5, minimum dependency versions, an advisory audit, generated SDKs installed and analysed at PHPStan max, and HTTP smoke tests against a local server.
 

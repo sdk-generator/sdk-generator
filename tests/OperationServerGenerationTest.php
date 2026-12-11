@@ -20,7 +20,7 @@ final class OperationServerGenerationTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         $contract = (new SpecificationNormalizer())->fromJson(self::source(), strict: true);
-        $files = (new PhpExecutableEmitter('Example\\OperationServers', 'example/operation-servers', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\OperationServers', 'example/operation-servers'))->emit($contract);
         spl_autoload_register(static function (string $class) use ($files): void {
             $prefix = 'Example\\OperationServers\\';
             if (str_starts_with($class, $prefix)) {
@@ -49,7 +49,7 @@ final class OperationServerGenerationTest extends TestCase
         $transport = self::transport();
         $client = \Example\OperationServers\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://configured.example.test/v9', transport: $transport));
         $items = $client->resource(\Example\OperationServers\Resources\Items::class);
-        $items->getById('a/b', new \Example\OperationServers\GetParams\Items\ById((object) ['q' => 'a b']));
+        $items->getById('a/b', new \Example\OperationServers\Params\Query\Items\ById\Get(q: 'a b'));
         $items->postById('a/b');
         $client->resource(\Example\OperationServers\Resources\Root::class)->get();
         $client->resource(\Example\OperationServers\Resources\Equivalent::class)->get();

@@ -1,7 +1,5 @@
 # Query arrays (generator v0.11.0 / runtime v0.8.0)
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 Query parameters with non-null primitive items generate native PHP `array`
 properties, documented as `list<string>`, `list<int>`, `list<bool>` or
@@ -23,11 +21,9 @@ For the included `query-arrays-openapi31.json` fixture, generated with namespace
 `Example\QueryLists`, callers can pass:
 
 ```php
-$params = new \Example\QueryLists\GetParams\Items((object) [
-    'ids' => [1, 2],
-    'codes' => ['a,b', 'x y'],
-]);
-$client->resource(\Example\QueryLists\Resources\Items::class)->get($params);
+$client->resource(\Example\QueryLists\Resources\Items::class)->get(
+    new \Example\QueryLists\Params\Query\Items\Get(ids: [1, 2], codes: ['a,b', 'x y']),
+);
 ```
 
 The query is `codes=a%2Cb,x%20y&ids=1&ids=2`. Each item and parameter name is

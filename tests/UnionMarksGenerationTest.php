@@ -86,7 +86,7 @@ final class UnionMarksGenerationTest extends TestCase
         $wheres = array_column(self::$warnings, 'where');
         self::assertSame([], array_filter($wheres, static fn (string $w): bool => str_contains($w, 'Action') || str_contains($w, 'Order')));
         // Two string enums are one enum of both.
-        self::assertSame('machineDetection', \Example\MarksSdk\Enums\Action::from('machineDetection')->value);
+        self::assertSame('machineDetection', \Example\MarksSdk\Enums\ActionEnum::from('machineDetection')->value);
         $order = \Example\MarksSdk\DTOs\OneOfOrder::fromValue((object) ['type' => 'ALPHANUMERIC_REGISTRATION', 'sender' => 'ACME']);
         self::assertInstanceOf(\Example\MarksSdk\DTOs\AlphaOrder::class, $order->matchedVariants()[0]);
     }

@@ -31,7 +31,7 @@ final class FileListGenerationTest extends TestCase
     }
     private static function files(array $document): array
     {
-        return (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
     }
     public static function setUpBeforeClass(): void
@@ -57,7 +57,7 @@ final class FileListGenerationTest extends TestCase
         $document = self::document();
         $expected = self::files($document);
         $contract = (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists', separateInputs: false))->emit($contract));
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\FileLists', 'example/file-lists'))->emit($contract));
         $document['openapi'] = '3.0.3';
         foreach (['Form', 'OptionalForm'] as $name) {
             $document['components']['schemas'][$name]['properties']['note'] = ['type' => 'string', 'nullable' => true];
@@ -77,12 +77,11 @@ final class FileListGenerationTest extends TestCase
         $config->baseUrl = 'https://api.example.test/v1';
         $config->transport = $transport;
         \Example\FileLists\Client::configure($config);
-        \Example\FileLists\Items::get(new \Example\FileLists\GetParams\Items((object) ['name' => 'query +']));
-        $params = new \Example\FileLists\PostParams\Items((object) [
-            'name' => 'query name', 'queryBody' => 'query-body', 'X-Trace' => 'trace',
-            'body' => (object) ['name' => 'body name', 'attachments' => [self::upload(), self::upload("pdf\x00", 'second.pdf', 'application/pdf')]],
-        ]);
-        \Example\FileLists\Items::post($params);
+        \Example\FileLists\Items::get(new \Example\FileLists\Params\Query\Items\Get(name: 'query +'));
+        $form = new \Example\FileLists\DTOs\Form((object) ['name' => 'body name', 'attachments' => [self::upload(), self::upload("pdf\x00", 'second.pdf', 'application/pdf')]]);
+        $query = new \Example\FileLists\Params\Query\Items\Post(name: 'query name', body: 'query-body');
+        $headers = new \Example\FileLists\Headers\Items\Post(XTrace: 'trace');
+        \Example\FileLists\Items::post($form, $query, $headers);
         self::assertNull($transport->calls[0]['body']);
         self::assertSame('https://api.example.test/v1/items?name=query%20%2B', $transport->calls[0]['url']);
         $call = $transport->calls[1];
@@ -95,8 +94,8 @@ final class FileListGenerationTest extends TestCase
         self::assertStringContainsString("\r\n\r\n\x00\xff\r\n", $call['body']);
         self::assertStringContainsString("\r\n\r\npdf\x00\r\n", $call['body']);
         self::assertLessThan(strpos($call['body'], 'filename="second.pdf"'), strpos($call['body'], 'filename="first.png"'));
-        $params->body->attachments[1] = "raw\x00\xff";
-        \Example\FileLists\Items::post($params);
+        $form->attachments[1] = "raw\x00\xff";
+        \Example\FileLists\Items::post($form, $query, $headers);
         self::assertStringContainsString('filename="attachments.bin"', $transport->calls[2]['body']);
         self::assertStringContainsString("\r\n\r\nraw\x00\xff\r\n", $transport->calls[2]['body']);
     }
@@ -126,24 +125,24 @@ final class FileListGenerationTest extends TestCase
         $items = \Example\FileLists\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $transport))->resource(\Example\FileLists\Resources\Items::class);
         foreach ([[], [null], [1], ['key' => 'bytes'], [[1]], ['a', 'b', 'c']] as $value) {
             try {
-                $items->post(new \Example\FileLists\PostParams\Items((object) ['body' => (object) ['name' => 'Ada', 'attachments' => $value]]));
+                $items->post(new \Example\FileLists\DTOs\Form((object) ['name' => 'Ada', 'attachments' => $value]));
                 self::fail('Invalid file list accepted.');
             } catch (\UnexpectedValueException) {
                 self::assertSame([], $transport->calls);
             }
         }
-        $params = new \Example\FileLists\PostParams\Items((object) ['body' => (object) ['name' => 'Ada', 'attachments' => [self::upload()]]]);
-        $params->body->attachments[] = null;
+        $form = new \Example\FileLists\DTOs\Form((object) ['name' => 'Ada', 'attachments' => [self::upload()]]);
+        $form->attachments[] = null;
         try {
-            $items->post($params);
+            $items->post($form);
             self::fail('Invalid file list mutation accepted.');
         } catch (\UnexpectedValueException) {
             self::assertSame([], $transport->calls);
         }
         // A call only serializes: a required list that was removed afterwards is not checked, and the request is sent.
-        $params = new \Example\FileLists\PostParams\Items((object) ['body' => (object) ['name' => 'Ada', 'attachments' => [self::upload()]]]);
-        unset($params->body->attachments);
-        $items->post($params);
+        $form = new \Example\FileLists\DTOs\Form((object) ['name' => 'Ada', 'attachments' => [self::upload()]]);
+        unset($form->attachments);
+        $items->post($form);
         self::assertNotSame([], $transport->calls);
     }
 
@@ -185,11 +184,11 @@ final class FileListGenerationTest extends TestCase
         }
         unset($path, $content);
         $jsonFiles = self::files($document);
-        self::assertStringContainsString('StringCollection $attachments', $jsonFiles['src/DTOs/Form.php']);
+        self::assertStringContainsString('\TypedArray\StringArray $attachments', $jsonFiles['src/DTOs/Form.php']);
         self::assertStringNotContainsString('public array $attachments;', $jsonFiles['src/DTOs/Form.php']);
         $document = self::document();
         $document['paths']['/items']['post']['requestBody']['content']['multipart/form-data']['schema'] = $document['components']['schemas']['Form'];
-        self::assertStringContainsString('public array $attachments;', self::files($document)['src/Requests/Items/Post.php']);
+        self::assertStringContainsString('public array $attachments;', self::files($document)['src/DTOs/Items/Post.php']);
     }
 
     public function testInheritedNativeListsRetainItemValidationWithoutRedeclaringFields(): void

@@ -16,7 +16,7 @@ final class CatalogApiGenerationTest extends TestCase
         $spec = file_get_contents(__DIR__ . '/fixtures/' . $filename);
         self::assertIsString($spec);
         $contract = (new SpecificationNormalizer())->fromJson($spec);
-        return (new PhpExecutableEmitter('Preview\\CatalogSdk', 'preview/catalog-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Preview\\CatalogSdk', 'preview/catalog-sdk'))->emit($contract);
     }
 
     public function testUnrelatedCatalogSpecProducesTheSamePhpForThreeDialects(): void
@@ -30,8 +30,8 @@ final class CatalogApiGenerationTest extends TestCase
         self::assertArrayHasKey('src/DTOs/BookDraft.php', $swagger);
         self::assertArrayHasKey('src/Resources/Books.php', $swagger);
         self::assertArrayHasKey('src/Resources/Books.php', $swagger);
-        self::assertArrayHasKey('src/Collections/StringCollection.php', $swagger);
-        self::assertArrayHasKey('src/Enums/Book/GenreEnum.php', $swagger);
+        self::assertArrayNotHasKey('src/Collections/StringCollection.php', $swagger, 'a list of strings is the library StringArray');
+        self::assertArrayHasKey('src/Enums/GenreEnum.php', $swagger);
     }
 
     public function testCatalogContractsPreserveFormatsAndTypedEndpointSignatures(): void
@@ -55,11 +55,11 @@ final class CatalogApiGenerationTest extends TestCase
         self::assertStringContainsString('public float $price;', $out['src/DTOs/Book.php']);
         self::assertStringContainsString('public bool $available;', $out['src/DTOs/Book.php']);
         self::assertStringContainsString(
-            'public function getBySku(string $sku, ?\\Preview\\CatalogSdk\\GetParams\\Books\\BySku $params = null): \\Preview\\CatalogSdk\\DTOs\\Book',
+            'public function getBySku(string $sku, ?\\Preview\\CatalogSdk\\Params\\Query\\Books\\BySku\\Get $query = null): \\Preview\\CatalogSdk\\DTOs\\Book',
             $out['src/Resources/Books.php'],
         );
         self::assertStringContainsString(
-            'public function post(\\Preview\\CatalogSdk\\DTOs\\BookDraft $payload): \\Preview\\CatalogSdk\\DTOs\\Book',
+            'public function post(\\Preview\\CatalogSdk\\DTOs\\BookDraft $body): \\Preview\\CatalogSdk\\DTOs\\Book',
             $out['src/Resources/Books.php'],
         );
         self::assertStringContainsString("'/books/{sku}'", $out['src/Resources/Books.php']);

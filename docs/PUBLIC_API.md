@@ -20,7 +20,7 @@ Query, header and cookie classes follow the full route tree, including `ById` fo
 
 Arguments appear in this order: identifier, body, query, headers, cookies, including only arguments relevant to the operation. Query, headers and cookies can be omitted when their contract parameters are optional. A group containing required parameters must be supplied, even though its PHP argument defaults to null. See [locations, required groups and call examples](SEPARATE_INPUTS.md).
 
-Use `--legacy-inputs` to retain the previous combined `GetParams`/`PostParams` signatures. `--separate-inputs` is an explicit alias for the default.
+Generator 4.x emits separate inputs. Passing `--legacy-inputs` stops generation with an error. Existing command lines can still include `--separate-inputs`.
 
 ## Source structure
 
@@ -38,8 +38,9 @@ src/
   DTOs/User.php                    referenced OpenAPI response schema
   DTOs/Users/Patch.php             operation-specific inline JSON PATCH body
   Responses/Users/Post.php         operation-specific inline POST response
-  Collections/...                  runtime TypedArray subclasses
-  Enums/...                        typed backed enums
+  Collections/...                  typed-array lists, in the path of their item
+  Enums/RoleEnum.php               one backed enum per type and set of values (see ENUMS.md)
+  Enums/Status/CreditNoteEnum.php  an enum whose name others share, in the folder of that name
 ~~~
 
 Each URL literal becomes one PascalCase directory/class segment.
@@ -98,11 +99,11 @@ Accounts and Catalog fixtures (Swagger 2.0, OpenAPI 3.0 and 3.1).
 
 ### Schema names that PHP reserves
 
-PHP has no class called `Default` or `List`. When the last segment of a schema name is a
+PHP has no class called `Default` or `List`. When the last segment of a DTO's schema name is a
 reserved word, its class takes a suffix: the singular of its category folder at the top level
-(`Enums\Default` becomes `Enums\DefaultEnum`, `DTOs\List` becomes `DTOs\ListDTO`), and the singular
-of the folder that holds it below that (`Enums\Assets\Default` becomes `Enums\Assets\DefaultAsset`,
-`Categories` gives `DefaultCategory`; `Status` and `Address` are kept). The singular is the one the
+(`DTOs\List` becomes `DTOs\ListDTO`), and the singular of the folder that holds it below that
+(`DTOs\Assets\List` becomes `DTOs\Assets\ListAsset`, `Categories` gives `ListCategory`; `Status`
+and `Address` are kept). Enums need none of this: every enum name ends in `Enum` (`Enums\DefaultEnum`). The singular is the one the
 resource names already use. The rule fixes the suffix, so the same document always gives the same
 names: no number, no hash. A rename
 that lands on the name of another schema is the explicit collision error above. Only the PHP
@@ -116,10 +117,11 @@ folder that is a reserved word is still refused.
 
 ## Validation, formatting and external API smoke
 
-`DTO` implements `validateForRequest()` and `validateForResponse()`. The
-runtime selects the direction at the HTTP boundary (including nested DTOs).
-A required readOnly property is omitted when sending; a required writeOnly
-property is ignored when receiving.
+Call `DTO::validateForRequest()` or `DTO::validateForResponse()` to check a model
+and its nested values in the corresponding direction. Request serialization
+filters read-only fields. Response validation excludes write-only fields.
+Native bodies have operation-level checks, and root typed response collections
+expose `validateContents()` for an explicit check.
 
 The CLI formats the generated `src` tree with `@PSR12` (plus array indentation and no blank lines inside braces) automatically and
 does not include PHP-CS-Fixer as a generated-package dependency.

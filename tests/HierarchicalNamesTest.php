@@ -84,7 +84,7 @@ final class HierarchicalNamesTest extends TestCase
         $source = json_encode($this->specification(), JSON_THROW_ON_ERROR);
         $contract = (new SpecificationNormalizer())->fromJson($source);
         self::assertSame('Casafari CRM API', $contract->title);
-        return (new PhpExecutableEmitter('CasafariCrmApi', 'example/casafari-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('CasafariCrmApi', 'example/casafari-sdk'))->emit($contract);
     }
 
     public function testApiNameComesFromMetadataNotRepeatedModelPrefix(): void
@@ -123,15 +123,12 @@ final class HierarchicalNamesTest extends TestCase
             $files[$agencyPath],
         );
         self::assertArrayHasKey(
-            'src/Enums/Casafari/Crm/Api/Dtos/Agency/AgencyDto/StatusEnum.php',
+            'src/Enums/StatusEnum.php',
             $files,
         );
-        self::assertArrayHasKey(
-            'src/Collections/StringCollection.php',
-            $files,
-        );
+        self::assertArrayNotHasKey('src/Collections/StringCollection.php', $files);
         self::assertStringContainsString(
-            '\CasafariCrmApi\DTOs\Casafari\Crm\Api\Dtos\Agency\AgencyDto $payload',
+            '\CasafariCrmApi\DTOs\Casafari\Crm\Api\Dtos\Agency\AgencyDto $body',
             $files['src/Resources/Agencies.php'],
         );
         self::assertStringContainsString(
@@ -146,8 +143,7 @@ final class HierarchicalNamesTest extends TestCase
     {
         $files = $this->generate();
         foreach ([
-            'src/Enums/Casafari/Crm/Api/Dtos/Agency/AgencyDto/StatusEnum.php',
-            'src/Collections/StringCollection.php',
+            'src/Enums/StatusEnum.php',
             'src/DTOs/Casafari/Crm/Api/Dtos/User/UserDto.php',
             'src/DTOs/Casafari/Crm/Api/Dtos/Agency/AgencyDto.php',
             'src/Client.php',
@@ -163,7 +159,7 @@ final class HierarchicalNamesTest extends TestCase
         );
         self::assertSame('agency@example.test', $agency->owner->email);
         self::assertSame(
-            \CasafariCrmApi\Enums\Casafari\Crm\Api\Dtos\Agency\AgencyDto\StatusEnum::Active,
+            \CasafariCrmApi\Enums\StatusEnum::Active,
             $agency->status,
         );
         self::assertSame(['commercial', 'residential'], $agency->labels->getArrayCopy());

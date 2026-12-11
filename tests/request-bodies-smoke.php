@@ -14,12 +14,13 @@ try {
     \Example\BodySdk\Optional::post(); \Example\BodySdk\Optional::post(null);
     $optional = $client->resource(\Example\BodySdk\Resources\Optional::class); $optional->post(0); $optional->post('text');
     $client->resource(\Example\BodySdk\Resources\NullResource::class)->post(null);
-    $params = new \Example\BodySdk\PostParams\ListResource\ById((object) ['queryBody' => 'separate', 'X-Test' => 'header', 'body' => [(object) ['name' => 'Alice', 'readOnlyId' => 7]]]);
-    $client->resource(\Example\BodySdk\Resources\ListResource::class)->postById(7, $params);
+    $users = new \Example\BodySdk\Collections\UserArray([new \Example\BodySdk\DTOs\User((object) ['name' => 'Alice', 'readOnlyId' => 7])]);
+    $listArguments = [new \Example\BodySdk\Params\Query\ListResource\ById\Post(body: 'separate'), new \Example\BodySdk\Headers\ListResource\ById\Post(XTest: 'header')];
+    $client->resource(\Example\BodySdk\Resources\ListResource::class)->postById(7, $users, ...$listArguments);
     $client->resource(\Example\BodySdk\Resources\Map::class)->post(new \Example\BodySdk\DTOs\Scores((object) ['one' => 1]));
     $client->resource(\Example\BodySdk\Resources\Loose::class)->post([1, 'x', null]);
     $client->resource(\Example\BodySdk\Resources\Open::class)->post((object) ['nested' => [false, null]]);
     $client->resource(\Example\BodySdk\Resources\NeverResource::class)->post();
-    try { $params->body[0]->name = 'x'; $client->resource(\Example\BodySdk\Resources\ListResource::class)->postById(7, $params); throw new RuntimeException('Invalid body mutation reached HTTP.'); } catch (UnexpectedValueException) {}
+    try { $users[0]->name = 'x'; $client->resource(\Example\BodySdk\Resources\ListResource::class)->postById(7, $users, ...$listArguments); throw new RuntimeException('Invalid body mutation reached HTTP.'); } catch (UnexpectedValueException) {}
 } finally { foreach ($pipes as $pipe) { fclose($pipe); } proc_terminate($process); proc_close($process); }
 echo 'PUBLISHED_REQUEST_BODIES_SDK_HTTP_OK', PHP_EOL;

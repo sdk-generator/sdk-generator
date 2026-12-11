@@ -58,7 +58,7 @@ final class EnumGenerationTest extends TestCase
     public function testAStringEnumIsAnEnumWithoutARepeatedRule(): void
     {
         $model = self::model(self::files(['p' => ['type' => 'string', 'enum' => ['a', 'b']]]));
-        self::assertMatchesRegularExpression('/public \\\\Example\\\\Enums\\\\Enums\\\\M\\\\PEnum \$p;/', $model);
+        self::assertMatchesRegularExpression('/public \\\\Example\\\\Enums\\\\Enums\\\\PEnum \$p;/', $model);
         self::assertStringNotContainsString("'enum'", $model);
         self::assertStringNotContainsString('VALIDATION', $model);
     }
@@ -66,10 +66,10 @@ final class EnumGenerationTest extends TestCase
     public function testANullAmongTheValuesMakesAnEnumThatMayBeNull(): void
     {
         $files = self::files(['p' => ['type' => 'string', 'nullable' => true, 'enum' => ['a', 'b', null]]], namespace: 'Example\\NullableEnum');
-        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\NullableEnum\\\\Enums\\\\M\\\\PEnum \$p;/', self::model($files));
+        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\NullableEnum\\\\Enums\\\\PEnum \$p;/', self::model($files));
         $loader = self::load($files, 'Example\\NullableEnum');
         try {
-            $enum = 'Example\\NullableEnum\\Enums\\M\\PEnum';
+            $enum = 'Example\\NullableEnum\\Enums\\PEnum';
             self::assertSame(['A', 'B'], array_map(static fn ($case): string => $case->name, $enum::cases()));
             $dto = 'Example\\NullableEnum\\DTOs\\M';
             self::assertNull($dto::fromValue((object) ['p' => null])->p);
@@ -84,7 +84,7 @@ final class EnumGenerationTest extends TestCase
     public function testAnEnumWithoutATypeIsAnEnumWhenAllItsValuesAreStrings(): void
     {
         $strings = self::model(self::files(['p' => ['enum' => ['x', 'y']]]));
-        self::assertMatchesRegularExpression('/public \\\\Example\\\\Enums\\\\Enums\\\\M\\\\PEnum \$p;/', $strings);
+        self::assertMatchesRegularExpression('/public \\\\Example\\\\Enums\\\\Enums\\\\PEnum \$p;/', $strings);
         self::assertStringContainsString('enum PEnum: int', implode("\n", self::files(['p' => ['enum' => [1, 2]]])));
     }
 
@@ -94,7 +94,7 @@ final class EnumGenerationTest extends TestCase
         $files = self::files(['p' => ['type' => 'string', 'enum' => $values]], namespace: 'Example\\OddNames');
         $loader = self::load($files, 'Example\\OddNames');
         try {
-            $enum = 'Example\\OddNames\\Enums\\M\\PEnum';
+            $enum = 'Example\\OddNames\\Enums\\PEnum';
             $cases = $enum::cases();
             self::assertCount(count($values), $cases);
             self::assertCount(count($values), array_unique(array_map(static fn ($case): string => strtolower($case->name), $cases)));

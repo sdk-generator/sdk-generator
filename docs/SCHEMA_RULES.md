@@ -1,4 +1,4 @@
-# JSON Schema rules — v0.33.0 / runtime v0.26.1
+# JSON Schema rules
 
 The generator emits existing declarative validation metadata and native PHP types.
 The shared runtime reuses maintained opis/json-schema ^2.6.1 for numeric bounds,
@@ -19,9 +19,8 @@ responsible for HTTP; no new DTO/transport/result wrapper is generated.
   intersect their count bounds against the same whole object.
 - uniqueItems compares JSON values, including numeric equality (1 equals 1.0),
   object key-order independence and distinctions among false, zero and strings.
-- OpenAPI 3.1 const supports scalar/null literals on supported scalar/mixed types.
-  It validates a present null as well as nonnull data; absent optional values
-  remain absent. Complex const literals and other dialects are explicitly rejected.
+- OpenAPI 3.1 `const` validates a present value, including null. Optional values
+  can be omitted. Object and array constants use an embedded JSON Schema rule.
 
 Native string/integer enums retain only cases satisfying their numeric rules.
 An enum with no valid cases is diagnosed rather than producing a misleading API.
@@ -29,19 +28,17 @@ Existing PHP numeric representations and precision limits still apply.
 
 ## Validation boundaries
 
-DTO/model, map and collection metadata share the same runtime rule evaluation.
-Constructor/execution/serialization checks retain their existing responsibilities;
-collections may be mutated and are checked again at the owning JSON boundary.
-Inherited ArrayObject mutations such as exchangeArray cannot bypass item validation
-at those boundaries. Existing shared collection names are retained; property size
-rules remain with their field/response context, while uniqueness can specialize
-the collection type.
+DTOs and maps check supported values on construction and assignment. Use
+`validateForRequest()` or `validateForResponse()` to check nested changes and
+the corresponding direction. Field lists share collection classes with matching
+item rules. Their owning fields retain list-specific size and uniqueness rules.
 
-Root responses now carry responseValidation for one type, or optional rules in
-the existing per-status responseTypes map. Scalars and arrays are therefore checked
-after hydration as well as object DTOs. A selected invalid body does not fall back
-to another status/schema. Older generated metadata and executor signatures remain
-compatible; the new operation constructor argument is appended.
+Native request bodies are checked against the operation's rules before transport.
+Responses are hydrated tolerantly. A generated root typed list carries its own
+`minItems`, `maxItems` and `uniqueItems` when the contract declares them. These
+rules apply to new values and collection mutations, and `validateContents()`
+checks a received list explicitly. Root scalar response rules remain operation
+metadata. A response incompatible with the selected PHP type fails hydration.
 
 Unicode length validation already counted code points through UTF-8 PCRE. Tests
 verify astral characters, newlines and combining sequences: a combined grapheme
@@ -55,8 +52,6 @@ scalar responses, constrained enums and mutations have regression coverage. The
 cover valid/invalid decimal responses, unique arrays, request/query constraints,
 property counts, readOnly fields and Unicode. Publication runs the same consumer.
 
-This block does not add complex const, boolean schemas, arbitrary type unions,
-contains, conditional/dependent schemas, pattern/unevaluated properties or general
-composition siblings. It does not turn annotation-only formats into assertions.
-Only fixed generated keyword rules reach the validator; no API schema references
-are fetched remotely at runtime.
+The [supported scope](SUPPORTED_SCOPE.md) describes the schema features that
+generation can execute. Format annotations become assertions with `--validate-formats`.
+The runtime evaluates generated rules without fetching API schema references.

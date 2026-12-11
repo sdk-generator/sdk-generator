@@ -1,11 +1,11 @@
 # Supported scope and known limitations
 
-Generated SDKs use [separate operation inputs](SEPARATE_INPUTS.md) by default. References below to GetParams/PostParams describe the compatible `--legacy-inputs` API; the same parameter locations and wire rules are retained in default query/header/cookie groups.
+Generated SDKs use [separate operation inputs](SEPARATE_INPUTS.md): one argument and one class per location (path, body, query, headers, cookies). Older notes below that name GetParams/PostParams describe the combined classes of generator 3.x, removed in 4.0.0; the same locations and wire rules hold in the query, header and cookie classes.
 
 
 For an overview of everything the generator and the runtime do, read [Everything it can do](CAPABILITIES.md) first; this page is the detailed boundary.
 
-**Runtime dependency: sdk-runtime ^2.1.0 by default or ^2.0.0 with the legacy input mode. Support remains bounded today; this is not yet full OpenAPI/JSON Schema conformance. Full coverage is the goal: the remaining boundaries below are pending work, not design choices.**
+**Generator 4.x emits dependencies on sdk-runtime `^3.0` and typed-array `^1.5`.** The current capabilities and limits below precede the historical milestones.
 
 ## Current verified coverage
 
@@ -17,8 +17,8 @@ For an overview of everything the generator and the runtime do, read [Everything
 - Canonical local scalar/object/enum/map/array/composition aliases, recursive object graphs, JSON Pointer URI/~0/~1 schema decoding and explicit opt-in local file bundles are supported. Alias components reuse canonical types without extra wrappers; pure cycles, missing targets and excessive chain depth fail.
 - Compatible single-parent object allOf uses PHP inheritance. Composition wrappers recognize a branch by marks the generator computes (JSON type, required members, members limited to a few values, scalar rules), in this order: a declared discriminator with a known tag; the marks; for a oneOf whose branches no mark tells apart, the model they all extend (`FALLBACK`), with a `Union warning` at generation; with no such model, the generator warns and a value that fits several branches is refused. oneOf requires exactly one match, anyOf at least one. `--union-schemas` embeds every branch schema instead and checks the whole schema of each branch, as before.
 - OpenAPI 3.1 primitive type sets use native PHP unions. Boolean schemas and scalar/null const, numeric bounds/multiples, Unicode-aware string constraints, property counts and array rules are checked within their supported contexts. Named array aliases reuse native arrays or existing typed collections. Defaults are preserved as metadata and are not materialized into DTOs.
-- Required/readOnly/writeOnly behavior and JSON names are directional and recursive. Rules are checked where a value enters a model (assignment, hydration, typed collection mutations, `validate()`); a call only serializes and an answer is trusted (runtime decision D25). Existing shared enum/DTO/Map/TypedArray behavior is reused.
-- Supported HTTP parameters include scalar/list/flat-object form, deepObject, simple, label/matrix and Swagger delimiter formats, bounded allowReserved/allowEmptyValue, scalar cookies/API key cookies, and JSON/text parameter content. GetParams/PostParams keep path/query/header/cookie/body locations separate, including a query named body. Optional null wire parameters stay omitted; required ones cannot silently disappear.
+- Required/readOnly/writeOnly behavior and JSON names apply recursively. Construction and assignment check model values, while request execution checks operation rules for native bodies. Call a DTO's `validateForRequest()` or `validateForResponse()` for a whole-model check. Response hydration preserves data that fits the declared PHP types. Typed root response lists support explicit `validateContents()`.
+- Supported HTTP parameters include scalar/list/flat-object form, deepObject, simple, label/matrix and Swagger delimiter formats, bounded allowReserved/allowEmptyValue, scalar cookies/API key cookies, and JSON/text parameter content. Path, query, header, cookie and body travel in separate arguments, including a query parameter named body. Optional null wire parameters stay omitted; required ones cannot silently disappear.
 - Supported JSON root bodies include DTOs, maps, collections, native arrays, scalar values and null. Optional omission differs from explicit JSON null in resources, facades and combined parameter DTOs. Bounded URL-encoded and multipart forms include existing list/object encodings, binary uploads/file lists and JSON parts.
 - Concrete raw MIME string schemas retain opaque CSV/XML/text bytes and constraints. Bounded binary schemas reuse PSR streams for PNG/PDF/SVG and other concrete media, including binary aliases. Vendor/problem +json retains JSON hydration and its declared Accept/Content-Type. Raw CSV/XML are strings, not structured model codecs.
 - Success and error response codecs follow exact/range/default status precedence. Bodyless overrides suppress fallback decoding. ApiException keeps the HTTP status/raw response and DTO-only error property; payload exposes supported scalar/null/list/map/enum/composition/DTO and raw errors. Invalid decoding preserves the HTTP failure and its cause.
@@ -45,7 +45,7 @@ The sections below record the limits of their original releases. Later milestone
 
 Generator 0.3.0 ([PR #19](https://github.com/sdk-generator/sdk-generator/pull/19)) is
 coordinated with runtime 0.4.0 ([PR #6](https://github.com/sdk-generator/sdk-runtime/pull/6)).
-This historical milestone originally introduced stable runtime dependencies; current packages use `^0.31.0`;
+This historical milestone introduced a dependency on the stable runtime;
 installation no longer depends on a development branch.
 
 - Compatible single-parent object `allOf` models use real PHP inheritance. Only
@@ -232,7 +232,7 @@ SDK Client and Configuration inherit common execution/options from runtime ^0.10
 
 Closed flat object bodies support text scalars, repeated primitive lists and binary string file properties. Guzzle PSR-7 MultipartStream handles MIME/boundaries; generated SDKs only declare field metadata. JSON takes precedence over URL-encoded forms, which take precedence over multipart. Binary files use basename(field) + `.bin`; their default type is application/octet-stream and one explicit encoding.contentType MIME type is supported. Text parts use text/plain.
 
-Inline/local referenced schemas and request bodies, GetParams/PostParams, query/header/body separation, binary bytes, direction rules and mutation validation are verified. Multipart streams are preserved by the standard PSR-18 path in v0.18.0; legacy custom transports retain string bodies. PSR uploads add configurable filenames/MIME and seekable input streams in v0.17.0. Streaming PSR-18 uploads and the measured memory case are added in v0.18.0; OpenAPI binary arrays arrive in v0.19.0; nested objects, per-part headers and advanced encoding remain pending. Binary enum/pattern/Unicode length constraints are rejected; they cannot faithfully validate arbitrary file bytes. See [usage and exact limits](FORMS.md#openapi-multipart-v0150--runtime-v0111).
+Inline/local referenced schemas and request bodies, query/header/body separation, binary bytes, direction rules and mutation validation are verified. Multipart streams are preserved by the standard PSR-18 path in v0.18.0; legacy custom transports retain string bodies. PSR uploads add configurable filenames/MIME and seekable input streams in v0.17.0. Streaming PSR-18 uploads and the measured memory case are added in v0.18.0; OpenAPI binary arrays arrive in v0.19.0; nested objects, per-part headers and advanced encoding remain pending. Binary enum/pattern/Unicode length constraints are rejected; they cannot faithfully validate arbitrary file bytes. See [usage and exact limits](FORMS.md#openapi-multipart-v0150--runtime-v0111).
 
 ## Swagger multipart (v0.16.0)
 
@@ -248,7 +248,7 @@ Stable runtime ^0.13.0 passes MultipartStream directly through the existing PSR-
 
 ## OpenAPI binary file lists (v0.19.0)
 
-Multipart body properties with type:array and non-null string/binary items use native PHP lists of strings or UploadedFileInterface, validated for item types, bounds, required/nullable fields and mutations. Existing Guzzle multipart expansion repeats exact field names in order and preserves per-file filename/MIME; explicit contract MIME applies to every item. JSON-only collections keep their types; inherited native lists keep item validation. No file-list wrapper is generated. Runtime ^0.14.0 and an independently installed SDK each pass two 16 MiB-file HTTP requests under a 16 MiB PHP limit (4 MiB PHP peak), with independent MIME parsing. Seventeen SDKs pass maximum analysis. Swagger 2.0 file arrays, nullable/nested/constrained binary items and advanced encoding remain rejected. [Usage](FORMS.md#openapi-binary-file-lists-v0190).
+Multipart body properties with type:array and non-null string/binary items use native PHP lists of strings or UploadedFileInterface, validated for item types, bounds, required/nullable fields and mutations. Existing Guzzle multipart expansion repeats exact field names in order and preserves per-file filename/MIME; explicit contract MIME applies to every item. JSON-only collections keep their types; inherited native lists keep item validation. No file-list wrapper is generated. Runtime ^0.14.0 and an independently installed SDK each pass two 16 MiB-file HTTP requests under a 16 MiB PHP limit (4 MiB PHP peak), with independent MIME parsing. Seventeen SDKs pass maximum analysis. Swagger 2.0 file arrays, nullable/nested/constrained binary items and advanced encoding remain rejected. [Usage](FORMS.md#openapi-binary-file-lists-v0190--runtime-v0140).
 
 
 ## OpenAPI binary downloads (v0.20.0)
@@ -276,8 +276,8 @@ See [downloads](DOWNLOADS.md) for usage and precise limits.
 Swagger 2.0 response schema type:file with one effective produces
 application/octet-stream adapts to the same native PSR response contract.
 Root/operation precedence, response aliases, JSON/YAML, explicit binary success
-codes and empty responses are supported. GetParams/PostParams retain query,
-headers and independent JSON request DTOs; a mutation is checked where it is assigned, and a call only serializes.
+codes and empty responses are supported. Query and header classes stay
+independent of the JSON request DTOs; a mutation is checked where it is assigned, and a call only serializes.
 The generated SDK matches equivalent OpenAPI byte for byte. Stable runtime
 ^0.15.0 is unchanged, and the existing installed download smoke is reused.
 Nineteen independent SDKs pass maximum PHPStan. Real GET/POST downloads of 32 MiB
@@ -318,7 +318,7 @@ Objects, nullable/nested items, other formats/styles and cookies remain pending.
 
 Complete form/query and simple/path-header flat objects with defaults and both
 explode modes. Reuse DTO/Map schemas, JSON names, directions, validation and scalar
-encoding; keep PathParams/GetParams/PostParams and body/query separation. Expanded
+encoding; keep PathParams and body/query separation. Expanded
 query collisions and ambiguous raw header delimiters fail before HTTP. DeepObject
 behavior and constructor/executor compatibility remain intact. Runtime ^0.18.0 is
 published first; twenty-three installed SDKs pass PHPStan maximum and an independent
@@ -344,7 +344,7 @@ OpenAPI query allowReserved supports the existing primitive scalar/list and flat
 
 ## Explicit empty-value policy (v0.28.0)
 
-Supported OpenAPI/Swagger query and Swagger formData allowEmptyValue declarations reuse existing typed DTOs and serializers. Explicit empty strings remain name=; optional absent/null values are omitted; false/zero and empty collection/item distinctions remain intact. Schema required/constraints/types stay authoritative. Runtime ^0.21.0 is unchanged. Independent OpenAPI/Swagger SDK HTTP checks preserve GetParams/PostParams and query/form/JSON separation. See [exact policy](EMPTY_VALUES.md).
+Supported OpenAPI/Swagger query and Swagger formData allowEmptyValue declarations reuse existing typed DTOs and serializers. Explicit empty strings remain name=; optional absent/null values are omitted; false/zero and empty collection/item distinctions remain intact. Schema required/constraints/types stay authoritative. Runtime ^0.21.0 is unchanged. Independent OpenAPI/Swagger SDK HTTP checks preserve query/form/JSON separation. See [exact policy](EMPTY_VALUES.md).
 
 ## Typed parameter content (v0.29.0)
 

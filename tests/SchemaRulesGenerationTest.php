@@ -9,7 +9,13 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SchemaRulesGenerationTest extends TestCase {
     private static function document(): array {
-        return json_decode(file_get_contents(__DIR__ . '/fixtures/schema-rules-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
+        $document = json_decode(file_get_contents(__DIR__ . '/fixtures/schema-rules-openapi31.json'), true, 512, JSON_THROW_ON_ERROR);
+        $document['paths']['/collection']['post'] = [
+            'operationId' => 'postCollection',
+            'requestBody' => ['required' => true, 'content' => $document['paths']['/collection']['get']['responses']['200']['content']],
+            'responses' => ['204' => ['description' => 'Accepted']],
+        ];
+        return $document;
     }
     private static function files(array $document): array {
         return (new PhpExecutableEmitter('Example\\SchemaRulesSdk', 'example/schema-rules'))->emit(
@@ -34,11 +40,11 @@ final class SchemaRulesGenerationTest extends TestCase {
         self::assertStringContainsString('MODEL_VALIDATION', $files['src/DTOs/Record.php']);
         self::assertStringContainsString('MAP_VALIDATION', $files['src/DTOs/Profile.php']);
         self::assertStringContainsString('responseValidation', $files['src/Resources/Scalar.php']);
-        self::assertStringContainsString('COLLECTION_VALIDATION', implode('', $files));
-        self::assertStringContainsString('case Value1 = 1;', $files['src/Enums/NumericStatus.php']);
-        self::assertStringContainsString('case Value2 = 2;', $files['src/Enums/NumericStatus.php']);
-        self::assertStringNotContainsString('case Value0', $files['src/Enums/NumericStatus.php']);
-        self::assertStringNotContainsString('case Value3', $files['src/Enums/NumericStatus.php']);
+        self::assertStringNotContainsString('COLLECTION_VALIDATION', implode('', $files), 'list rules are rules of the property');
+        self::assertStringContainsString('case Value1 = 1;', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringContainsString('case Value2 = 2;', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringNotContainsString('case Value0', $files['src/Enums/NumericStatusEnum.php']);
+        self::assertStringNotContainsString('case Value3', $files['src/Enums/NumericStatusEnum.php']);
     }
     public function testOpenApi30AndSwaggerBooleanExclusiveBoundsNormalizeIdentically(): void {
         $document = self::document();
@@ -52,7 +58,13 @@ final class SchemaRulesGenerationTest extends TestCase {
                 foreach ($operation['parameters'] ?? [] as $parameter) { $parameters[] = array_diff_key($parameter, ['schema' => true]) + $parameter['schema']; }
                 if (isset($operation['requestBody'])) { $parameters[] = ['name' => 'body', 'in' => 'body', 'required' => true, 'schema' => $operation['requestBody']['content']['application/json']['schema']]; }
                 unset($operation['requestBody']); $operation['parameters'] = $parameters;
-                foreach ($operation['responses'] as &$response) { $response['schema'] = $response['content']['application/json']['schema']; unset($response['content']); } unset($response);
+                foreach ($operation['responses'] as &$response) {
+                    if (isset($response['content']['application/json']['schema'])) {
+                        $response['schema'] = $response['content']['application/json']['schema'];
+                        unset($response['content']);
+                    }
+                }
+                unset($response);
                 $swagger['paths'][$path][$verb] = $operation;
             }
         }
@@ -84,6 +96,37 @@ final class SchemaRulesGenerationTest extends TestCase {
         }
         $document = self::document(); $document['paths']['/scalar']['get']['responses']['201'] = $document['paths']['/scalar']['get']['responses']['200'];
         self::assertStringContainsString("'rules' =>", self::files($document)['src/Resources/Scalar.php']);
+    }
+
+    public function testRootListsValidateRequestsAndAllowExplicitResponseValidation(): void
+    {
+        $http = new class implements \Psr\Http\Client\ClientInterface {
+            public array $sent = [];
+
+            public function sendRequest(\Psr\Http\Message\RequestInterface $request): \Psr\Http\Message\ResponseInterface
+            {
+                $this->sent[] = (string) $request->getBody();
+                return $request->getMethod() === 'GET'
+                    ? new \GuzzleHttp\Psr7\Response(200, [], '[1,1]')
+                    : new \GuzzleHttp\Psr7\Response(204);
+            }
+        };
+        $resource = \Example\SchemaRulesSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http))
+            ->resource(\Example\SchemaRulesSdk\Resources\Collection::class);
+        $resource->post(new \TypedArray\IntegerArray([1, 2]));
+        try {
+            $resource->post(new \TypedArray\IntegerArray([1, 1]));
+            self::fail('A duplicate in a root list reached transport.');
+        } catch (\UnexpectedValueException $error) {
+            self::assertStringContainsString('uniqueItems', $error->getMessage());
+        }
+        self::assertSame(['[1,2]'], $http->sent);
+
+        $answer = $resource->get();
+        self::assertSame([1, 1], $answer->toArray());
+        $this->expectException(\TypedArray\RuleViolation::class);
+        $this->expectExceptionMessage('uniqueItems');
+        $answer->validateContents();
     }
     public function testInvalidRulesAndDialectMismatchesAreRejected(): void {
         foreach ([['multipleOf' => 0], ['multipleOf' => -1], ['exclusiveMinimum' => true], ['exclusiveMaximum' => false], ['uniqueItems' => 1]] as $rules) { // a complex const such as [] is a supported guard now

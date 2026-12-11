@@ -35,7 +35,7 @@ final class PropertyHooksGenerationTest extends TestCase
         $model = self::files()['src/DTOs/User.php'];
         self::assertStringContainsString("public string \$name {\n        set {\n            \$this->assigning('name', \$value);\n            \$this->name = \$value;\n        }\n    }", $model);
         self::assertStringContainsString("public ?int \$age {\n        set {\n            \$this->assigning('age', \$value);", $model);
-        self::assertStringContainsString('public \\Example\\Hooks\\Enums\\User\\RoleEnum $role;', $model); // an enum type needs no hook
+        self::assertStringContainsString('public \\Example\\Hooks\\Enums\\RoleEnum $role;', $model); // an enum type needs no hook
         self::assertStringContainsString('public string $note;', $model);
         self::assertStringNotContainsString('VALIDATES_ON_ASSIGNMENT', $model);
     }
@@ -52,7 +52,7 @@ final class PropertyHooksGenerationTest extends TestCase
     {
         $require = json_decode(self::files()['composer.json'], true, 512, JSON_THROW_ON_ERROR)['require'];
         self::assertSame('^8.4', $require['php']);
-        self::assertSame('^2.1.0', $require['sdk-generator/sdk-runtime']);
+        self::assertSame('^3.0.0', $require['sdk-generator/sdk-runtime']);
     }
 
     public function testAGeneratedHookedModelChecksValuesWhenTheyAreAssignedOrHydrated(): void

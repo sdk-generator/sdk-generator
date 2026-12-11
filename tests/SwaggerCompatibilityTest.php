@@ -101,6 +101,6 @@ final class SwaggerCompatibilityTest extends TestCase
         );
         $resources = array_filter(array_keys($files), static fn (string $path): bool => str_starts_with($path, 'src/Resources/'));
         self::assertCount(14, $resources);
-        self::assertStringContainsString("'rq.includeBusinessTypes' => 'rqIncludeBusinessTypes'", implode("\n", $files));
+        self::assertStringContainsString("#[\\SDKGenerator\\Runtime\\Wire('rq.includeBusinessTypes')]", implode("\n", $files));
     }
 }

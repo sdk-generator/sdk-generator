@@ -17,7 +17,7 @@ final class CookieGenerationTest extends TestCase
     }
     private static function files(array $document, bool $strict = true): array
     {
-        return (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies', separateInputs: false))->emit(
+        return (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies'))->emit(
             (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict)
         );
     }
@@ -38,7 +38,7 @@ final class CookieGenerationTest extends TestCase
     {
         $document = self::document();
         $expected = self::files($document);
-        self::assertSame($expected, (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies', separateInputs: false))->emit(
+        self::assertSame($expected, (new PhpExecutableEmitter('Example\\CookieSdk', 'example/cookies'))->emit(
             (new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)
         ));
         $document['openapi'] = '3.0.4';
@@ -61,10 +61,10 @@ final class CookieGenerationTest extends TestCase
         $document['components']['securitySchemes']['SessionAlias'] = $document['components']['securitySchemes']['Session'];
         $document['components']['securitySchemes']['Session'] = ['$ref' => '#/components/securitySchemes/SessionAlias'];
         $files = self::files($document);
-        self::assertSame($expected['src/GetParams/Items.php'], $files['src/GetParams/Items.php']);
+        self::assertSame($expected['src/Params/Cookie/Items/Get.php'], $files['src/Params/Cookie/Items/Get.php']);
         self::assertStringContainsString("'location' => 'cookie'", $files['src/Client.php']);
     }
-    public function testBothParameterDtosKeepQueryBodyAndCookiesIndependent(): void
+    public function testQueryBodyHeaderAndCookiesStayIndependent(): void
     {
         $http = new class () implements \Psr\Http\Client\ClientInterface {
             public array $requests = [];
@@ -79,29 +79,29 @@ final class CookieGenerationTest extends TestCase
         $config->headers = ['COOKIE' => 'default=base'];
         $config->securityCredentials = new \SDKGenerator\Runtime\Security\SecurityCredentials(['Session' => 'a+/b==']);
         \Example\CookieSdk\Client::configure($config);
-        $values = ['theme' => 'a/b,ñ', 'enabled' => false, 'count' => 0, 'empty' => '', 'cookie' => 'caller=ok', 'body' => 'query body'];
-        $get = new \Example\CookieSdk\GetParams\Items((object) $values);
-        \Example\CookieSdk\Items::get($get);
-        $values['queryBody'] = $values['body'];
-        $values['body'] = (object) ['name' => 'body name'];
-        $post = new \Example\CookieSdk\PostParams\Items((object) $values);
+        \Example\CookieSdk\Items::get(new \Example\CookieSdk\Params\Query\Items\Get(body: 'query body'), new \Example\CookieSdk\Headers\Items\Get(cookie: 'caller=ok'),
+            new \Example\CookieSdk\Params\Cookie\Items\Get(theme: 'a/b,ñ', enabled: false, count: 0, empty: ''));
+        $query = new \Example\CookieSdk\Params\Query\Items\Post(body: 'query body');
+        $headers = new \Example\CookieSdk\Headers\Items\Post(cookie: 'caller=ok');
+        $cookies = new \Example\CookieSdk\Params\Cookie\Items\Post(theme: 'a/b,ñ', enabled: false, count: 0, empty: '');
+        $form = new \Example\CookieSdk\DTOs\Form((object) ['name' => 'body name']);
         $resource = \Example\CookieSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http, headers: $config->headers, securityCredentials: $config->securityCredentials))->resource(\Example\CookieSdk\Resources\Items::class);
-        $resource->post($post);
+        $resource->post($form, $query, $headers, $cookies);
         foreach ($http->requests as $request) {
             self::assertSame('https://example.test/items?body=query%20body', (string) $request->getUri());
             self::assertSame(['default=base; caller=ok; count=0; empty=; enabled=false; theme=a%2Fb%2C%C3%B1; session=a+/b=='], $request->getHeader('Cookie'));
         }
         self::assertSame('{"name":"body name"}', (string) $http->requests[1]->getBody());
         try {
-            $post->theme = ''; // the rule of the parameter is checked where the value is assigned
+            $cookies->theme = ''; // the rule of the parameter is checked where the value is assigned
             self::fail('Mutation accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(2, $http->requests);
         }
-        $post->theme = 'valid';
-        $post->cookie = 'session=different';
+        $cookies->theme = 'valid';
+        $headers->cookie = 'session=different';
         try {
-            $resource->post($post);
+            $resource->post($form, $query, $headers, $cookies);
             self::fail('Conflicting credential accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(2, $http->requests);

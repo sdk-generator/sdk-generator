@@ -1,10 +1,14 @@
 # sdk-generator against the commercial SDK generators
 
-The [2026-12-08 default/legacy candidate benchmark](../benchmark/inputs/results/2026-12-08/REPORT.md) remeasures the current output against OpenAPI Generator and publishes the cost of separate inputs. Fern was not rerun in that comparison; its historical measurements below remain separately dated.
+The [2026-12-11 follow-up](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md) compared the corrected local generator and runtime against OpenAPI Generator 7.26.0 with the same contracts and mocked responses. Across 32 paired runs on PHP 8.4.28, PokeAPI took 2.479 ms versus 6.452 ms per warm call for one Pokémon, and 45.25 µs versus 53.7 µs for a list of 20. In the 24-run Stripe trial, client setup and first call took 4.18 ms versus 89.63 ms without OPcache and 1.65 ms versus 15.17 ms with a warmed file cache. The [product README](../README.md#performance-on-the-same-api-contracts) includes bytes installed and API-specific tradeoffs.
+
+The corrected build also ran against Fern CLI 5.238.1, PHP generator 2.31.5, in 18 paired processes. The warm Pokémon request took 2.553 ms versus 7.845 ms with Fern and 6.733 ms with OpenAPI Generator. The warm list took 46.2, 63.4 and 54.0 µs. The separate generation trial used the previous local candidate and measured 3.466 s and 52.3 MiB peak RSS versus 3.298 s and 165.9 MiB for OpenAPI Generator. [Fern replay](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md#fern-replay) · [Earlier generation samples](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#generation)
+
+A separate PokeAPI startup replay compared our previously published SDK and dependencies with the corrected local candidate. It measured client setup, query construction and the first call for a list of 20 in a fresh PHP 8.4.28 CLI process using a fixed response and the same PSR-7 request across candidates. Across 324 paired blocks per mode, the published and corrected medians were 3.845 and 3.799 ms without OPcache, and 1.587 and 1.551 ms with the warmed OPcache file cache. [Startup replay and raw data](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-pokeapi-list-cold/REPORT.md#final-repeat)
 
 How **sdk-generator + sdk-runtime** compare with the generators people pay for when they want a PHP SDK: **Fern**, **Speakeasy** and **APIMatic**, with **OpenAPI Generator** as the open-source reference. Every row says whether it was **measured** (same contract, same machine, same answer) or **taken from the vendor's documentation**. Where we lose, it says so.
 
-Measured on **2026-12-04**. Versions: sdk-generator 1.19.0 with sdk-runtime 1.16.0, OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`), Fern CLI 5.238.1 with `fernapi/fern-php-sdk` 2.31.5 (generated locally in Docker). PHP 8.4 (Docker image `thecodingmachine/php:8.4-v4-cli`) without OPcache unless a row says so, 4 vCPU Xeon 2.1 GHz, one clean process per sample, median of 7 (Stripe: 9). The first measurement (2026-12-03, sdk-generator 1.17.0 and sdk-runtime 1.14.2) gave the same ranking; its numbers are in the history of this file. Scripts, raw results and how to repeat everything: [benchmark/README.md](../benchmark/README.md).
+The historical tables below were measured on **2026-12-04** unless the section gives another date. Versions: sdk-generator 1.19.0 with sdk-runtime 1.16.0, OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`), Fern CLI 5.238.1 with `fernapi/fern-php-sdk` 2.31.5 (generated locally in Docker). PHP 8.4 (Docker image `thecodingmachine/php:8.4-v4-cli`) without OPcache unless a row says so, 4 vCPU Xeon 2.1 GHz, one clean process per sample, median of 7 (Stripe: 9). The first measurement (2026-12-03, sdk-generator 1.17.0 and sdk-runtime 1.14.2) gave the same ranking; its numbers are in the history of this file. Scripts, raw results and how to repeat everything: [benchmark/README.md](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/README.md).
 
 ## In one minute
 
@@ -103,7 +107,7 @@ PokeAPI's published contract (OpenAPI 3.1, 102 operations), the same real answer
 
 ## 4. What reaches the API when you make a mistake (measured)
 
-The same small contract given to the three generators: `name` 1–50 characters and required, `age` 0–150, `email` with a `pattern`, `role` an enum, `tags` at most 3 items. Each mistake was made on purpose and the request watched at the mock transport ([script](../benchmark/competitors/validate.php), [contract](../benchmark/competitors/users.yaml)).
+Rechecked on 2026-12-11. The same small contract given to the three generators: `name` 1–50 characters and required, `age` 0–150, `email` with a `pattern`, `role` an enum, `tags` at most 3 items. Each mistake was made on purpose and the request watched at the mock transport ([script](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/competitors/validate.php), [contract](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/competitors/users.yaml)).
 
 | Mistake | sdk-generator | Fern | OpenAPI Generator |
 | --- | --- | --- | --- |
@@ -159,20 +163,9 @@ PokeAPI's 102 operations are beyond Speakeasy's free tier and APIMatic's Basic p
 - **Cost:** free and MIT, with no endpoint or language limits, where Speakeasy and APIMatic charge per language and cap endpoints.
 - **Against us:** PHP 8.4 only (the others 8.1), PHP only (the others 7–10 languages), no async, and Fern's generated code is a little smaller.
 
-## How to reproduce
+## Integrated Stripe candidate (2026-12-10)
 
-Everything is in [`benchmark/competitors/`](../benchmark/competitors/) and described in [benchmark/README.md](../benchmark/README.md):
-
-```bash
-WORK=/tmp/bench bash benchmark/competitors/setup.sh        # contracts, answers, the SDKs of the three generators, Stripe
-WORK=/tmp/bench bash benchmark/competitors/run-pokeapi.sh  # tables of section 2 (PokeAPI)
-WORK=/tmp/bench bash benchmark/competitors/run-stripe.sh   # the Stripe table
-for c in age_max name_len email_pattern role_enum tags_max age_str name_missing; do
-  for t in ours fern oag; do php benchmark/competitors/validate.php $t $c /tmp/bench/val; done
-done                                                       # table of section 4
-```
-
-It needs PHP 8.4 with intl, Composer, Java 17, Python 3, and Node and Docker for Fern (`SKIP_FERN=1` leaves Fern out). The raw results of the figures above are in `benchmark/competitors/results/`. PokeAPI's answers come from its `api-data` repository with the host added to the URLs, because the live API may refuse automated clients.
+With the same Stripe v0.4.0 contract and mocked HTTP responses, the candidate generated 7,805 PHP files and 11.25 MB, versus 13,564 files and 13.81 MB with generator 3.0.0 and runtime 2.1.0. Fetching a single customer for the first time without OPcache was 2.4% faster in both series. Repeated calls returning 50 customers were 5.6–8.4% slower across the two OPcache modes and two series. [Benchmark report and raw data](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/inputs/results/2026-12-10-stripe-integration/REPORT.md)
 
 ## Sources (vendor documentation)
 

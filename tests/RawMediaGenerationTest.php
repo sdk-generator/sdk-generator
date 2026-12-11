@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class RawMediaGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/raw-media-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/RawMediaAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -23,9 +23,9 @@ final class RawMediaGenerationTest extends TestCase {
     }
     public function testJsonYamlAndOpenApi30GenerateTheSameRawContract(): void {
         $document = self::document(); $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\RawSdk', 'example/raw'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         $document['openapi'] = '3.0.3'; self::assertSame($files, self::files($document));
-        self::assertStringContainsString('public string|\\Psr\\Http\\Message\\StreamInterface $body;', $files['src/PostParams/Binary/ById.php']);
+        self::assertStringContainsString('int $id, string|\\Psr\\Http\\Message\\StreamInterface $body,', $files['src/Resources/Binary.php']);
     }
     public function testSwaggerTextBodyAndResponseUseRawCodec(): void {
         $document = ['swagger' => '2.0', 'host' => 'example.test', 'schemes' => ['https'], 'info' => ['title' => 'Raw Swagger', 'version' => '1'], 'consumes' => ['text/plain'], 'produces' => ['text/plain'],
@@ -36,7 +36,7 @@ final class RawMediaGenerationTest extends TestCase {
         self::assertStringContainsString("'responseMediaType' => 'text/plain'", $files['src/Resources/Text.php']);
         $document['paths']['/text']['post']['parameters'][0]['schema']['enum'] = ['open', 'closed'];
         $files = self::files($document);
-        self::assertStringContainsString('public function post(string $payload)', $files['src/Resources/Text.php']);
+        self::assertStringContainsString('public function post(string $body)', $files['src/Resources/Text.php']);
         self::assertStringContainsString("'enum' => [", $files['src/Resources/Text.php']);
     }
     public function testRawBytesStreamingParameterLocationsAndMutations(): void {
@@ -44,16 +44,15 @@ final class RawMediaGenerationTest extends TestCase {
         self::assertSame('reply', $client->resource(\Example\RawSdk\Resources\Text::class)->post("ñ text\n"));
         self::assertSame("ñ text\n", (string) $http->calls[0]->getBody()); self::assertSame('text/plain', $http->calls[0]->getHeaderLine('Accept'));
         $stream = \GuzzleHttp\Psr7\Utils::streamFor("\0\xffbytes"); $stream->seek(3);
-        $params = new \Example\RawSdk\PostParams\Binary\ById((object) ['body' => $stream, 'queryBody' => 'separate', 'X-Test' => 'header']);
-        $http->status = 204; $http->body = ''; $binary = $client->resource(\Example\RawSdk\Resources\Binary::class); $binary->postById(7, $params);
+        $query = new \Example\RawSdk\Params\Query\Binary\ById\Post(body: 'separate'); $headers = new \Example\RawSdk\Headers\Binary\ById\Post(XTest: 'header');
+        $http->status = 204; $http->body = ''; $binary = $client->resource(\Example\RawSdk\Resources\Binary::class); $binary->postById(7, $stream, $query, $headers);
         self::assertSame($stream, $http->calls[1]->getBody()); self::assertSame("\0\xffbytes", (string) $http->calls[1]->getBody());
         self::assertSame('https://example.test/binary/7?body=separate', (string) $http->calls[1]->getUri()); self::assertSame('header', $http->calls[1]->getHeaderLine('X-Test'));
         $unreadable = \GuzzleHttp\Psr7\Utils::streamFor('invalid'); $unreadable->close(); // a non-seekable stream is accepted and sent once; an unreadable one never is
-        $params->body = $unreadable;
-        try { $binary->postById(7, $params); self::fail('Unreadable body reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
+        try { $binary->postById(7, $unreadable, $query, $headers); self::fail('Unreadable body reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(2, $http->calls); }
         $optional = $client->resource(\Example\RawSdk\Resources\Optional::class); $optional->post(); $optional->post('');
         self::assertFalse($http->calls[2]->hasHeader('Content-Type')); self::assertSame('text/plain', $http->calls[3]->getHeaderLine('Content-Type'));
-        try { $optional->post(null); self::fail('Null was omitted.'); } catch (\UnexpectedValueException) { self::assertCount(4, $http->calls); }
+        try { $optional->post(null); self::fail('Null was omitted.'); } catch (\TypeError) { /* the body is a string, which null is not */ self::assertCount(4, $http->calls); }
     }
     public function testResponseCodecsAndConstraintsFollowTheSelectedStatus(): void {
         [$client, $http] = $this->setupClient(); $mixed = $client->resource(\Example\RawSdk\Resources\MixedResource::class);

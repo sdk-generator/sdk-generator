@@ -8,7 +8,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class RequestBodiesGenerationTest extends TestCase {
     private static function document(): array { return json_decode(file_get_contents(__DIR__ . '/fixtures/request-bodies-openapi31.json'), true, 512, JSON_THROW_ON_ERROR); }
-    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
+    private static function files(array $document): array { return (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)); }
     public static function setUpBeforeClass(): void {
         $files = self::files(self::document());
         foreach (['src/Client.php', 'src/Configuration.php', 'src/RequestBodiesAPISDK.php'] as $path) { eval(substr($files[$path], 5)); unset($files[$path]); }
@@ -22,10 +22,10 @@ final class RequestBodiesGenerationTest extends TestCase {
         return [\Example\BodySdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://example.test', httpClient: $http)), $http];
     }
     public function testJsonYamlAndNamedArraysReuseExistingCollectionTypes(): void {
-        self::assertSame(self::files(self::document()), (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
+        self::assertSame(self::files(self::document()), (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump(self::document(), 40), strict: true)));
         $files = self::files(self::document());
         foreach (['Users', 'UsersAlias', 'Text', 'TextAlias', 'Choice', 'Anything', 'Impossible', 'LooseList'] as $name) { self::assertArrayNotHasKey('src/DTOs/' . $name . '.php', $files); }
-        self::assertStringContainsString('public function post(mixed $payload = null)', $files['src/Resources/NeverResource.php'] ?? '');
+        self::assertStringContainsString('public function post(mixed $body = \\SDKGenerator\\Runtime\\Omitted::Value)', $files['src/Resources/NeverResource.php'] ?? '');
     }
     public function testPrimitiveBodiesAndOptionalPresenceAcrossInstanceAndFacade(): void {
         [$client, $http] = $this->setupClient();
@@ -40,14 +40,24 @@ final class RequestBodiesGenerationTest extends TestCase {
         self::assertFalse($http->calls[4]->hasHeader('Content-Type')); self::assertSame('null', (string) $http->calls[5]->getBody());
         $client->resource(\Example\BodySdk\Resources\NullResource::class)->post(null);
         $client->resource(\Example\BodySdk\Resources\Scalar::class)->post('valid');
-        // A call only serializes: a body that breaks the rules of its schema is sent as it is.
-        foreach (['x', -1] as $invalid) {
-            $optional->post($invalid);
+        foreach (['minLength' => 'x', 'minimum' => -1] as $rule => $invalid) {
+            try {
+                $optional->post($invalid);
+                self::fail('An invalid native body reached HTTP.');
+            } catch (\UnexpectedValueException $error) {
+                self::assertStringContainsString($rule, $error->getMessage());
+            }
         }
-        self::assertCount(10, $http->calls);
-        $client->resource(\Example\BodySdk\Resources\NeverResource::class)->post();
-        $client->resource(\Example\BodySdk\Resources\NeverResource::class)->post(null);
-        self::assertCount(12, $http->calls);
+        self::assertCount(8, $http->calls);
+        $never = $client->resource(\Example\BodySdk\Resources\NeverResource::class);
+        $never->post();
+        try {
+            $never->post(null);
+            self::fail('A present value passed a false schema.');
+        } catch (\UnexpectedValueException $error) {
+            self::assertStringContainsString('Validation', $error->getMessage());
+            self::assertCount(9, $http->calls);
+        }
     }
     public function testSwaggerAndOpenApi30NativeBodiesUseTheSameRuntimeContract(): void {
         $operation = ['operationId' => 'postNumber', 'responses' => ['204' => ['description' => 'Accepted']]];
@@ -62,20 +72,20 @@ final class RequestBodiesGenerationTest extends TestCase {
                 $document['paths']['/number']['post']['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => $schema]]];
             }
             $files = self::files($document);
-            self::assertStringContainsString('public function post(int $payload)', $files['src/Resources/Number.php']);
+            self::assertStringContainsString('public function post(int $body)', $files['src/Resources/Number.php']);
             self::assertStringContainsString("'minimum' => 0", $files['src/Resources/Number.php']);
-            self::assertSame($files, (new PhpExecutableEmitter('Example\\BodySdk', 'example/body', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
+            self::assertSame($files, (new PhpExecutableEmitter('Example\\BodySdk', 'example/body'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 40), strict: true)));
         }
     }
     public function testListMapQueryHeaderAndMutations(): void {
         [$client, $http] = $this->setupClient();
-        $params = new \Example\BodySdk\PostParams\ListResource\ById((object) ['queryBody' => 'separate', 'X-Test' => 'header', 'body' => [(object) ['name' => 'Alice', 'readOnlyId' => 7]]]);
+        $users = new \Example\BodySdk\Collections\UserArray([new \Example\BodySdk\DTOs\User((object) ['name' => 'Alice', 'readOnlyId' => 7])]);
         $list = $client->resource(\Example\BodySdk\Resources\ListResource::class);
-        $list->postById(7, $params);
+        $list->postById(7, $users, new \Example\BodySdk\Params\Query\ListResource\ById\Post(body: 'separate'), new \Example\BodySdk\Headers\ListResource\ById\Post(XTest: 'header'));
         self::assertSame('https://example.test/list/7?body=separate', (string) $http->calls[0]->getUri());
         self::assertSame('header', $http->calls[0]->getHeaderLine('X-Test'));
         self::assertSame('[{"name":"Alice"}]', (string) $http->calls[0]->getBody());
-        try { $params->body[0]->name = 'x'; self::fail('Nested body mutation reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(1, $http->calls); }
+        try { $users[0]->name = 'x'; self::fail('Nested body mutation reached HTTP.'); } catch (\UnexpectedValueException) { self::assertCount(1, $http->calls); }
         $client->resource(\Example\BodySdk\Resources\Loose::class)->post([1, 'x', null]);
         self::assertSame('[1,"x",null]', (string) $http->calls[1]->getBody());
         $scores = new \Example\BodySdk\DTOs\Scores((object) ['one' => 1]);

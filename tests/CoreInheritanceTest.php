@@ -19,19 +19,18 @@ final class CoreInheritanceTest extends TestCase
         $json = file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         self::assertIsString($json);
         $contract = (new SpecificationNormalizer())->fromJson($json);
-        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\InheritanceSdk', 'example/inheritance-sdk'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
     {
         $files = self::generated();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php',
-            'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php',
+            'src/Enums/RoleEnum.php',
+
             'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php',
-            'src/DTOs/User.php', 'src/GetParams/Users/ById.php',
+            'src/DTOs/User.php', 'src/Params/Query/Users/ById/Get.php',
             'src/Client.php',
             'src/Resources/Users.php',
             
@@ -50,8 +49,8 @@ final class CoreInheritanceTest extends TestCase
         self::assertTrue(is_subclass_of(\Example\InheritanceSdk\DTOs\Profile::class, \SDKGenerator\Runtime\DTO::class));
         self::assertTrue(is_subclass_of(\SDKGenerator\Runtime\Request::class, \SDKGenerator\Runtime\DTO::class));
         self::assertTrue(is_subclass_of(\SDKGenerator\Runtime\Response::class, \SDKGenerator\Runtime\DTO::class));
-        self::assertTrue(is_subclass_of(\Example\InheritanceSdk\Collections\StringCollection::class, \SDKGenerator\Runtime\TypedArray::class));
-        self::assertSame('string', (new \Example\InheritanceSdk\Collections\StringCollection())->getExpectedType());
+        self::assertTrue(is_subclass_of(\TypedArray\StringArray::class, \TypedArray\TypedArray::class));
+        self::assertSame('string', (new \TypedArray\StringArray())->getExpectedType());
         $property = (new \ReflectionClass(\Example\InheritanceSdk\DTOs\User::class))->getProperty('profile');
         self::assertSame(\Example\InheritanceSdk\DTOs\Profile::class, $property->getType()->getName());
     }
@@ -65,11 +64,11 @@ final class CoreInheritanceTest extends TestCase
             JSON_THROW_ON_ERROR,
         ));
         self::assertSame(27, $user->id);
-        self::assertSame(\Example\InheritanceSdk\Enums\User\RoleEnum::Admin, $user->role);
+        self::assertSame(\Example\InheritanceSdk\Enums\RoleEnum::Admin, $user->role);
         self::assertInstanceOf(\Example\InheritanceSdk\DTOs\Profile::class, $user->profile);
         self::assertSame('Madrid', $user->profile->city);
         self::assertSame(['php', 'sdk'], $user->labels->getArrayCopy());
-        self::assertSame('["php","sdk"]', (string) $user->labels);
+        self::assertSame('["php","sdk"]', json_encode($user->labels));
         self::assertSame(27, json_decode((string) $user, true, 512, JSON_THROW_ON_ERROR)['id']);
         self::assertFalse(isset($user->nickname));
 
@@ -129,18 +128,18 @@ final class CoreInheritanceTest extends TestCase
         $source = file_get_contents(__DIR__ . '/fixtures/typed-collections-openapi31.json');
         self::assertIsString($source);
         $contract = (new SpecificationNormalizer())->fromJson($source);
-        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NestedSdk', 'example/nested-sdk'))->emit($contract);
         foreach ([
-            'src/Enums/Bundle/RolesEnum.php',
-            'src/Collections/Bundle/EntriesCollection.php',
-            'src/Collections/Bundle/RolesCollection.php',
+            'src/Enums/RolesEnum.php',
+            'src/Collections/EntryArray.php',
+            'src/Collections/RolesEnumArray.php',
             'src/DTOs/Entry.php', 'src/DTOs/Bundle.php',
         ] as $file) {
             eval(substr($files[$file], strlen('<?php')));
         }
 
         $entry = new \Example\NestedSdk\DTOs\Entry((object) ['name' => 'Ada']);
-        $role = \Example\NestedSdk\Enums\Bundle\RolesEnum::Admin;
+        $role = \Example\NestedSdk\Enums\RolesEnum::Admin;
         $bundle = new \Example\NestedSdk\DTOs\Bundle((object) [
             'entries' => [$entry], 'roles' => [$role],
         ]);
@@ -155,20 +154,20 @@ final class CoreInheritanceTest extends TestCase
             json_decode('{"entries":[{"name":"Grace"}],"roles":["viewer"]}', false, 512, JSON_THROW_ON_ERROR),
         );
         self::assertSame('Grace', $fromJson->entries[0]->name);
-        self::assertSame(\Example\NestedSdk\Enums\Bundle\RolesEnum::Viewer, $fromJson->roles[0]);
+        self::assertSame(\Example\NestedSdk\Enums\RolesEnum::Viewer, $fromJson->roles[0]);
     }
 
     public function testOperationRequestRetainsRequiredPathAndOptionalQueryTypes(): void
     {
         $method = new \ReflectionMethod(\Example\InheritanceSdk\Resources\Users::class, 'getById');
         $parameters = $method->getParameters();
-        self::assertSame(['id', 'params'], array_map(
+        self::assertSame(['id', 'query'], array_map(
             static fn (\ReflectionParameter $parameter): string => $parameter->getName(),
             $parameters,
         ));
         self::assertSame('int', $parameters[0]->getType()->getName());
-        self::assertSame(\Example\InheritanceSdk\GetParams\Users\ById::class, $parameters[1]->getType()->getName());
-        $verbose = (new \ReflectionClass(\Example\InheritanceSdk\GetParams\Users\ById::class))->getProperty('verbose');
+        self::assertSame(\Example\InheritanceSdk\Params\Query\Users\ById\Get::class, $parameters[1]->getType()->getName());
+        $verbose = (new \ReflectionClass(\Example\InheritanceSdk\Params\Query\Users\ById\Get::class))->getProperty('verbose');
         self::assertSame('bool', $verbose->getType()->getName());
         self::assertTrue($parameters[1]->allowsNull());
         self::assertSame(null, $parameters[1]->getDefaultValue());

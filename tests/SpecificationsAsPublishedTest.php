@@ -113,7 +113,7 @@ final class SpecificationsAsPublishedTest extends TestCase
     public function testNullableBesideAReferenceMakesThePropertyNullable(string $openapi): void
     {
         $files = self::emit(self::document(self::statusRef() + ['type' => 'string', 'nullable' => true], $openapi));
-        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Published\\\\Enums\\\\Status \$status/', $files['src/DTOs/Item.php']);
+        self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Published\\\\Enums\\\\StatusEnum \$status/', $files['src/DTOs/Item.php']);
     }
 
     /** @return array<string, array{string}> */
@@ -125,7 +125,7 @@ final class SpecificationsAsPublishedTest extends TestCase
     public function testWithoutNullableThePropertyIsNotNullable(): void
     {
         $files = self::emit(self::document(self::statusRef() + ['type' => 'string']));
-        self::assertMatchesRegularExpression('/public \\\\Example\\\\Published\\\\Enums\\\\Status \$status/', $files['src/DTOs/Item.php']);
+        self::assertMatchesRegularExpression('/public \\\\Example\\\\Published\\\\Enums\\\\StatusEnum \$status/', $files['src/DTOs/Item.php']);
     }
 
     public function testNullableThatIsNotABooleanIsRefused(): void
@@ -378,7 +378,7 @@ final class SpecificationsAsPublishedTest extends TestCase
             $wrapped = self::emit(self::document([$keyword => [self::statusRef()], 'nullable' => true, 'description' => 'Where it stands'], $openapi));
             $direct = self::emit(self::document(self::statusRef() + ['nullable' => true, 'description' => 'Where it stands'], $openapi));
             self::assertSame($direct, $wrapped, $keyword);
-            self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Published\\\\Enums\\\\Status \$status/', $wrapped['src/DTOs/Item.php']);
+            self::assertMatchesRegularExpression('/public \?\\\\Example\\\\Published\\\\Enums\\\\StatusEnum \$status/', $wrapped['src/DTOs/Item.php']);
         }
     }
 
@@ -386,8 +386,8 @@ final class SpecificationsAsPublishedTest extends TestCase
     {
         // Stripe adds `x-expansionResources` to its expandable fields.
         $files = self::emit(self::document(['anyOf' => [self::statusRef()], 'x-expansionResources' => ['oneOf' => [['$ref' => '#/components/schemas/Status']]]], '3.0.0'));
-        self::assertDoesNotMatchRegularExpression('/\?\\\\Example\\\\Published\\\\Enums\\\\Status \$status/', $files['src/DTOs/Item.php']);
-        self::assertStringContainsString('Enums\\Status $status', $files['src/DTOs/Item.php']);
+        self::assertDoesNotMatchRegularExpression('/\?\\\\Example\\\\Published\\\\Enums\\\\StatusEnum \$status/', $files['src/DTOs/Item.php']);
+        self::assertStringContainsString('Enums\\StatusEnum $status', $files['src/DTOs/Item.php']);
     }
 
     #[DataProvider('dialects')]

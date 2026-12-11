@@ -14,17 +14,17 @@ final class FlatApiGenerationTest extends TestCase
     {
         $json = (string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json');
         $contract = (new SpecificationNormalizer())->fromJson($json);
-        return (new PhpExecutableEmitter('Example\\FlatSdk', 'example/flat-sdk', separateInputs: false))->emit($contract);
+        return (new PhpExecutableEmitter('Example\\FlatSdk', 'example/flat-sdk'))->emit($contract);
     }
 
     public static function setUpBeforeClass(): void
     {
         $files = self::generated();
         foreach ([
-            'src/Enums/NewUser/RoleEnum.php', 'src/Enums/User/RoleEnum.php',
-            'src/Collections/StringCollection.php', 'src/DTOs/Profile.php',
+            'src/Enums/RoleEnum.php',
+            'src/DTOs/Profile.php',
             'src/DTOs/NewUser.php', 'src/DTOs/User.php',
-            'src/GetParams/Users/ById.php',
+            'src/Params/Query/Users/ById/Get.php',
             'src/Client.php', 'src/Configuration.php',
             'src/ExampleAccountsSDK.php', 'src/Resources/Users.php', 'src/Users.php',
         ] as $file) {
@@ -40,8 +40,8 @@ final class FlatApiGenerationTest extends TestCase
         self::assertTrue($get->isStatic());
         self::assertSame('id', $get->getParameters()[0]->getName());
         self::assertSame('int', (string) $get->getParameters()[0]->getType());
-        self::assertSame('params', $get->getParameters()[1]->getName());
-        self::assertSame('Example\\FlatSdk\\GetParams\\Users\\ById', (string) $get->getParameters()[1]->getType()->getName());
+        self::assertSame('query', $get->getParameters()[1]->getName());
+        self::assertSame('Example\\FlatSdk\\Params\\Query\\Users\\ById\\Get', (string) $get->getParameters()[1]->getType()->getName());
         self::assertSame('Example\\FlatSdk\\DTOs\\User', (string) $get->getReturnType());
 
         try {
@@ -70,7 +70,7 @@ final class FlatApiGenerationTest extends TestCase
         \Example\FlatSdk\Client::configure($config);
         $current = \Example\FlatSdk\Client::current();
 
-        $user = \Example\FlatSdk\Users::getById(88, new \Example\FlatSdk\GetParams\Users\ById((object) ['verbose' => false]));
+        $user = \Example\FlatSdk\Users::getById(88, new \Example\FlatSdk\Params\Query\Users\ById\Get(verbose: false));
         self::assertSame('Grace', $user->name);
         self::assertSame('https://first.test/v1/users/88?verbose=false', $transport->calls[0]['url']);
 
@@ -113,7 +113,7 @@ final class FlatApiGenerationTest extends TestCase
         unset($spec['paths']['/users/{id}']);
         $spec['paths']['/user/{num}'] = ['get' => $get];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode($spec, JSON_THROW_ON_ERROR));
-        $files = (new PhpExecutableEmitter('Example\\NoIdSdk', 'example/no-id-sdk', separateInputs: false))->emit($contract);
+        $files = (new PhpExecutableEmitter('Example\\NoIdSdk', 'example/no-id-sdk'))->emit($contract);
 
         self::assertStringContainsString('public static function getByNum(int $num', $files['src/User.php']);
         self::assertStringNotContainsString('getById', $files['src/User.php']);

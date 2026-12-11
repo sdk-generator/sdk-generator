@@ -13,11 +13,11 @@ try {
     $file = tmpfile(); if ($file === false) { throw new RuntimeException('Missing temporary upload.'); }
     for ($n = 0; $n < 4096; ++$n) { fwrite($file, str_repeat('x', 8192)); }
     $stream = \GuzzleHttp\Psr7\Utils::streamFor($file); $stream->seek(100);
-    $params = new \Example\RawSdk\PostParams\Binary\ById((object) ['body' => $stream, 'queryBody' => 'separate', 'X-Test' => 'header']);
-    $client->resource(\Example\RawSdk\Resources\Binary::class)->postById(7, $params); $stream->close();
+    $client->resource(\Example\RawSdk\Resources\Binary::class)->postById(7, $stream,
+        new \Example\RawSdk\Params\Query\Binary\ById\Post(body: 'separate'), new \Example\RawSdk\Headers\Binary\ById\Post(XTest: 'header')); $stream->close();
     $mixed = $client->resource(\Example\RawSdk\Resources\MixedResource::class);
     if ($mixed->get() !== 'plain response' || $mixed->get() !== 7) { throw new RuntimeException('Mixed text/JSON codecs changed.'); }
     $binary = $mixed->get(); if (!$binary instanceof \Psr\Http\Message\ResponseInterface || (string) $binary->getBody() !== "\0\xffbin" || $mixed->get() !== null) { throw new RuntimeException('Mixed binary/empty codecs changed.'); }
-    try { $optional->post(null); throw new RuntimeException('Null was silently omitted.'); } catch (UnexpectedValueException) {}
+    try { $optional->post(null); throw new RuntimeException('Null was silently omitted.'); } catch (TypeError) {} // the body is a string, which null is not
 } finally { foreach ($pipes as $pipe) { fclose($pipe); } proc_terminate($process); proc_close($process); }
 echo 'PUBLISHED_RAW_MEDIA_SDK_HTTP_OK', PHP_EOL;

@@ -1,7 +1,5 @@
 # Reserved query expansion (v0.27.0 / runtime v0.21.0)
 
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
-
 
 OpenAPI 3.0/3.1 schema-based query parameters support `allowReserved: true` for the already-supported primitive scalars/lists and flat typed DTO/Map objects. Form defaults/explode, CSV, space/pipe-delimited lists, form objects and deepObject retain their own shapes and constraints. Omitted/false flags produce the existing output. Swagger, other locations, content-based parameters and form-body encoding are outside this change.
 
@@ -15,6 +13,6 @@ Safe reserved data `:/?@!$'()*,;` passes through. Valid percent triples keep the
 
 Raw commas in compact CSV/object members are rejected; pre-encoded `%2C` remains distinct from the structural comma. Space/tab/pipe-delimited lists reject their delimiter both as a raw item character and as a pre-encoded triple, because their wire separators are encoded and would be indistinguishable. Reserved expansion requires RFC3986, not the optional RFC1738 mode of the reusable query helper. These are explicit rejection policies for ambiguous inputs, not a guessed escaping convention.
 
-Constraints validate the supplied DTO values; the runtime does not decode and rewrite application data first. GET and POST use their existing GetParams/PostParams DTOs. A query named body remains separate from the JSON payload. Header, cookie and payload serialization do not inherit this query flag. Security query credentials always use ordinary encoding, even when they override a parameter declared with allowReserved.
+Constraints validate the supplied DTO values; the runtime does not decode and rewrite application data first. GET and POST each have their own query class (`Params\Query\<route>\Get`, `…\Post`), which lists the parameter in `ALLOW_RESERVED`. A query named body remains separate from the JSON payload. Header, cookie and payload serialization do not inherit this query flag. Security query credentials always use ordinary encoding, even when they override a parameter declared with allowReserved.
 
 Validation covers the OpenAPI Appendix C.4.2 example, valid/invalid percent sequences, numeric names, Unicode, false/zero/empty values, supported list/object forms, ambiguity, mutation and credential precedence. Both transports and actual HTTP GET/POST targets are verified. An independently installed SDK runs without the generator in source CI and immutable-package smoke.

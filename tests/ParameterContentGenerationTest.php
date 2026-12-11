@@ -18,7 +18,7 @@ final class ParameterContentGenerationTest extends TestCase
     }
     private static function files(array $document, bool $strict = true): array
     {
-        return (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content', separateInputs: false))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
+        return (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content'))->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: $strict));
     }
     public static function setUpBeforeClass(): void
     {
@@ -37,7 +37,7 @@ final class ParameterContentGenerationTest extends TestCase
     {
         $document = self::document();
         $files = self::files($document);
-        self::assertSame($files, (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content', separateInputs: false))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 50), strict: true)));
+        self::assertSame($files, (new PhpExecutableEmitter('Example\\ContentSdk', 'example/content'))->emit((new SpecificationNormalizer())->fromYaml(Yaml::dump($document, 50), strict: true)));
         $document['openapi'] = '3.0.4';
         self::assertSame($files, self::files($document));
         $document['components']['parameters']['BodyAlias'] = $document['components']['parameters']['Body'];
@@ -65,16 +65,26 @@ final class ParameterContentGenerationTest extends TestCase
         $config->headers = ['Cookie' => 'default=base'];
         $config->securityCredentials = new \SDKGenerator\Runtime\Security\SecurityCredentials(['Key' => 'token+/==']);
         \Example\ContentSdk\Client::configure($config);
-        $path = new \Example\ContentSdk\PathParams\Items\BySelector\ByToken((object) ['selector' => (object) ['code' => 'path/x', 'flag' => false], 'token' => 'a/b%']);
-        $values = ['body' => (object) ['id' => 7, 'name' => 'query/x'], 'records' => [(object) ['id' => 8, 'name' => 'row/x']], 'empty' => [], 'scalar' => '', 'active' => false, 'values' => (object) ['0' => 'zero'], 'plain' => '100% / ñ', 'optional' => null, 'X-JSON' => (object) ['code' => 'header/x', 'flag' => false], 'X-Trace' => 'h,/=x', 'session' => 'a+/b==', 'theme' => 'a/b'];
-        $get = new \Example\ContentSdk\GetParams\Items\BySelector\ByToken((object) $values);
-        \Example\ContentSdk\Items\BySelector::getByToken($path, $get);
-        $values['queryBody'] = $values['body'];
-        $values['body'] = (object) ['id' => 9, 'name' => 'body/x'];
-        $post = new \Example\ContentSdk\PostParams\Items\BySelector\ByToken((object) $values);
+        $ns = '\\Example\\ContentSdk\\';
+        $path = new \Example\ContentSdk\PathParams\Items\BySelector\ByToken(new \Example\ContentSdk\DTOs\Filter((object) ['code' => 'path/x', 'flag' => false]), 'a/b%');
+        // The query, headers and cookies of each verb are classes of their own, with the same fields.
+        $inputs = static fn (string $verb): array => [
+            new ($ns . 'Params\\Query\\Items\\BySelector\\ByToken\\' . $verb)(
+                body: new \Example\ContentSdk\DTOs\Payload((object) ['id' => 7, 'name' => 'query/x']),
+                records: new \Example\ContentSdk\Collections\PayloadArray([new \Example\ContentSdk\DTOs\Payload((object) ['id' => 8, 'name' => 'row/x'])]),
+                empty: new \TypedArray\StringArray([]), scalar: '', active: false,
+                values: new ($ns . 'DTOs\\Items\\BySelector\\ByToken\\' . $verb . '\\Query\\QueryValuesMap')((object) ['0' => 'zero']),
+                plain: '100% / ñ', optional: null),
+            new ($ns . 'Headers\\Items\\BySelector\\ByToken\\' . $verb)(XJSON: new \Example\ContentSdk\DTOs\Filter((object) ['code' => 'header/x', 'flag' => false]), XTrace: 'h,/=x'),
+            new ($ns . 'Params\\Cookie\\Items\\BySelector\\ByToken\\' . $verb)(session: 'a+/b==', theme: 'a/b'),
+        ];
+        [$getQuery, $getHeaders, $getCookies] = $inputs('Get');
+        \Example\ContentSdk\Items\BySelector::getByToken($path, $getQuery, $getHeaders, $getCookies);
+        [$query, $headers, $cookies] = $inputs('Post');
+        $payload = new \Example\ContentSdk\DTOs\Payload((object) ['id' => 9, 'name' => 'body/x']);
         $client = \Example\ContentSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make($config->baseUrl, httpClient: $http, headers: $config->headers, securityCredentials: $config->securityCredentials));
         $resource = $client->resource(\Example\ContentSdk\Resources\Items\BySelector::class);
-        $resource->postByToken($path, $post);
+        $resource->postByToken($path, $payload, $query, $headers, $cookies);
         $expectedQuery = 'active=false&body='.rawurlencode('{"name":"query\/x"}').'&empty=%5B%5D&plain=100%25%20%2F%20%C3%B1&records='.rawurlencode('[{"name":"row\/x"}]').'&scalar=%22%22&values='.rawurlencode('{"0":"zero"}');
         foreach ($http->requests as $request) {
             self::assertSame('https://example.test/items/'.rawurlencode('{"code":"path\/x","flag":false}').'/a%2Fb%25?'.$expectedQuery, (string) $request->getUri());
@@ -87,29 +97,29 @@ final class ParameterContentGenerationTest extends TestCase
         self::assertSame('application/json', $http->requests[1]->getHeaderLine('Content-Type'));
         $client->resource(\Example\ContentSdk\Resources\Scalar::class)->getById('Cat');
         self::assertSame('https://example.test/scalar/%22Cat%22', (string) $http->requests[2]->getUri());
-        $post->records[] = new \Example\ContentSdk\DTOs\Payload((object) ['id' => 10, 'name' => 'second']);
-        unset($post->records[0]);
-        $resource->postByToken($path, $post);
-        parse_str($http->requests[3]->getUri()->getQuery(), $query);
-        self::assertSame([['name' => 'second']], json_decode($query['records'], true, 512, JSON_THROW_ON_ERROR));
+        $query->records[] = new \Example\ContentSdk\DTOs\Payload((object) ['id' => 10, 'name' => 'second']);
+        unset($query->records[0]);
+        $resource->postByToken($path, $payload, $query, $headers, $cookies);
+        parse_str($http->requests[3]->getUri()->getQuery(), $sent);
+        self::assertSame([['name' => 'second']], json_decode($sent['records'], true, 512, JSON_THROW_ON_ERROR));
         try {
-            $post->records[1]->name = '';
-            $resource->postByToken($path, $post);
+            $query->records[1]->name = '';
+            $resource->postByToken($path, $payload, $query, $headers, $cookies);
             self::fail('Nested collection mutation accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(4, $http->requests);
         }
         try {
-            $get->session = 'bad;cookie'; // refused when assigned, or when written as a cookie
-            $resource->getByToken($path, $get);
+            $getCookies->session = 'bad;cookie'; // refused when assigned, or when written as a cookie
+            $resource->getByToken($path, $getQuery, $getHeaders, $getCookies);
             self::fail('Invalid raw cookie accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(4, $http->requests);
         }
-        $get->session = 'a+/b==';
+        $getCookies->session = 'a+/b==';
         try {
             $path->token = ''; // refused when assigned
-            $resource->getByToken($path, $get);
+            $resource->getByToken($path, $getQuery, $getHeaders, $getCookies);
             self::fail('Invalid plain path accepted.');
         } catch (\UnexpectedValueException) {
             self::assertCount(4, $http->requests);

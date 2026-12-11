@@ -16,7 +16,7 @@ El workflow `Live public APIs` genera un SDK desde la especificación **sin modi
 
 ## Benchmarks
 
-Todos están listados en [benchmark/README.md](benchmark/README.md) con dónde se publica cada cifra y cómo se repite. Última medición completa: **2026-12-04** (generador 1.19.0, runtime 1.16.0). Al publicar una versión que cambie el código generado o el runtime, repetir los tres workflows de auditoría del runtime y los scripts de `benchmark/competitors/`, y actualizar las cifras en todos los sitios de la última columna de esa tabla (incluido el portfolio).
+La comparación completa con otros generadores, medida el 4 de diciembre de 2026 con generador 1.19.0 y runtime 1.16.0, se conserva en [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark). Las cifras se actualizan aquí y en el portfolio cuando hay nuevas mediciones validadas.
 
 - [ ] Fern y la generación se miden en una sola máquina; no hay workflow para ellos (Fern necesita su CLI y Docker).
 - [ ] PHPStan sobre el código de Fern y OpenAPI Generator (COMPARISON §5) se midió el 2026-12-03 y no se ha repetido.
@@ -83,9 +83,10 @@ Orden propuesto para los siguientes (2026-12-03), por uso real y por lo que el r
 
 | Fecha | Cambio |
 | --- | --- |
+| 2026-12-10 | Fase 6: se elimina el modo de entradas combinadas (`--legacy-inputs`, `GetParams`/`PostParams`, `Requests`, `executeArguments`/`executeBody`, metadata `errors`). Queda regenerar los SDK con la 4.0.0. |
 | 2026-12-04 | Cabecera al día con la 2.0.0; se anotan el criterio pendiente del workflow `Live public APIs`, los tres SDKs por regenerar y la prueba real de Mollie. |
 | 2026-11-25 | Publicadas 15 integraciones (`*-sdk`, 0.1.0 cada una), incluido SendGrid agrupado en un solo `sendgrid-sdk`; reparaciones del documento centralizadas en `RepairPolicy`. Se ponen al día las tablas de cobertura. |
 | 2026-11-24 | Se acepta un `type` repetido junto a un `$ref` y se renombran con sufijo las clases cuyo nombre PHP reserva; DeepL y SendGrid (13 → 46 de 46) se generan, Sendbird con su especificación corregida. Se anota la cobertura medida con especificaciones oficiales. |
 | 2026-11-23 | Se archiva la auditoría de noviembre (desfasada) y se reescribe esta hoja de ruta: solo lo pendiente, más la regla de publicación. |
 
-- Regenerar los SDK para ofrecer entradas separadas y migrar sus ejemplos, pruebas y documentaci?n. `--legacy-inputs` conserva las firmas anteriores cuando un consumidor deba mantenerlas.
+- Regenerar los 26 SDK con la 4.0.0 (entradas separadas, único modo) y migrar sus ejemplos, pruebas y documentación; publicar antes typed-array y el runtime 3.0.0. `--legacy-inputs` ya no existe.

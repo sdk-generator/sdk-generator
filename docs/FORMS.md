@@ -1,12 +1,11 @@
-# HTTP forms and multipart (v0.19.0 / runtime v0.14.0)
-
-> **Input API:** the combined `GetParams`/`PostParams` examples below use `--legacy-inputs`. Generation now separates body, query, headers and cookies by default; see [current signatures, generated paths and optional arguments](SEPARATE_INPUTS.md). The wire encoding rules described here apply to both modes.
+# HTTP forms and multipart
 
 
 OpenAPI 3.0/3.1 request bodies declared as application/x-www-form-urlencoded can
 use an object with explicit `additionalProperties: false`, scalar properties and
-primitive lists. Inline objects generate request DTOs; named schemas reuse their
-DTOs. Local requestBody references and JSON/YAML inputs are supported.
+primitive lists. Inline form bodies extend the runtime's FormBody, whose constructor takes typed field values. Named schemas reuse their
+DTOs. Local requestBody references and JSON/YAML inputs are supported. See the
+[installation guide](RUN_GENERATED_SDK.md) for the generator 4.x dependencies.
 
 Fields support `encoding` with omitted/default `style: form`, omitted/true explode
 (repeated array keys) or false explode (CSV). Only false allowReserved is accepted.
@@ -17,35 +16,35 @@ is still pending.
 Using `forms-openapi31.json` with namespace `Example\Forms`:
 
 ```php
-$get = new \Example\Forms\GetParams\Items((object) ['name' => 'query name']);
 $items = $client->resource(\Example\Forms\Resources\Items::class);
-$items->get($get);
+$items->get(new \Example\Forms\Params\Query\Items\Get(name: 'query name'));
 
-$post = new \Example\Forms\PostParams\Items((object) [
-    'name' => 'query name',
-    'queryBody' => 'query-body',
-    'X-Trace' => 'trace',
-    'body' => (object) ['name' => 'body name', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]],
-]);
-$items->post($post);
+$items->post(
+    new \Example\Forms\DTOs\Form((object) ['name' => 'body name', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]]),
+    new \Example\Forms\Params\Query\Items\Post(body: 'query-body', name: 'query name'),
+    new \Example\Forms\Headers\Items\Post(XTrace: 'trace'),
+);
 ```
 
 The POST URL query is `body=query-body&name=query%20name`. Its Content-Type is
 application/x-www-form-urlencoded and its body is
 `codes=a%2Cb,x+y&ids=1&ids=2&name=body+name`. Headers, query and body fields are
-independent even when names coincide. A query named body uses the generated PHP
-field queryBody, while body remains the actual payload. Body-only operations
-accept their form DTO directly; static facades use the same runtime executor.
+independent even when names coincide: a query parameter named body is a property
+of the query class, while the `$body` argument is the actual payload. Static
+facades use the same runtime executor.
 
 Form spaces become +, literal + becomes %2B, tilde becomes %7E and percent data
 is encoded once. Backed enums, JSON names and readOnly/writeOnly direction apply.
 Null fields and empty lists are omitted; empty strings produce name=. A missing
 optional body sends no Content-Type or bytes; a present empty form sends empty
 bytes with the form Content-Type. Required fields and supported scalar/item
-constraints are checked where a value is assigned or a model is built; a call only serializes the form.
+constraints are checked where a value is assigned or a model is built. Call
+`validate()` on a form body or `validateForRequest()` on a DTO to check later
+mutations. A required closed empty form accepts an empty `\stdClass` and rejects
+extra keys before serialization. An optional closed empty form can be omitted
+from the generated signature.
 
-This completes the URL-encoded subset of the agreed getParameters/postParameters
-review through the legacy GetParams/PostParams API. Tests exercise GET query,
+Tests exercise GET query,
 POST query + headers + form, coincident names, empty/null values and mutations.
 A cloud-local HTTP server verifies real request bytes; release verification
 installs the generated SDK separately from the generator.
@@ -73,23 +72,28 @@ with the same in/name identity. Swagger body and formData parameters cannot coex
 
 The generator emits explicit metadata for Swagger's different CSV default.
 Equivalent OpenAPI and Swagger fixtures produce byte-identical SDKs. This adapter introduced no new HTTP
-serializer in v0.13.0; current generated SDKs require stable runtime ^0.14.0.
+serializer when introduced in v0.13.0.
 
 With `forms-swagger2.json` and namespace `Example\SwaggerForms`:
 
 ```php
-$params = new \Example\SwaggerForms\PostParams\Items((object) [
-    'name' => 'query name',
-    'queryBody' => 'query-body',
-    'X-Trace' => 'trace',
-    'body' => (object) ['name' => 'body name', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]],
-]);
-$client->resource(\Example\SwaggerForms\Resources\Items::class)->post($params);
+$client->resource(\Example\SwaggerForms\Resources\Items::class)->post(
+    new \Example\SwaggerForms\Bodies\Form\Items\Post(
+        name: 'body name',
+        codes: new \Example\SwaggerForms\Collections\CodesEnumArray([
+            \Example\SwaggerForms\Enums\CodesEnum::Ab,
+            \Example\SwaggerForms\Enums\CodesEnum::XY,
+        ]),
+        ids: new \Example\SwaggerForms\Collections\IntegerMinimum1Array([1, 2]),
+    ),
+    new \Example\SwaggerForms\Params\Query\Items\Post(body: 'query-body', name: 'query name'),
+    new \Example\SwaggerForms\Headers\Items\Post(XTrace: 'trace'),
+);
 ```
 
 Query and headers stay separate. The form body is
-`codes=a%2Cb,x+y&ids=1&ids=2&name=body+name`. The typed body lives under Requests;
-body-only operations accept that DTO directly. The aggregate body is required
+`codes=a%2Cb,x+y&ids=1&ids=2&name=body+name`. Swagger formData parameters have
+no schema of their own, so the typed body is `Bodies\Form\<route>\<Verb>`. The aggregate body is required
 when any form field is required; all-optional forms can omit the body entirely.
 Scalar constraints, string/integer enums, descriptions/default metadata and the
 supported nullable extensions are retained. Defaults are not materialized.
@@ -114,18 +118,17 @@ constructs boundaries, headers and MIME bytes in the shared runtime.
 For the shipped multipart-openapi31.json fixture, namespace Example\MultipartSdk:
 
 ```php
-$params = new \Example\MultipartSdk\PostParams\Items((object) [
-    'name' => 'query name',
-    'queryBody' => 'query-body',
-    'X-Trace' => 'trace',
-    'body' => (object) ['name' => 'body name', 'active' => false, 'ids' => [1, 2]],
-]);
+$form = new \Example\MultipartSdk\DTOs\Form((object) ['name' => 'body name', 'active' => false, 'ids' => [1, 2]]);
 $bytes = file_get_contents('/path/to/photo.png');
 if ($bytes === false) {
     throw new \RuntimeException('Cannot read upload.');
 }
-$params->body->file = $bytes;
-$client->resource(\Example\MultipartSdk\Resources\Items::class)->post($params);
+$form->file = $bytes;
+$client->resource(\Example\MultipartSdk\Resources\Items::class)->post(
+    $form,
+    new \Example\MultipartSdk\Params\Query\Items\Post(body: 'query-body', name: 'query name'),
+    new \Example\MultipartSdk\Headers\Items\Post(XTrace: 'trace'),
+);
 ```
 
 The URL query is body=query-body&name=query%20name. The file part has wire name
@@ -140,9 +143,8 @@ explode omitted/true and allowReserved omitted/false. Headers and other encoding
 options fail explicitly. Field names must be nonempty printable ASCII without
 quotes/backslashes; path-like names ending in an empty/dot basename are rejected.
 
-GetParams stays query-only. PostParams keeps query, headers and the actual typed
-body separate, including coincident names and a query named body. Body-only
-operations reuse the named DTO. Inline objects and local schema/requestBody
+Query, headers and the typed body are separate arguments, including coincident
+names and a query parameter named body. Operations reuse the named DTO. Inline objects and local schema/requestBody
 references work in JSON/YAML, OpenAPI 3.0/3.1. Required fields, enums, request
 direction, constraints and mutations follow the existing DTO validation. A missing
 optional body sends no Content-Type or bytes; a present empty body sends a closing
@@ -317,27 +319,25 @@ attachments:
 
 The multipart body DTO declares `array $attachments` with PHPDoc
 `list<string|\Psr\Http\Message\UploadedFileInterface>`, plus null when the outer
-field is nullable. Constructor hydration and every request validate list shape,
-item types, bounds and required fields. Inherited native array fields retain
+field is nullable. Constructor hydration and explicit `validateForRequest()`
+check list shape, item types, bounds and required fields. Inherited native array fields retain
 these rules without redeclaration. Models used only by JSON operations keep their
 existing TypedArray collection representation. No file-list wrapper is added.
 
 With multipart-file-lists-openapi31.json and namespace Example\FileLists:
 
 ```php
-$params = new \Example\FileLists\PostParams\Items((object) [
-    'name' => 'query name',
-    'queryBody' => 'query-body',
-    'X-Trace' => 'trace',
-    'body' => (object) [
+$client->resource(\Example\FileLists\Resources\Items::class)->post(
+    new \Example\FileLists\DTOs\Form((object) [
         'name' => 'body name',
         'attachments' => [
             new \GuzzleHttp\Psr7\UploadedFile('/path/first.png', null, UPLOAD_ERR_OK, 'first.png', 'image/png'),
             new \GuzzleHttp\Psr7\UploadedFile('/path/second.pdf', null, UPLOAD_ERR_OK, 'second.pdf', 'application/pdf'),
         ],
-    ],
-]);
-$client->resource(\Example\FileLists\Resources\Items::class)->post($params);
+    ]),
+    new \Example\FileLists\Params\Query\Items\Post(body: 'query-body', name: 'query name'),
+    new \Example\FileLists\Headers\Items\Post(XTrace: 'trace'),
+);
 ```
 
 The files become two parts named attachments, in input order, with each PSR
@@ -358,7 +358,7 @@ diagnosed. JSON serialization still rejects PSR uploads inside lists; ordinary
 string lists remain valid JSON data when their strings are JSON-compatible.
 
 This feature supports OpenAPI 3.0/3.1 JSON and YAML, named/inline request bodies,
-GetParams/PostParams and independent query/header/body values. Swagger 2.0 type:file
+independent query/header/body arguments. Swagger 2.0 type:file
 parameters remain supported individually; file arrays are not a valid Swagger
 Items Object and are rejected, including nonstandard binary-array substitutes.
 
@@ -376,7 +376,7 @@ Swagger formData allowEmptyValue booleans are accepted for supported fields. Exi
 
 ## Form encoding block — v0.32.0
 
-Generator and SDKs require published stable runtime ^0.25.0. The block reuses
+The encoding block introduced in v0.32.0 reused
 QuerySerializer, model request serialization and Guzzle MultipartStream.
 Generated methods keep their existing identifier/payload signatures and declare
 only operation metadata.
@@ -396,7 +396,7 @@ with explode false or true, and deepObject with explode:true. Defaults retain
 form/explode:true. These use the same shape/key/constraint rules as supported
 query objects, including typed additional-property values. Names expanded into
 another form field fail before transport. Query and form fields are separate
-namespaces; a query named body remains queryBody alongside the body DTO.
+namespaces; a query parameter named body stays in the query class, beside the body DTO.
 
 The root body remains a closed object. A field written `style: deepObject, explode: true` may hold
 objects, lists and unions at any depth (Stripe's convention): the runtime writes
