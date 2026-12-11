@@ -40,6 +40,38 @@ final class SeparateInputsTest extends TestCase
         self::assertSame('^2.1.0', json_decode($files['composer.json'], true)['require']['sdk-generator/sdk-runtime']);
     }
 
+    public function testOnlyParameterGroupsWithoutWireAliasesSkipWireLookup(): void
+    {
+        $parameter = static fn (string $location, string $name): array => [
+            'in' => $location, 'name' => $name, 'required' => $location === 'path', 'schema' => ['type' => 'string'],
+        ];
+        $plain = [$parameter('query', 'limit'), $parameter('header', 'accept'), $parameter('cookie', 'session')];
+        $aliases = [$parameter('query', 'page-size'), $parameter('header', 'x-trace'), $parameter('cookie', 'session-id')];
+        $responses = ['204' => ['description' => 'No content']];
+        $document = [
+            'openapi' => '3.1.0',
+            'info' => ['title' => 'Parameter Names', 'version' => '1.0'],
+            'servers' => [['url' => 'https://example.test']],
+            'paths' => [
+                '/items/{account}/{id}' => [
+                    'parameters' => [$parameter('path', 'account'), $parameter('path', 'id')],
+                    'get' => ['parameters' => $plain, 'responses' => $responses],
+                    'post' => ['parameters' => [...$plain, ...$aliases], 'responses' => $responses],
+                ],
+            ],
+        ];
+        $contract = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR));
+        $files = (new PhpExecutableEmitter('ParameterNamesSdk', 'example/parameter-names'))->emit($contract);
+
+        foreach (['Params/Query', 'Headers', 'Params/Cookie'] as $folder) {
+            $base = "src/$folder/Items/ByAccount/ById";
+            self::assertStringContainsString('protected const bool USES_WIRE_ATTRIBUTES = false;', $files["$base/Get.php"]);
+            self::assertStringContainsString('#[\\SDKGenerator\\Runtime\\Wire(', $files["$base/Post.php"]);
+            self::assertStringNotContainsString('USES_WIRE_ATTRIBUTES', $files["$base/Post.php"]);
+        }
+        self::assertStringNotContainsString('USES_WIRE_ATTRIBUTES', $files['src/PathParams/Items/ByAccount/ById.php']);
+    }
+
     public function testEmptyObjectsUseNativeTypesAcrossTheContract(): void
     {
         $empty = ['type' => 'object', 'properties' => [], 'additionalProperties' => false];

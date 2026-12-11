@@ -147,6 +147,7 @@ final readonly class PhpOperationRequestEmitter
         $reserved = [];
         $fields = [];
         $runtimeValues = [];
+        $usesWireAttributes = false;
         $required = [];
         $validation = [];
         $seen = [];
@@ -192,7 +193,9 @@ final readonly class PhpOperationRequestEmitter
                 $fields[] = '    /** @var ' . $resolved['phpDoc'] . ($nullable ? '|null' : '') . ' */';
             }
             $fieldType = PhpParameterTypeResolver::nullableType($resolved['type'], $nullable);
-            $fields[] = PhpContractEmitter::wireAttribute($parameter->wireName, $field) . '    public ' . $fieldType . ' $' . $field . ';';
+            $wireAttribute = PhpContractEmitter::wireAttribute($parameter->wireName, $field);
+            $usesWireAttributes = $usesWireAttributes || $wireAttribute !== '';
+            $fields[] = $wireAttribute . '    public ' . $fieldType . ' $' . $field . ';';
             if ($parameterType === PhpContractEmitter::NATIVE_OBJECT && ($baseClass === 'PathParams' || $parameter->content !== [])) {
                 $runtimeValues[$field] = 'Map';
             }
@@ -236,6 +239,9 @@ final readonly class PhpOperationRequestEmitter
             . "final class $class extends \\SDKGenerator\\Runtime\\$baseClass\n{\n"
             . ($required === [] ? '' : '    public const array REQUIRED_FIELDS = ' . PhpLiteral::export($required) . ";\n\n");
         if (in_array($baseClass, ['QueryParams', 'Headers', 'CookieParams'], true)) {
+            if (!$usesWireAttributes) {
+                $source .= "    protected const bool USES_WIRE_ATTRIBUTES = false;\n\n";
+            }
             foreach (['SERIALIZATION' => $formats, 'CONTENT' => $content, 'ALLOW_RESERVED' => $reserved] as $constant => $value) {
                 if ($value !== []) { $source .= "    protected const array $constant = " . PhpLiteral::export($value) . ";\n\n"; }
             }
