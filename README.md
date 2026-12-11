@@ -118,19 +118,19 @@ Not supported (rejected, not ignored): remote `$ref`, structured XML/CSV models 
 
 ## Performance on the same API contracts
 
-On 2026-12-11, the local candidate and OpenAPI Generator 7.26.0 (PHP, Guzzle, modern templates) generated SDKs from the same five contracts. Each latency is a median across 36 paired runs on PHP 8.4.28. A simulated HTTP transport serves the same responses. SDK size is actual bytes, in decimal MB. Installed size includes production dependencies.
+The corrected local candidate and OpenAPI Generator 7.26.0 (PHP, Guzzle, modern templates) generated SDKs from the same five contracts. The 2026-12-11 follow-up used PHP 8.4.28 and a simulated HTTP transport. The warm figures are medians across 32 paired runs. The Stripe first-call figures use 24 paired runs. Size counts actual bytes, in decimal MB.
 
 | SDK and scenario | Generated PHP, candidate / OAG | Installed, candidate / OAG | Latency, candidate / OAG |
 | --- | ---: | ---: | ---: |
-| PokeAPI, one Pokémon | 0.92 / 5.15 MB | 3.72 / 6.68 MB | 3.69 / 6.94 ms warm |
-| Casafari, types | 0.96 / 4.74 MB | 3.76 / 6.28 MB | 121.0 / 142.0 µs warm |
-| Wikimedia, top articles | 0.24 / 1.82 MB | 3.04 / 3.34 MB | 0.92 / 1.65 ms warm |
-| met.no, compact forecast | 0.06 / 0.39 MB | 2.86 / 1.88 MB | 0.60 / 1.61 ms warm |
-| Stripe, client + first call | 11.03 / 66.84 MB | 13.83 / 68.83 MB | 4.24 / 87.71 ms without OPcache |
+| PokeAPI, one Pokémon | 0.95 / 5.15 MB | 3.74 / 6.68 MB | 2.48 / 6.45 ms warm |
+| Casafari, types | 0.96 / 4.74 MB | 3.75 / 6.28 MB | 105.7 / 133.8 µs warm |
+| Wikimedia, top articles | 0.24 / 1.82 MB | 3.03 / 3.34 MB | 0.86 / 1.56 ms warm |
+| met.no, compact forecast | 0.06 / 0.39 MB | 2.85 / 1.88 MB | 0.61 / 1.63 ms warm |
+| Stripe, client + first call | 11.03 / 66.84 MB | 13.82 / 68.83 MB | 4.18 / 89.63 ms without OPcache |
 
-The candidate generated all 807 operations across the five contracts. With a warmed OPcache file cache, Stripe client setup plus first call took 1.69 ms versus 15.33 ms. Casafari's location lookup took 53.8 µs warm versus 49.2 µs. A single small SDK such as met.no can install more bytes because it includes the shared runtime. For small synthetic accounts and orders responses, client setup plus first call took 1.30× and 1.37× as long as OpenAPI Generator, respectively, in fresh processes without OPcache. [Methods, raw results and additional scenarios](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md)
+The candidate generated all 807 operations across the five contracts. With a warmed OPcache file cache, Stripe client setup plus first call took 1.65 ms versus 15.17 ms. Casafari's location lookup took 48.8 µs warm versus 44.4 µs. A single small SDK such as met.no can install more bytes because it includes the shared runtime. The earlier accounts and orders runs cover the first-call cost of small responses. [Follow-up and raw data](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md) · [Earlier startup measurements](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#small-api-startup)
 
-Against our published generator 3.0.0, runtime 2.1.0 and typed-array 1.4.1, the candidate took 5.9% longer for one warm Pokémon call and 10.6% longer for Casafari types. Wikimedia client setup and first article-history call took 7.0% longer. Stripe's warm list of 50 customers took 7.3–11.2% less time across three series and both OPcache settings. [Stripe paired samples](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#stripe)
+Against our published packages, warm calls took 24.7% less time for one Pokémon and returned to the published level for Casafari types. The control using Wikimedia's native constructor found no repeatable slowdown. Stripe's warm list of 50 customers took 8.8–9.0% less time. PokeAPI list startup took 3.88 versus 4.08 ms in the integrated run and 4.09 versus 4.11 ms in the separate native control. [Regression measurements](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md#integrated-replay)
 
 The generated resource uses named arguments for the query and exposes the response as typed properties.
 

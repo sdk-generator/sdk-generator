@@ -133,7 +133,7 @@ When there is no contract but there is traffic, there is a third way: save the c
 
 ## 8. Performance and installed size
 
-The [2026-12-11 comparison in the README](../README.md#performance-on-the-same-api-contracts) gives the measured latency and installed size for five SDKs. The same 36 paired runs measured a peak PHP heap of 9,782 KiB for one Pokémon versus 14,396 KiB for OpenAPI Generator 7.26.0. Wikimedia's article history peaked at 2,435 KiB versus 2,255 KiB. [Full results](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md)
+The [2026-12-11 follow-up in the README](../README.md#performance-on-the-same-api-contracts) gives the measured latency and installed size for five SDKs. It includes the isolated changes to nested allOf DTOs and scalar collections and the direct-constructor timing control for Wikimedia. [Full results](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md)
 
 The shared runtime implements transport, authentication and validation for all generated SDKs in a Composer project. Typed DTOs hydrate JSON, and generated DTOs can construct their typed maps directly. Form bodies inherit from Model, whose assignment hooks and validation work on already-typed values. Only the classes used by a call are autoloaded.
 
