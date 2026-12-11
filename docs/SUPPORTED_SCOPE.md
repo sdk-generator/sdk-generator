@@ -11,6 +11,7 @@ For an overview of everything the generator and the runtime do, read [Everything
 
 - Media type ranges (`*/*`, `application/*`, `text/*`) that are a body's only representation are read as the concrete media type they cover ([MIME_MEDIA.md](MIME_MEDIA.md)).
 - Postman collections v2.1/v2.0 (with an optional exported environment) are converted to an OpenAPI 3.1 document before normalization, with the inferences listed in [POSTMAN.md](POSTMAN.md) reported as `postman_inference` warnings.
+- [Insomnia v5](INSOMNIA.md) designs can supply inline OpenAPI or Swagger, and single-origin HTTP collections use the same request and response inference as Postman. Inspection reports `insomnia_inference` warnings for collection imports.
 - RAML 1.0/0.8 documents (with `!include`, libraries, traits, resource types, extensions and overlays) are converted to an OpenAPI 3.1 document before normalization, with what has no equivalent listed in [RAML.md](RAML.md) reported as `raml_conversion` warnings.
 - HTTP Archives (HAR 1.2) are read as the Postman collection their API calls make, with the inferences listed in [HAR.md](HAR.md) reported as `har_inference` warnings.
 - Swagger 2.0, OpenAPI 3.0.x and 3.1.x use the same normalization/emission path for the tested JSON/YAML subset. Strict inspection rejects known unsupported execution and does not silently enable it.
@@ -23,8 +24,18 @@ For an overview of everything the generator and the runtime do, read [Everything
 - Concrete raw MIME string schemas retain opaque CSV/XML/text bytes and constraints. Bounded binary schemas reuse PSR streams for PNG/PDF/SVG and other concrete media, including binary aliases. Vendor/problem +json retains JSON hydration and its declared Accept/Content-Type. Raw CSV/XML are strings, not structured model codecs.
 - Success and error response codecs follow exact/range/default status precedence. Bodyless overrides suppress fallback decoding. ApiException keeps the HTTP status/raw response and DTO-only error property; payload exposes supported scalar/null/list/map/enum/composition/DTO and raw errors. Invalid decoding preserves the HTTP failure and its cause.
 - Runtime execution, security and configuration stay shared. Client::connect constructs Guzzle by default and accepts PSR-18 or legacy custom transports. Public middleware remains reusable; generated resources declare types and operation metadata. Existing protected DTO executor signatures remain supported.
-- HTTP Basic, bearer tokens and API keys in supported locations retain inherited/overridden OR/AND security requirements. Absolute HTTP(S) server templates expand validated defaults/enums by scope and retain existing per-environment overrides. Path declarations and equivalent template hierarchies are checked; Paths extensions remain data.
+- HTTP Basic, bearer tokens and API keys in supported locations retain inherited/overridden OR/AND security requirements. Path declarations and equivalent template hierarchies are checked; Paths extensions remain data.
 - Both repositories' PHPUnit suites run in CI on PHP 8.4 and 8.5. CI installs 42 independent generated SDKs at PHPStan maximum, with source/published-package HTTP smoke. File-backed 32 MiB input/output tests run under PHP 16 MiB; this does not promise arbitrary-client/RSS/streaming guarantees.
+
+## Server selection and URL resolution
+
+Server order is preserved. An operation's server declaration takes precedence over its path item's declaration, which takes precedence over the root.
+
+- **Root servers.** When the first root server is absolute, its expanded URL becomes the generated default for `Configuration::$baseUrl`. For root alternatives or templates, use `Client::serverUrl($index, $variables)` to build an absolute URL, then set it as the base URL. A relative root server leaves the generated base URL empty. Supply the complete base URL, including any API prefix, before connecting.
+- **Path and operation servers.** A distinct fixed declaration supplies the operation's server URL. Multiple declarations or templates use `Configuration::$server` to choose a zero-based index and `Configuration::$serverVariables` to supply values by variable name. The first server and the declared variable defaults apply by default. Values are checked against declared enums and URL constraints.
+- **Relative paths and overrides.** Relative scoped servers resolve against the configured base URL as a directory. With `https://staging.example.com/api`, `/v2` resolves to `https://staging.example.com/v2` and `v2` resolves to `https://staging.example.com/api/v2`. Use `Configuration::$serverOverrides` to remap the resulting scoped server URL after variable expansion and relative resolution. Operations that inherit the root use the configured base URL. A fixed scoped URL equivalent to the declared root default also uses the configured base.
+
+See the runtime's [server configuration guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/transport.md#servers) for client examples.
 
 ## Remaining boundaries
 
@@ -33,7 +44,8 @@ For an overview of everything the generator and the runtime do, read [Everything
 - Nested/unconstrained HTTP structures, structured/JSON cookies, advanced multipart headers/explode behavior, non-seekable inputs and general nullable collection-item support remain limited. See each serializer's contract.
 - Media ranges other than `*/*`, `application/*`, `application/*+json` and `text/*`, incompatible representation negotiation, structured XML/CSV models and charset transcoding remain pending. Binary schemas retain their bounded rules. Binary error bodies remain buffered in HttpResponse; legacy custom transports materialize string bodies.
 - Declared response header schemas are preserved but are not generally validated/exposed through a typed response wrapper. General cookie persistence, redirect policy and protocol edge cases remain pending.
-- Relative servers, named variable-binding APIs and dynamic server selection and live authenticated Casafari migration are not completed. No production migration or authenticated acceptance is claimed by mock/TCP tests.
+- Strict inspection reports the OpenAPI 3.2 Server Object's [`name` field](https://spec.openapis.org/oas/v3.2.0.html#server-object) as unsupported. Runtime selection by name requires the SDK to declare names in its server metadata. Absolute servers support HTTP(S) URLs without credentials, query strings or fragments. Relative server paths must omit whitespace, query strings and fragments.
+- Live authenticated Casafari testing remains pending. Mock and TCP tests cover the generated client and its request routing.
 
 Use [pendientes.md](../pendientes.md) for the remaining roadmap and the focused contracts: [schema rules](SCHEMA_RULES.md), [native types](NATIVE_SCHEMAS.md), [JSON bodies](REQUEST_BODIES.md), [aliases](SCHEMA_ALIASES.md), [errors](ERROR_PAYLOADS.md), [MIME](MIME_MEDIA.md), [forms](FORMS.md) and [parameter serialization](OBJECT_PARAMETERS.md).
 
