@@ -4,6 +4,7 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- **Insomnia v5 input.** Generate from the inline OpenAPI document in an Insomnia API design or infer an OpenAPI contract from an HTTP collection and its saved examples. [Insomnia exports](docs/INSOMNIA.md)
 - **Windows:** launch PHP-CS-Fixer with an argument array so the JSON passed in `--rules` keeps its quotes.
 
 ## [4.0.0] — 2026-12-11

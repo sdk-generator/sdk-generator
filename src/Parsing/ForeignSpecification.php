@@ -3,13 +3,17 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Parsing;
 
+use InvalidArgumentException;
+
 /**
  * Recognises a specification that is not OpenAPI or Swagger and converts it to the OpenAPI 3.1 document it describes:
- * a Postman collection, an HTTP Archive (HAR, read through the Postman conversion) or a RAML document. What a conversion
- * had to infer or leave out comes back as notes, which the generator reports as warnings with the format's code.
+ * a Postman collection, an HTTP Archive (HAR, read through the Postman conversion) or a RAML document. It also unwraps the
+ * OpenAPI document in an Insomnia API design export or reads its HTTP collections through the Postman conversion.
  */
 final class ForeignSpecification
 {
+    private const string INSOMNIA_DESIGN_TYPE = 'spec.insomnia.rest/5.0';
+
     /**
      * @param string $source the file's text
      * @param string|null $path where it was read from (RAML reads its `!include` and `uses` files next to it)
@@ -24,10 +28,37 @@ final class ForeignSpecification
             return ['format' => 'RAML', 'code' => 'raml_conversion', 'document' => $document, 'notes' => $raml->notes()];
         }
         $trimmed = ltrim($source, "\xEF\xBB\xBF \t\r\n");
-        if (!str_starts_with($trimmed, '{')) {
-            return null;
+        $decoded = match (true) {
+            str_starts_with($trimmed, '{') => json_decode($trimmed, true),
+            str_contains($trimmed, 'insomnia.rest/5.0') => SpecificationData::yaml($trimmed),
+            default => null,
+        };
+        if (is_array($decoded) && ($decoded['type'] ?? null) === self::INSOMNIA_DESIGN_TYPE) {
+            if (str_starts_with($trimmed, '{')) {
+                // Keep literal identity inside schema keywords such as an enum containing an empty object.
+                $decoded = SpecificationData::json($trimmed);
+            }
+            $document = $decoded['spec']['contents'] ?? null;
+            if (is_string($document)) {
+                $document = SpecificationData::yaml($document);
+            }
+            if (!is_array($document) || (!isset($document['openapi']) && !isset($document['swagger']))) {
+                throw new InvalidArgumentException(
+                    'An Insomnia API design export must contain an inline OpenAPI or Swagger document in spec.contents. '
+                    . 'If it refers to a separate file, pass that file to the generator.',
+                );
+            }
+            return ['format' => 'Insomnia API design', 'code' => 'insomnia_design', 'document' => $document, 'notes' => []];
         }
-        $decoded = json_decode($trimmed, true);
+        if (is_array($decoded) && ($decoded['type'] ?? null) === InsomniaCollection::TYPE) {
+            $insomnia = new InsomniaCollection();
+            $postman = new PostmanCollection();
+            $document = $postman->toOpenApi($insomnia->toPostman($decoded));
+            if (!is_array($document['paths'])) {
+                throw new InvalidArgumentException('The Insomnia collection contains no supported HTTP requests.');
+            }
+            return ['format' => 'Insomnia collection', 'code' => 'insomnia_inference', 'document' => $document, 'notes' => [...$insomnia->notes(), ...$postman->notes()]];
+        }
         if (PostmanCollection::matches($decoded)) {
             $postman = new PostmanCollection();
             $document = $postman->toOpenApi($decoded, $postmanEnvironment);

@@ -22,7 +22,9 @@
 
 ## Formatos de entrada
 
-- [ ] **Elegir el siguiente formato.** El orden propuesto el 2026-12-03 empieza por WSDL/SOAP y GraphQL (SDL o introspección, con operaciones aportadas por el usuario). Después quedan API Blueprint, AsyncAPI para HTTP, gRPC/protobuf con transcodificación HTTP e importación de colecciones de Insomnia o Bruno. SOAP requiere una decisión de diseño sobre envelopes, XML y faults en el runtime.
+- [x] **Insomnia v5.** Los diseños con OpenAPI inline y las colecciones HTTP usan la vía de generación existente. [Guía de importación](docs/INSOMNIA.md)
+- [ ] **WSDL/SOAP y GraphQL.** Resolver la representación de envelopes, XML y faults en SOAP. Para GraphQL, decidir cómo identificar varias operaciones tipadas que envían `POST` a la misma ruta y cómo exponer `data` y `errors` cuando llegan juntos en la respuesta.
+- [ ] **Otros formatos.** Evaluar API Blueprint, AsyncAPI para HTTP, gRPC/protobuf con transcodificación HTTP e importación de Insomnia v4 y Bruno.
 - [ ] **Postman.** Probar más colecciones reales contra su servidor y decidir la cobertura de `oauth1`, `digest`, `hawk`, `awsv4`, `ntlm`, `akamai` y `edgegrid`. El generador emite un aviso y la operación queda sin esa autenticación. [Postman](docs/POSTMAN.md)
 - [ ] **RAML.** Repetir el TCK 1.0 y aislar los rechazos que sigan. En la medición registrada pasaron 521 de 532 documentos. Los rechazos incluyen modelos XML o `text/plain` y una unión usada como tipo padre. `discriminator` y `discriminatorValue` ya se traducen a OpenAPI. [RAML](docs/RAML.md)
 - [ ] **HAR.** Ampliar la validación con capturas autorizadas de aplicaciones reales y decidir cómo reconocer identificadores de ruta con forma de palabra, como `/users/ana`. [HAR](docs/HAR.md)

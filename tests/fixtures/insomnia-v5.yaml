@@ -1,0 +1,61 @@
+type: collection.insomnia.rest/5.0
+schema_version: "5.1"
+name: Widget API
+environments:
+  name: Base Environment
+  data:
+    base_url: https://api.example.test/v1
+authentication:
+  type: bearer
+  token: example-only-credential
+headers:
+  - name: X-Trace
+    value: example-only-trace
+collection:
+  - name: Widgets
+    children:
+      - name: Read widget
+        method: GET
+        url: "{{ _.base_url }}/widgets/:widgetId?view=short"
+        pathParameters:
+          - name: widgetId
+            value: "42"
+        parameters:
+          - name: limit
+            value: "10"
+          - name: hidden
+            value: "1"
+            disabled: true
+        scripts:
+          preRequest: console.log("example")
+        examples:
+          - name: Widget
+            meta:
+              id: exp_widget
+            request:
+              method: GET
+            response:
+              statusCode: 200
+              statusMessage: OK
+              headers:
+                - name: Content-Type
+                  value: application/json
+              body: '{"id":42,"name":"Clock"}'
+      - name: Create widget
+        method: POST
+        url: "{{ base_url }}/widgets"
+        authentication:
+          type: none
+        body:
+          mimeType: application/json
+          text: '{"name":"Clock","available":true}'
+        examples:
+          - name: Created
+            meta:
+              id: exp_created
+            request:
+              method: POST
+            response:
+              statusCode: 201
+              statusMessage: Created
+              body: '{"id":42}'

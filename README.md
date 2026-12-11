@@ -3,7 +3,7 @@
 [![PHP package CI](https://github.com/sdk-generator/sdk-generator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sdk-generator/sdk-generator/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Turn an OpenAPI, Swagger or RAML file, a Postman collection, or a browser's HAR capture into a typed PHP SDK you can install with Composer.
+Turn an OpenAPI, Swagger or RAML file, a Postman or Insomnia export, or a browser's HAR capture into a typed PHP SDK you can install with Composer.
 
 ```bash
 php bin/generate-sdk.php api.json build/acme-sdk 'Acme\Sdk' acme/sdk
@@ -64,7 +64,7 @@ php bin/generate-sdk.php \
 cd build/accounts-sdk && composer install
 ```
 
-Arguments: the specification (JSON, or YAML with `.yaml`/`.yml`, a RAML 1.0/0.8 document, a Postman collection v2.1 exported as JSON, or an HTTP Archive `.har`), an output directory (empty or absent), the PHP root namespace and the Composer package name.
+Arguments: the specification (JSON or YAML, RAML 1.0/0.8, a Postman collection, an Insomnia v5 export, or an HTTP Archive `.har`), an output directory (empty or absent), the PHP root namespace and the Composer package name.
 
 Using the generated SDK:
 
@@ -112,6 +112,7 @@ Generated model and input properties use PHP 8.4 `set` hooks where a rule can be
 
 - Swagger 2.0, OpenAPI 3.0.x, 3.1.x and 3.2.x (read as 3.1), in JSON or YAML.
 - Postman collections v2.1 (and v2.0): read as the OpenAPI document they describe, with schemas inferred from the saved examples; `--postman-environment=env.json` resolves its variables with an exported environment. See [Postman collections](docs/POSTMAN.md).
+- Insomnia v5 exports: use the OpenAPI document from an API design or infer a contract from an HTTP collection and its saved examples. [Insomnia exports](docs/INSOMNIA.md)
 - RAML 1.0 and 0.8, with `!include`, libraries, traits and resource types: read as the OpenAPI document they describe. See [RAML](docs/RAML.md).
 - HTTP Archives (HAR), as the browser's developer tools or a proxy save them, for an API with no specification: the API calls are read as examples, like a Postman collection. See [HTTP Archives](docs/HAR.md).
 - Models, enums, typed collections, maps, discriminators, `allOf`/`oneOf`/`anyOf` within limits.

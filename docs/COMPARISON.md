@@ -16,7 +16,7 @@ The historical tables below were measured on **2026-12-04** unless the section g
 | --- | --- | --- | --- | --- | --- |
 | Reads OpenAPI 3.x | ✅ (3.0–3.2, and Swagger 2.0) | ✅ | ✅ | ✅ (and Swagger 2.0) | ✅ (and Swagger 2.0) |
 | Reads RAML, Postman, HAR | ✅ all three | ❌ | ❌ | ✅ all three | ❌ |
-| Other inputs | none yet | AsyncAPI, OpenRPC, gRPC, Fern definition | Arazzo (tests only) | Insomnia, API Blueprint, WSDL, WADL, Google Discovery, I/O Docs | none |
+| Other inputs | Insomnia v5 API designs and HTTP collections | AsyncAPI, OpenRPC, gRPC, Fern definition | Arazzo (tests only) | Insomnia, API Blueprint, WSDL, WADL, Google Discovery, I/O Docs | none |
 | Validates contract rules on your models | ✅ on assignment | ❌ (measured) | not documented | not checked | ✅ in setters (measured) |
 | One call, a 350 KB answer (measured) | **5.2 ms** | 12.5 ms | — | — | 12.8 ms |
 | Peak memory, same call (measured) | **9.7 MB** | 10.3 MB | — | — | 14.4 MB |
@@ -38,10 +38,11 @@ A `?` means neither measured nor found in the vendor's documentation.
 | RAML 1.0 / 0.8 | ✅ | ❌ | ❌ | ✅ | ❌ |
 | Postman collection | ✅ v2.1/v2.0, with environment | ❌ | ❌ | ✅ v2.0/v1.0 | ❌ |
 | HAR capture | ✅ | ❌ | ❌ | ✅ | ❌ |
-| Insomnia, API Blueprint, WSDL, WADL | ❌ (roadmap) | ❌ | ❌ | ✅ | ❌ |
+| Insomnia | ✅ v5 API designs and HTTP collections | ❌ | ❌ | ✅ | ❌ |
+| API Blueprint, WSDL, WADL | ❌ (roadmap) | ❌ | ❌ | ✅ | ❌ |
 | AsyncAPI, gRPC, OpenRPC | ❌ (roadmap) | ✅ | ❌ | ❌ | ❌ |
 
-**Honest reading:** in open source for PHP nothing else reads RAML, Postman and HAR. **APIMatic reads more formats than we do** (Insomnia, API Blueprint, WSDL, WADL, Google Discovery), and Fern reads AsyncAPI and gRPC, which we do not. For a hand-written PHP client such as Redsys, install [sdk-runtime](https://github.com/sdk-generator/sdk-runtime) directly.
+APIMatic also imports API Blueprint, WSDL, WADL and Google Discovery. Fern reads AsyncAPI and gRPC. For a hand-written PHP client such as Redsys, install [sdk-runtime](https://github.com/sdk-generator/sdk-runtime) directly.
 
 APIMatic converts other formats to its own model through its *API Transformer*; whether its PHP SDKs from RAML or Postman keep the same quality as from OpenAPI was not tested here.
 

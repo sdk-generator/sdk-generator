@@ -33,7 +33,7 @@ $created = Users::post($new);  // the OAuth2 token is fetched and renewed for yo
 
 | | |
 | --- | --- |
-| **Input** | OpenAPI 3.0/3.1/3.2, Swagger 2.0 (JSON or YAML), RAML 1.0/0.8, Postman collections v2.1/v2.0 (with an environment), HTTP Archives (HAR) captured in a browser. |
+| **Input** | OpenAPI 3.0/3.1/3.2, Swagger 2.0 (JSON or YAML), RAML 1.0/0.8, Postman collections v2.1/v2.0 (with an environment), Insomnia v5 API designs and HTTP collections, and HTTP Archives (HAR). |
 | **Output** | A Composer package: typed models with PHP 8.4 property hooks, backed enums, typed collections and maps, one method per operation, typed errors. |
 | **SDK dependencies** | `sdk-runtime` provides HTTP transport, authentication, retries, redirects, streaming and server configuration. `typed-array` provides typed collections. Composer installs both packages. |
 | **Cost** | Generated code 6× to 7× smaller than OpenAPI Generator's, a call up to 2× faster and with up to 4× less memory on real contracts. |
@@ -49,10 +49,11 @@ Every input becomes the same internal OpenAPI 3.1 document, so the audit, the re
 | **Swagger 2.0** | `swagger` | Same path as OpenAPI; a Swagger document and its OpenAPI 3.1 twin give the same SDK (tested on six fixtures). `--server=` supplies a missing `host`. | [Supported scope](SUPPORTED_SCOPE.md) |
 | **RAML 1.0 and 0.8** | First line `#%RAML` | `!include` (confined to the document's folder), libraries, traits, resource types with parameters and `<<name \| !function>>`, extensions and overlays. Types become schemas (inheritance becomes class inheritance), JSON schemas keep their definitions, OAuth 2.0 / Basic / API key map to OpenAPI. 30 of 30 official examples and 521 of 532 valid TCK documents strictly accepted. | [RAML](RAML.md) |
 | **Postman collections v2.1 / v2.0** | `info.schema` | Servers from URLs and variables, folders as tags, `:id` and `{{id}}` as path parameters, schemas inferred from saved examples and bodies, envelopes named after what they wrap (`Book`, `BookEnvelope`), collection/folder/request auth. `--postman-environment=env.json` resolves variables with an exported environment. Tested on Twitter's API v2 collection (82 requests). | [Postman collections](POSTMAN.md) |
+| **Insomnia v5** | Top-level `type` for an API design or HTTP collection | OpenAPI from an inline design, or requests and examples from a collection. | [Insomnia exports](INSOMNIA.md) |
 | **HTTP Archives (HAR 1.2)** | `log.entries` | What the browser's developer tools, a proxy or Playwright record: the API calls are kept (pages, assets, preflights and other sites are left out), the common prefix is the base path, identifiers in the path become parameters (`/books/{bookId}`), calls of one operation are merged, `Authorization` / API key headers give the authentication. **No recorded value is copied into the SDK.** | [HTTP Archives](HAR.md) |
 | **Local files** | `--resolve-local-references` | `$ref` to other local files, confined to `--reference-root`. | [File references](FILE_REFERENCES.md) |
 
-Every guess a Postman, HAR or RAML conversion makes is printed as a warning (`postman_inference`, `har_inference`, `raml_conversion`), so you know which parts of the SDK come from examples and not from a contract.
+Input conversions report their assumptions as inspection warnings (`postman_inference`, `insomnia_inference`, `har_inference`, `raml_conversion`).
 
 ## 2. Write a typed SDK
 
@@ -182,4 +183,4 @@ Besides these, CI generates SDKs from the unmodified contracts of Swagger Petsto
 - **PHP only.**
 - Not yet all of OpenAPI: remote `$ref`, structured XML/CSV models (they are kept as raw text), and some exotic schema compositions are refused, with a message. The exact list is in [Supported scope](SUPPORTED_SCOPE.md).
 - **Answers are trusted**: a length or range is not checked on a response (PHP's type errors still are).
-- Not read yet as input: WSDL/SOAP, GraphQL, API Blueprint, AsyncAPI, gRPC, Insomnia/Bruno. They are in the [roadmap](../pendientes.md).
+- WSDL/SOAP, GraphQL schemas, API Blueprint, AsyncAPI, gRPC, Insomnia v4 and Bruno remain in the [roadmap](../pendientes.md).

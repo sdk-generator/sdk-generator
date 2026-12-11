@@ -492,8 +492,8 @@ final class PostmanCollection
         }
     }
 
-    /** @return array<string, mixed> */
-    private static function splitRaw(string $raw): array
+    /** @return array{host: string, path: string, query: list<array{key: string, value: string|null}>, protocol?: string} */
+    public static function splitRaw(string $raw): array
     {
         $raw = preg_replace('/#.*$/', '', $raw);
         [$location, $search] = array_pad(explode('?', $raw, 2), 2, null);
