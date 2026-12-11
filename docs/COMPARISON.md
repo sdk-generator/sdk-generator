@@ -6,7 +6,7 @@ The corrected build also ran against Fern CLI 5.238.1, PHP generator 2.31.5, in 
 
 A separate PokeAPI startup replay compared our previously published SDK and dependencies with the corrected local candidate. It measured client setup, query construction and the first call for a list of 20 in a fresh PHP 8.4.28 CLI process using a fixed response and the same PSR-7 request across candidates. Across 324 paired blocks per mode, the published and corrected medians were 3.845 and 3.799 ms without OPcache, and 1.587 and 1.551 ms with the warmed OPcache file cache. [Startup replay and raw data](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-pokeapi-list-cold/REPORT.md#final-repeat)
 
-How **sdk-generator + sdk-runtime** compare with the generators people pay for when they want a PHP SDK: **Fern**, **Speakeasy** and **APIMatic**, with **OpenAPI Generator** as the open-source reference. Every row says whether it was **measured** (same contract, same machine, same answer) or **taken from the vendor's documentation**. Where we lose, it says so.
+This page compares **sdk-generator** and the SDKs it produces with **Fern**, **Speakeasy**, **APIMatic** and **OpenAPI Generator**. The PHP SDK measurements include their installed dependencies, including `sdk-runtime` and `typed-array` when the SDK declares them. Every row says whether it was **measured** (same contract, same machine, same answer) or **taken from the vendor's documentation**. Where we lose, it says so.
 
 The historical tables below were measured on **2026-12-04** unless the section gives another date. Versions: sdk-generator 1.19.0 with sdk-runtime 1.16.0, OpenAPI Generator 7.26.0 (`php`, Guzzle, `modern=true`), Fern CLI 5.238.1 with `fernapi/fern-php-sdk` 2.31.5 (generated locally in Docker). PHP 8.4 (Docker image `thecodingmachine/php:8.4-v4-cli`) without OPcache unless a row says so, 4 vCPU Xeon 2.1 GHz, one clean process per sample, median of 7 (Stripe: 9). The first measurement (2026-12-03, sdk-generator 1.17.0 and sdk-runtime 1.14.2) gave the same ranking; its numbers are in the history of this file. Scripts, raw results and how to repeat everything: [benchmark/README.md](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/README.md).
 
@@ -40,9 +40,8 @@ A `?` means neither measured nor found in the vendor's documentation.
 | HAR capture | ✅ | ❌ | ❌ | ✅ | ❌ |
 | Insomnia, API Blueprint, WSDL, WADL | ❌ (roadmap) | ❌ | ❌ | ✅ | ❌ |
 | AsyncAPI, gRPC, OpenRPC | ❌ (roadmap) | ✅ | ❌ | ❌ | ❌ |
-| No specification at all (write the client by hand on the same engine) | ✅ runtime as a library | ❌ | ❌ | ❌ | ❌ |
 
-**Honest reading:** in open source for PHP nothing else reads RAML, Postman and HAR. **APIMatic reads more formats than we do** (Insomnia, API Blueprint, WSDL, WADL, Google Discovery), and Fern reads AsyncAPI and gRPC, which we do not. Our extra is the runtime usable without any specification (redsys-sdk is written that way).
+**Honest reading:** in open source for PHP nothing else reads RAML, Postman and HAR. **APIMatic reads more formats than we do** (Insomnia, API Blueprint, WSDL, WADL, Google Discovery), and Fern reads AsyncAPI and gRPC, which we do not. For a hand-written PHP client such as Redsys, install [sdk-runtime](https://github.com/sdk-generator/sdk-runtime) directly.
 
 APIMatic converts other formats to its own model through its *API Transformer*; whether its PHP SDKs from RAML or Postman keep the same quality as from OpenAPI was not tested here.
 
