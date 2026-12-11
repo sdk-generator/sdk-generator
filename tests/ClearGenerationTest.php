@@ -6,6 +6,7 @@ namespace SDKGenerator\Generator\Tests;
 use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use SDKGenerator\Runtime\Clear;
+use SDKGenerator\Runtime\OneOf;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -38,6 +39,7 @@ final class ClearGenerationTest extends TestCase
                     'address' => ['anyOf' => [['$ref' => '#/components/schemas/Address'], self::EMPTY]],
                     'shipping' => ['anyOf' => [['$ref' => '#/components/schemas/Address'], self::EMPTY, ['type' => 'null']]],
                     'note' => ['oneOf' => [['type' => 'string'], ['const' => '']]],
+                    'alias' => ['oneOf' => [['type' => 'string', 'minLength' => 1], self::EMPTY]],
                     'limit' => ['anyOf' => [['type' => 'integer'], ['$ref' => '#/components/schemas/Address'], self::EMPTY]],
                     'tax_exempt' => ['type' => 'string', 'enum' => ['', 'exempt', 'none']],
                     'code' => ['anyOf' => [['type' => 'integer'], ['type' => 'string', 'enum' => [''], 'maxLength' => 0]]],
@@ -59,8 +61,7 @@ final class ClearGenerationTest extends TestCase
         self::assertStringContainsString('public string|\\SDKGenerator\\Runtime\\Clear $business_name', self::customer());
         self::assertStringContainsString('public \\Example\\Clearing\\DTOs\\Address|\\SDKGenerator\\Runtime\\Clear $address;', self::customer());
         self::assertStringContainsString('public \\Example\\Clearing\\DTOs\\Address|\\SDKGenerator\\Runtime\\Clear|null $shipping;', self::customer());
-        self::assertStringContainsString('public string|\\SDKGenerator\\Runtime\\Clear $note;', self::customer());
-        self::assertSame([], array_filter(array_keys(self::$files), static fn (string $path): bool => preg_match('/(BusinessName|Address|Shipping|Note)\w*(Variant|AnyOf|OneOf)/', $path) === 1));
+        self::assertSame([], array_filter(array_keys(self::$files), static fn (string $path): bool => preg_match('/(BusinessName|Address|Shipping)\w*(Variant|AnyOf|OneOf)/', $path) === 1));
     }
 
     public function testTheRestOfAUnionStaysAUnion(): void
@@ -96,11 +97,19 @@ final class ClearGenerationTest extends TestCase
             $customer->address = Clear::Value;
             self::assertEquals((object) ['business_name' => '', 'address' => ''], json_decode(json_encode($customer->jsonSerializeForRequest(), JSON_THROW_ON_ERROR)));
 
-            $read = new $class((object) ['business_name' => '', 'address' => '', 'shipping' => null, 'note' => '']);
+            $read = new $class((object) ['business_name' => '', 'address' => '', 'shipping' => null, 'note' => 'kept', 'alias' => '']);
             self::assertSame(Clear::Value, $read->business_name);
             self::assertSame(Clear::Value, $read->address);
             self::assertNull($read->shipping);
-            self::assertSame(Clear::Value, $read->note);
+            self::assertInstanceOf(OneOf::class, $read->note);
+            self::assertSame('kept', $read->note->jsonSerialize());
+            self::assertSame('', $read->alias->jsonSerialize());
+            try {
+                new $class((object) ['note' => '']);
+                self::fail('An empty string fits both oneOf branches.');
+            } catch (\UnexpectedValueException $error) {
+                self::assertStringContainsString('found 2', $error->getMessage());
+            }
             $read = new $class((object) ['business_name' => 'ACME', 'address' => (object) ['city' => 'Rome']]);
             self::assertSame('ACME', $read->business_name);
             self::assertInstanceOf(self::NS . '\\DTOs\\Address', $read->address);

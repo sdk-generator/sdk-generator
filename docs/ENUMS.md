@@ -78,9 +78,7 @@ Some APIs take an empty string to clear a field, and say so with a union of the 
 "business_name": {"anyOf": [{"type": "string", "maxLength": 150}, {"type": "string", "enum": [""]}]}
 ```
 
-A branch whose only value is `""` (`{"type": "string", "enum": [""]}` or `{"const": ""}`, with no other rule) is not a value of
-the field: it is an order to empty it. The property is the type of the other branches or `\SDKGenerator\Runtime\Clear`, and no
-union class is generated for it:
+For `anyOf`, a branch limited to `""` (`{"type": "string", "enum": [""]}` or `{"const": ""}` with no other rule) represents an instruction to clear the field. The property accepts the other branches' type or `\SDKGenerator\Runtime\Clear`.
 
 ```php
 public string|\SDKGenerator\Runtime\Clear $business_name;              // maxLength 150 still applies to strings
@@ -99,7 +97,7 @@ $body->address = Clear::Value;     // sent as address= in a form, "" in JSON: th
 against it. When more than one other branch remains, they stay a union (`LimitDTO|Clear`). A `""` branch with a rule of its own
 (`maxLength: 0`), `""` among other enum values, and a schema that is only `enum: [""]` are generated as before.
 
-The rule looks only at the shape of the schema, never at which API it is.
+A `oneOf` keeps its generated union wrapper and checks that exactly one branch matches. For example, `{"oneOf": [{"type": "string"}, {"const": ""}]}` accepts a nonempty string and rejects `""` because it matches both branches. Use the generated wrapper's `fromValue()` for a `oneOf` input.
 
 ## Migrating
 

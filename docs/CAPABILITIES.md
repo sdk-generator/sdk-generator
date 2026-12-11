@@ -10,7 +10,7 @@ One page with what **sdk-generator** and **[sdk-runtime](https://github.com/sdk-
 - [5. Authentication](#5-authentication)
 - [6. Contracts as they are published](#6-contracts-as-they-are-published)
 - [7. The runtime without a specification](#7-the-runtime-without-a-specification)
-- [8. Faster and lighter than OpenAPI Generator](#8-faster-and-lighter-than-openapi-generator)
+- [8. Performance and installed size](#8-performance-and-installed-size)
 - [9. Proven on real APIs](#9-proven-on-real-apis)
 - [10. What it does not do (yet)](#10-what-it-does-not-do-yet)
 
@@ -80,9 +80,9 @@ Names are stable: the same document always gives the same classes, and a name PH
 Validation is about what **you** put into a model, and it happens on the line where you put it.
 
 - **The PHP type is the first rule.** A property is natively typed, so `$location->id = 'abc'` on an integer is a `TypeError`, not a value stored and sent. OpenAPI Generator's setters take untyped parameters and store it.
-- **Every rule of the contract becomes a PHP 8.4 `set` hook** on the property: `minLength`, `maxLength`, `pattern`, `minimum`/`maximum`, `multipleOf`, `enum`, `const`, `minItems`/`maxItems`/`uniqueItems`, property counts, and compositions (`allOf`, `oneOf`, `not`, `if`/`then`/`else`...) through an embedded JSON Schema validator.
-- **Checked once.** When you assign, or when a model is built from JSON. Typed collections check the type and the item rules on `append` and `$list[] = $x`. `$model->validate()` checks everything on demand.
-- **A call only serializes, and an answer is trusted.** Nothing is checked twice: a request is not validated again when sent, and an answer is read as the API sent it. PHP's own type errors still refuse a value that does not fit, as an `InvalidResponseException` carrying the raw response.
+- **Assignment and construction.** PHP 8.4 hooks enforce supported model property rules. Typed collections check their own item and list rules on writes such as `append` and `$list[] = $x`. Generated JSON Schema rules cover supported constraints that need to inspect multiple values.
+- **Request validation.** The operation checks rules on native bodies. Use `$dto->validateForRequest()` for a check of the DTO's required fields and nested changes before sending.
+- **Response validation.** Hydration preserves values compatible with the response type. An incompatible value raises `InvalidResponseException` with the raw response. Use `$dto->validateForResponse()` or `$list->validateContents()` to check received data explicitly.
 - **Formats** (`date-time`, `uuid`, `email`, `ipv4`...) are documentation, as JSON Schema says, and are asserted with `--validate-formats`. `int32` is always asserted, since PHP has no 32-bit integer.
 
 Messages say where and why: `Validation maxLength failed at Acme\Accounts\DTOs\NewUser::name (limit 50).` Details: the runtime's [validation guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/validation.md) and [formats](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/FORMATS.md); this repository's [schema rules](SCHEMA_RULES.md).
@@ -137,7 +137,8 @@ The [2026-12-11 follow-up in the README](../README.md#performance-on-the-same-ap
 
 The shared runtime implements transport, authentication and validation for all generated SDKs in a Composer project. Typed DTOs hydrate JSON, and generated DTOs can construct their typed maps directly. Form bodies inherit from Model, whose assignment hooks and validation work on already-typed values. Only the classes used by a call are autoloaded.
 
-The size and speed tradeoffs depend on the contract, payload and startup conditions. The [runtime performance notes](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md) cover first-call cost and OPcache. The [commercial comparison](COMPARISON.md) covers Fern, Speakeasy and APIMatic.n
+The size and speed tradeoffs depend on the contract, payload and startup conditions. The [runtime performance notes](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md) cover first-call cost and OPcache. The [commercial comparison](COMPARISON.md) covers Fern, Speakeasy and APIMatic.
+
 ## 9. Proven on real APIs
 
 Each of these is generated from the API's contract as published (or, where none is published, from one reconstructed from its documentation), passes PHPStan at its maximum level, and is published as its own Composer package:
@@ -146,7 +147,7 @@ Each of these is generated from the API's contract as published (or, where none 
 | --- | ---: | --- |
 | [infobip-sdk](https://github.com/sdk-generator/infobip-sdk) | 1,004 | Published OpenAPI: SMS, WhatsApp, voice, email, RCS... |
 | [commercetools-sdk](https://github.com/sdk-generator/commercetools-sdk) | 828 | Published RAML 1.0 reference (5 binary/deprecated operations left out) |
-| [stripe-sdk](https://github.com/sdk-generator/stripe-sdk) | 612 | Published OpenAPI 3.0: 611 nested form bodies, 13,564 files |
+| [stripe-sdk](https://github.com/sdk-generator/stripe-sdk) | 612 | Published OpenAPI 3.0 |
 | [sendgrid-sdk](https://github.com/sdk-generator/sendgrid-sdk) | 391 | 46 published OpenAPI 3.1 documents merged into one |
 | [marketo-sdk](https://github.com/sdk-generator/marketo-sdk) | 381 | Published Swagger 2.0, four APIs |
 | [mailjet-sdk](https://github.com/sdk-generator/mailjet-sdk) | 151 | Published OpenAPI 3.1 |

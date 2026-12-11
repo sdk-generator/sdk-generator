@@ -378,7 +378,14 @@ $transport = new class implements \SDKGenerator\Runtime\Transport\TransportInter
 $client = \Example\PublishedSwaggerForms\Client::connect(publishedConfiguration('https://api.example.test/v1', transport: $transport));
 $items = $client->resource(\Example\PublishedSwaggerForms\Resources\Items::class);
 $items->get(new \Example\PublishedSwaggerForms\Params\Query\Items\Get(name: 'query name'));
-$form = new \Example\PublishedSwaggerForms\Bodies\Form\Items\Post((object) ['name' => 'body name', 'codes' => ['a,b', 'x y'], 'ids' => [1, 2]]);
+$form = new \Example\PublishedSwaggerForms\Bodies\Form\Items\Post(
+    name: 'body name',
+    codes: new \Example\PublishedSwaggerForms\Collections\CodesEnumArray([
+        \Example\PublishedSwaggerForms\Enums\CodesEnum::Ab,
+        \Example\PublishedSwaggerForms\Enums\CodesEnum::XY,
+    ]),
+    ids: new \Example\PublishedSwaggerForms\Collections\IntegerMinimum1Array([1, 2]),
+);
 $arguments = [new \Example\PublishedSwaggerForms\Params\Query\Items\Post(name: 'query name', body: 'query-body'), new \Example\PublishedSwaggerForms\Headers\Items\Post(XTrace: 'trace')];
 $items->post($form, ...$arguments);
 if ($transport->calls[0]['url'] !== 'https://api.example.test/v1/items?name=query%20name'

@@ -4,6 +4,13 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+## [4.0.0] — 2026-12-11
+
+- SDKs now require `sdk-generator/sdk-runtime:^3.0` and `sdk-generator/typed-array:^1.5`. Regenerate and update callers using the [migration from combined inputs](docs/SEPARATE_INPUTS.md#migrating-from-combined-inputs), [enum migration](docs/ENUMS.md#migrating) and [collection migration](docs/COLLECTIONS.md).
+- Preserve the exact number of matches in `oneOf`, including branches that also accept the empty string. Preserve nullable list items and `pattern` inherited through scalar schema references. Use the library's `ArrayArray` for lists of unrestricted native arrays.
+- Preserve `\stdClass` for closed empty objects while checking for extra keys in requests and typed model fields. Root request list rules are checked before transport. Generated typed root response lists support explicit size and uniqueness checks through `validateContents()`.
+- Optimize list hydration, plain nested DTO hydration and parameter serialization with identity wire names. [Commercial follow-up measurements](docs/COMPARISON.md)
+
 - Hydrate known map fields directly with their generated map constructor when the JSON contains an object. Map value types and validation rules remain the same. See [collections](docs/COLLECTIONS.md).
 - **Breaking when regenerating:** properties are named like their wire field, reserved words included (`$object`, `$private`, `$empty` instead of `$object_`, `$private_`, `$empty_`). A wire name that cannot be a PHP identifier keeps it in `#[\SDKGenerator\Runtime\Wire('X-Mode')]`; models and parameter classes no longer declare `PROPERTY_MAP`, `WIRE_PROPERTY_MAP` or `OPERATION_FIELDS`. Stripe has no name that needs `Wire`; 209 of its models now have `$object`. Requires the runtime with `Wire`. See [property names](docs/SEPARATE_INPUTS.md#property-names-and-path-parameters).
 - **Breaking when regenerating:** a path parameter group extends `\SDKGenerator\Runtime\PathParams` and is built with named arguments (`new ById(account: 'acct_1', id: 'ba_1')`) instead of a decoded object.
@@ -14,7 +21,7 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 - **Breaking when regenerating:** collections extend typed-array (`\TypedArray\TypedArray`, `^1.5.0`, now required by the generated `composer.json`) instead of the runtime's `TypedArray`. A list of a scalar without rules is the library's `StringArray`, `IntegerArray`, `FloatArray` or `BooleanArray`. A list of a generated class lives in the path of its item under `Collections` and is named after it (`DTOs\Refund` → `Collections\RefundArray`), so names never clash; a list of a scalar with rules is named after them (`StringMaxLength5000Array`) and declares them as `$item_rules`. List rules (`minItems`, `uniqueItems`) and item rules typed-array does not check are rules of the property. Lists of scalars are built through `Hydrator::scalars()`. See [collections](docs/COLLECTIONS.md) for usage and migration.
 - **Breaking when regenerating:** an object schema with nothing to type (no properties, typed additional properties, rules, discriminator or alternatives) is `\stdClass` instead of an empty generated class, in properties, collection items, unions, responses and bodies. Optional empty form bodies are no longer an operation argument. Stripe drops 298 form body classes and 480 DTO classes. See [empty objects](docs/EMPTY_OBJECTS.md) for usage and migration.
 
-## [3.0.0] ? 2026-12-08
+## [3.0.0] — 2026-12-08
 
 - **Breaking when regenerating:** body, query, header and cookie arguments are separate by default in the CLI and PHP emitters. Use `--legacy-inputs` (or `separateInputs: false`) to retain the previous combined signatures and runtime ^2.0.0. `--separate-inputs` remains an explicit alias for the default; conflicting flags are rejected. Default output requires runtime ^2.1.0 and uses Omitted::Value for optional bodies and constructor fields. Referenced schemas keep their DTO identity; only inline JSON bodies follow the operation under DTOs, and inline forms under Bodies/Form. See [locations and migration](docs/SEPARATE_INPUTS.md).
 - Generate an object-tag MAP for unions whose object variants have disjoint string tags, retaining selectors for missing/unknown tags and overlapping variants.

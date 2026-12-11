@@ -40,14 +40,24 @@ final class RequestBodiesGenerationTest extends TestCase {
         self::assertFalse($http->calls[4]->hasHeader('Content-Type')); self::assertSame('null', (string) $http->calls[5]->getBody());
         $client->resource(\Example\BodySdk\Resources\NullResource::class)->post(null);
         $client->resource(\Example\BodySdk\Resources\Scalar::class)->post('valid');
-        // A call only serializes: a body that breaks the rules of its schema is sent as it is.
-        foreach (['x', -1] as $invalid) {
-            $optional->post($invalid);
+        foreach (['minLength' => 'x', 'minimum' => -1] as $rule => $invalid) {
+            try {
+                $optional->post($invalid);
+                self::fail('An invalid native body reached HTTP.');
+            } catch (\UnexpectedValueException $error) {
+                self::assertStringContainsString($rule, $error->getMessage());
+            }
         }
-        self::assertCount(10, $http->calls);
-        $client->resource(\Example\BodySdk\Resources\NeverResource::class)->post();
-        $client->resource(\Example\BodySdk\Resources\NeverResource::class)->post(null);
-        self::assertCount(12, $http->calls);
+        self::assertCount(8, $http->calls);
+        $never = $client->resource(\Example\BodySdk\Resources\NeverResource::class);
+        $never->post();
+        try {
+            $never->post(null);
+            self::fail('A present value passed a false schema.');
+        } catch (\UnexpectedValueException $error) {
+            self::assertStringContainsString('Validation', $error->getMessage());
+            self::assertCount(9, $http->calls);
+        }
     }
     public function testSwaggerAndOpenApi30NativeBodiesUseTheSameRuntimeContract(): void {
         $operation = ['operationId' => 'postNumber', 'responses' => ['204' => ['description' => 'Accepted']]];

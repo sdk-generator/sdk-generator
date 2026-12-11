@@ -20,7 +20,7 @@ Query, header and cookie classes follow the full route tree, including `ById` fo
 
 Arguments appear in this order: identifier, body, query, headers, cookies, including only arguments relevant to the operation. Query, headers and cookies can be omitted when their contract parameters are optional. A group containing required parameters must be supplied, even though its PHP argument defaults to null. See [locations, required groups and call examples](SEPARATE_INPUTS.md).
 
-Separate inputs are the only mode: `--legacy-inputs` was removed in 4.0.0 and stops generation with an error, and `--separate-inputs` is accepted and does nothing.
+Generator 4.x emits separate inputs. Passing `--legacy-inputs` stops generation with an error. Existing command lines can still include `--separate-inputs`.
 
 ## Source structure
 
@@ -117,10 +117,11 @@ folder that is a reserved word is still refused.
 
 ## Validation, formatting and external API smoke
 
-`DTO` implements `validateForRequest()` and `validateForResponse()`. The
-runtime selects the direction at the HTTP boundary (including nested DTOs).
-A required readOnly property is omitted when sending; a required writeOnly
-property is ignored when receiving.
+Call `DTO::validateForRequest()` or `DTO::validateForResponse()` to check a model
+and its nested values in the corresponding direction. Request serialization
+filters read-only fields. Response validation excludes write-only fields.
+Native bodies have operation-level checks, and root typed response collections
+expose `validateContents()` for an explicit check.
 
 The CLI formats the generated `src` tree with `@PSR12` (plus array indentation and no blank lines inside braces) automatically and
 does not include PHP-CS-Fixer as a generated-package dependency.

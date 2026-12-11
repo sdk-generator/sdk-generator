@@ -52,7 +52,7 @@ final class PropertyHooksGenerationTest extends TestCase
     {
         $require = json_decode(self::files()['composer.json'], true, 512, JSON_THROW_ON_ERROR)['require'];
         self::assertSame('^8.4', $require['php']);
-        self::assertSame('^2.1.0', $require['sdk-generator/sdk-runtime']);
+        self::assertSame('^3.0.0', $require['sdk-generator/sdk-runtime']);
     }
 
     public function testAGeneratedHookedModelChecksValuesWhenTheyAreAssignedOrHydrated(): void

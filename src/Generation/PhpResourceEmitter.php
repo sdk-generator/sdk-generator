@@ -410,6 +410,9 @@ PHP;
             if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
             if ($schema->enumValues !== []) { $rules['enum'] = $schema->enumValues; }
             $bodyType = $payload['type'];
+            if (ltrim($bodyType, '?') === PhpContractEmitter::NATIVE_OBJECT) {
+                $rules += PhpContractEmitter::closedEmptyObjectRules($schema, $this->formModels);
+            }
             $nullable = $schema->nullable || $schema->kind === SchemaKind::Null || str_contains($bodyType, '|null') || $bodyType === 'mixed';
             $metadata['requestBody'] = ['type' => ltrim($bodyType, '?'), 'nullable' => $nullable, 'required' => $body->required, 'rules' => $rules];
             $metadata['requestMediaType'] = $body->mediaType;
@@ -433,6 +436,11 @@ PHP;
         $requiredInputs = '';
         $parts = array_filter([$built, $path]);
         if ($payload !== null) {
+            if ($emptyForm && ($rules = PhpContractEmitter::closedEmptyObjectRules($operation->requestBody->schema, $this->formModels)) !== []) {
+                $condition = $payload['required'] ? '' : 'if ($body instanceof \\stdClass) ';
+                $requiredInputs .= '        ' . $condition . '\\SDKGenerator\\Runtime\\Constraints::validate($body, '
+                    . PhpLiteral::export($rules) . ", 'request body');\n";
+            }
             $parts[] = match (true) {
                 !$emptyForm => 'body: $body',
                 $payload['required'] => 'body: new \SDKGenerator\Runtime\DTO($body)',

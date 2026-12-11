@@ -1,4 +1,4 @@
-# JSON request bodies — v0.35.0
+# JSON request bodies
 
 
 JSON bodies may be DTOs, maps, typed collections, native arrays, primitive values
@@ -8,9 +8,11 @@ PHP signatures. Existing forms and multipart retain their supported DTO shapes.
 
 Body presence is independent of its value. For an optional direct body, calling
 `post()` omits the body and Content-Type; `post(null)` sends JSON `null` only if
-the schema permits it. Required
-body, nullability, constraints and nested mutations are checked before transport.
-Static facades retain the same distinction.
+the schema permits it. The runtime checks body presence, nullability and rules
+declared on native bodies before transport. A typed DTO checks its supported
+field rules when it receives values. Call `validateForRequest()` to recheck the
+DTO, including required fields, nested values and mutations. Static facades
+retain the same presence and nullability behavior.
 
 A query parameter named `body` stays separate from the actual request body.
 Path/query/header/cookie parameters reuse existing mapping. Request-direction
@@ -22,7 +24,6 @@ The generated method passes the body to `executeInputs(..., body: $body)`; a bod
 the caller left out stays `Omitted::Value` and is not sent. The `requestBody`
 operation metadata describes its media type and rules.
 
-Stable dependency: `sdk-generator/sdk-runtime ^0.28.0`. This does not add text/binary
-request bodies, negotiation among incompatible request representations, arbitrary
-JSON Schema composition or general nullable collection-item support. Those limits
-remain in pendientes.md.
+For text or binary request bodies, see [raw media](RAW_MEDIA.md). The generator
+picks a supported request representation from the contract. The [supported scope](SUPPORTED_SCOPE.md)
+describes the limits on composition and request representations.

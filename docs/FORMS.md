@@ -1,10 +1,11 @@
-# HTTP forms and multipart (v0.19.0 / runtime v0.14.0)
+# HTTP forms and multipart
 
 
 OpenAPI 3.0/3.1 request bodies declared as application/x-www-form-urlencoded can
 use an object with explicit `additionalProperties: false`, scalar properties and
 primitive lists. Inline form bodies extend the runtime's FormBody, whose constructor takes typed field values. Named schemas reuse their
-DTOs. Local requestBody references and JSON/YAML inputs are supported.
+DTOs. Local requestBody references and JSON/YAML inputs are supported. See the
+[installation guide](RUN_GENERATED_SDK.md) for the generator 4.x dependencies.
 
 Fields support `encoding` with omitted/default `style: form`, omitted/true explode
 (repeated array keys) or false explode (CSV). Only false allowReserved is accepted.
@@ -37,7 +38,11 @@ is encoded once. Backed enums, JSON names and readOnly/writeOnly direction apply
 Null fields and empty lists are omitted; empty strings produce name=. A missing
 optional body sends no Content-Type or bytes; a present empty form sends empty
 bytes with the form Content-Type. Required fields and supported scalar/item
-constraints are checked where a value is assigned or a model is built; a call only serializes the form.
+constraints are checked where a value is assigned or a model is built. Call
+`validate()` on a form body or `validateForRequest()` on a DTO to check later
+mutations. A required closed empty form accepts an empty `\stdClass` and rejects
+extra keys before serialization. An optional closed empty form can be omitted
+from the generated signature.
 
 Tests exercise GET query,
 POST query + headers + form, coincident names, empty/null values and mutations.
@@ -67,7 +72,7 @@ with the same in/name identity. Swagger body and formData parameters cannot coex
 
 The generator emits explicit metadata for Swagger's different CSV default.
 Equivalent OpenAPI and Swagger fixtures produce byte-identical SDKs. This adapter introduced no new HTTP
-serializer in v0.13.0; current generated SDKs require stable runtime ^0.14.0.
+serializer when introduced in v0.13.0.
 
 With `forms-swagger2.json` and namespace `Example\SwaggerForms`:
 
@@ -314,8 +319,8 @@ attachments:
 
 The multipart body DTO declares `array $attachments` with PHPDoc
 `list<string|\Psr\Http\Message\UploadedFileInterface>`, plus null when the outer
-field is nullable. Constructor hydration and every request validate list shape,
-item types, bounds and required fields. Inherited native array fields retain
+field is nullable. Constructor hydration and explicit `validateForRequest()`
+check list shape, item types, bounds and required fields. Inherited native array fields retain
 these rules without redeclaration. Models used only by JSON operations keep their
 existing TypedArray collection representation. No file-list wrapper is added.
 
@@ -371,7 +376,7 @@ Swagger formData allowEmptyValue booleans are accepted for supported fields. Exi
 
 ## Form encoding block — v0.32.0
 
-Generator and SDKs require published stable runtime ^0.25.0. The block reuses
+The encoding block introduced in v0.32.0 reused
 QuerySerializer, model request serialization and Guzzle MultipartStream.
 Generated methods keep their existing identifier/payload signatures and declare
 only operation metadata.

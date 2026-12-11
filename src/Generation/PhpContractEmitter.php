@@ -24,7 +24,7 @@ final class PhpContractEmitter
     private const string CLEAR = '\\SDKGenerator\\Runtime\\Clear';
     /** Namespace of the shared runtime that generated SDKs build on. */
     public const RUNTIME_NAMESPACE = 'SDKGenerator\\Runtime';
-    public const RUNTIME_CONSTRAINT = '^2.1.0';
+    public const RUNTIME_CONSTRAINT = '^3.0.0';
     /** Generated collections extend typed-array's classes directly, so the SDK requires it itself. */
     public const TYPED_ARRAY_CONSTRAINT = '^1.5.0';
     public const NATIVE_OBJECT = '\\stdClass';
@@ -363,6 +363,7 @@ final class PhpContractEmitter
             }
             $seen[$key] = true;
             $addedField = null;
+            $type = null;
             $originalSchema = $this->effectiveSchema($property->schema);
             // A value or "" (`anyOf: [{maxLength: 150}, {enum: [""]}]`): the "" is an order to empty the field, `Clear::Value`.
             $withoutClear = self::withoutClearBranch($originalSchema);
@@ -410,6 +411,9 @@ final class PhpContractEmitter
                 }
             }
             $propertyValidation = $fileList ? $originalSchema->validation : $this->withItemRulesOnProperty($propertySchema, $originalSchema->validation);
+            if ($type !== null && ltrim($type, '?') === self::NATIVE_OBJECT) {
+                $propertyValidation += self::closedEmptyObjectRules($propertySchema, array_values($this->modelDefinitions));
+            }
             if ($fileList) {
                 $propertyValidation['items'] = ['type' => 'binary', 'rules' => []];
             }
@@ -692,13 +696,14 @@ final class PhpContractEmitter
     }
 
     /**
-     * A union whose branches include the empty string alone (`{"type": "string", "enum": [""]}` or `{"const": ""}`, no other
+     * An anyOf whose branches include the empty string alone (`{"type": "string", "enum": [""]}` or `{"const": ""}`, no other
      * rule) beside others, without that branch: one remaining branch is the schema itself, several stay a union. Null when the
      * schema is anything else. The property it types is the remaining type or `Clear`.
      */
     private static function withoutClearBranch(SchemaDefinition $schema): ?SchemaDefinition
     {
-        if (!in_array($schema->kind, [SchemaKind::AnyOf, SchemaKind::OneOf], true)) {
+        // A oneOf must count every matching branch, including the other branches that also allow "".
+        if ($schema->kind !== SchemaKind::AnyOf) {
             return null;
         }
         $kept = array_values(array_filter($schema->branches, static fn (SchemaDefinition $branch): bool => !self::isClearBranch($branch)));
@@ -870,6 +875,21 @@ final class PhpContractEmitter
             && !($schema->additionalProperties instanceof SchemaDefinition)
             && $schema->validation === [] && $schema->discriminator === null
             && $schema->enumValues === [] && $schema->branches === [];
+    }
+
+    /** @param list<ModelDefinition> $models @return array{maxProperties?: 0} */
+    public static function closedEmptyObjectRules(SchemaDefinition $schema, array $models): array
+    {
+        $schema = SchemaReferences::resolve($schema, $models);
+        if ($schema->kind === SchemaKind::AllOf) {
+            foreach ($schema->branches as $branch) {
+                $rules = self::closedEmptyObjectRules($branch, $models);
+                if ($rules !== []) {
+                    return $rules;
+                }
+            }
+        }
+        return self::emptyObject($schema) && $schema->additionalProperties === false ? ['maxProperties' => 0] : [];
     }
 
     /** @param array<string,string> $files */
@@ -1116,7 +1136,7 @@ final class PhpContractEmitter
             return count($json) === 1 && $values !== null ? ['json' => $json, 'rules' => ['enum' => array_values(array_unique($values))]] : ['json' => $json];
         }
         if ($schema->kind === SchemaKind::Mixed) {
-            return [];
+            return self::isClearBranch($schema) ? ['json' => ['string'], 'rules' => ['const' => '']] : [];
         }
         $signature = ['json' => $nullable && $schema->kind !== SchemaKind::Null ? [$schema->kind->value, 'null'] : [$schema->kind->value]];
         if ($schema->kind === SchemaKind::Object) {
@@ -1967,10 +1987,13 @@ final class PhpContractEmitter
         'exclusiveMinimum' => true, 'exclusiveMaximum' => true, 'multipleOf' => true,
     ];
 
+    private const TYPED_ARRAY_CONTAINER_RULES = ['minItems' => true, 'maxItems' => true, 'uniqueItems' => true];
+
     /** Lists of a scalar without rules use typed-array's own classes: nothing is generated for them. */
     private const LIBRARY_ARRAYS = [
         'string' => '\\TypedArray\\StringArray', 'int' => '\\TypedArray\\IntegerArray',
         'float' => '\\TypedArray\\FloatArray', 'bool' => '\\TypedArray\\BooleanArray',
+        'array' => '\\TypedArray\\ArrayArray',
     ];
 
     /**
@@ -1985,9 +2008,10 @@ final class PhpContractEmitter
             return [[], []];
         }
         $itemSchema = $this->effectiveSchema($listSchema->items);
-        $rules = $itemSchema->validation;
-        if ($listSchema->items->pattern !== null) {
-            $rules['pattern'] = $listSchema->items->pattern;
+        $rules = $itemSchema->validation + self::closedEmptyObjectRules($itemSchema, array_values($this->modelDefinitions));
+        $pattern = $listSchema->items->pattern ?? $itemSchema->pattern;
+        if ($pattern !== null) {
+            $rules['pattern'] = $pattern;
         }
         if ($itemSchema->enumValues !== []) {
             return [[], []];
@@ -2033,15 +2057,17 @@ final class PhpContractEmitter
      * The typed-array class of a list. A list of a scalar without rules is typed-array's own class. A list of a class
      * lives in the same path as its item, under Collections, named after it (`DTOs\Api\Foo\BarDTO` →
      * `Collections\Api\Foo\BarArray`), so it never clashes and is found next to what it holds. Rules of the list itself
-     * (minItems, uniqueItems...) stay on the property, so that every list of the same item shares one class.
+     * (minItems, uniqueItems...) stay on the property. A root response list owns its own container rules.
      *
      * @param array<string,string> $files
+     * @param array<string,mixed> $containerRules
      */
     private function collectionType(
         SchemaDefinition $schema,
         string $hint,
         array &$files,
         string $baseClass = 'DTO',
+        array $containerRules = [],
     ): string
     {
         if ($schema->items === null) {
@@ -2051,22 +2077,25 @@ final class PhpContractEmitter
         if ($itemSchema->kind === SchemaKind::Mixed || ($itemSchema->kind === SchemaKind::AnyOf && array_key_exists('schema', $itemSchema->validation))) { return 'array'; }
         $itemType = $this->typeFor($itemSchema, $hint . 'Item', $files, $baseClass);
         [$rules] = $this->itemRules($schema);
-        $nullable = $schema->items->nullable;
-        $key = serialize([$itemType, $nullable, $rules]);
+        $nullable = $schema->items->nullable || SchemaReferences::resolve($itemSchema, array_values($this->modelDefinitions))->nullable;
+        $key = serialize([$itemType, $nullable, $rules, $containerRules]);
         if (isset($this->collectionTypes[$key])) {
             return $this->collectionTypes[$key];
         }
-        if ($rules === [] && !$nullable && isset(self::LIBRARY_ARRAYS[$itemType])) {
+        if ($rules === [] && $containerRules === [] && !$nullable && isset(self::LIBRARY_ARRAYS[$itemType])) {
             return $this->collectionTypes[$key] = self::LIBRARY_ARRAYS[$itemType];
         }
-        $entry = $this->collectionLocation($itemType, $nullable, $rules, $hint);
+        $entry = $this->collectionLocation($itemType, $nullable, $rules + $containerRules, $hint);
         $expected = match ($itemType) {
             'string' => "'string'",
             'int' => "'integer'",
             'float' => "'double'",
             'bool' => "'boolean'",
-            default => $itemType . '::class',
+            default => str_starts_with($itemType, '\\') ? $itemType . '::class' : PhpLiteral::export($itemType),
         };
+        if ($nullable && $itemType !== 'null') {
+            $expected .= " . '|null'";
+        }
         $file = $this->header(ltrim($entry['namespace'], '\\'))
             . self::extendsDoc('TypedArray', $itemType, $nullable)
             . "final class {$entry['class']} extends \\TypedArray\\TypedArray\n"
@@ -2074,6 +2103,9 @@ final class PhpContractEmitter
             . "    protected string \$expected_type = $expected;\n";
         if ($rules !== []) {
             $file .= "    protected array \$item_rules = " . PhpLiteral::export($rules) . ";\n";
+        }
+        if ($containerRules !== []) {
+            $file .= "    protected array \$array_rules = " . PhpLiteral::export($containerRules) . ";\n";
         }
         $file .= "}\n";
         $this->addFile($files, $entry['path'], $file);
@@ -2441,7 +2473,8 @@ final class PhpContractEmitter
                     default => $this->responseSchemaType($schema, $hint, $files),
                 };
                 $entry = ['type' => $type, 'schemaNullable' => $schema?->nullable ?? false, 'mediaType' => $alternative['mediaType'], 'encoding' => $alternative['encoding']];
-                if ($alternative['encoding'] === 'json' && $schema?->validation) { $entry['rules'] = $schema->validation; }
+                $rules = $alternative['encoding'] === 'json' ? $this->responseRules($schema, $type) : [];
+                if ($rules !== []) { $entry['rules'] = $rules; }
                 $alternatives[] = $entry;
                 $types[] = $type;
             }
@@ -2459,10 +2492,11 @@ final class PhpContractEmitter
         $encoding = count($success) === 1 && !$hasSuccessRange ? \SDKGenerator\Generator\Parsing\StreamingSupport::encoding($success[0]->mediaType) : null;
         if ($encoding !== null) {
             $schema = $success[0]->schema === null ? null : $this->effectiveSchema($success[0]->schema);
+            $type = $schema === null ? null : $this->responseSchemaType($schema, $this->operationResponseHint($operation), $files);
             $this->operationSuccessTypes[$operation->operationId] = [
-                'type' => $schema === null ? null : $this->responseSchemaType($schema, $this->operationResponseHint($operation), $files),
+                'type' => $type,
                 'nullable' => false, 'schemaNullable' => $schema?->nullable ?? false, 'noContentAllowed' => false,
-                'rules' => $schema?->validation ?? [], 'mediaType' => $success[0]->mediaType, 'encoding' => $encoding, 'stream' => true,
+                'rules' => $this->responseRules($schema, $type), 'mediaType' => $success[0]->mediaType, 'encoding' => $encoding, 'stream' => true,
             ];
             return '\\Generator';
         }
@@ -2499,7 +2533,8 @@ final class PhpContractEmitter
                 $byStatus[$response->status] = ['type' => $type, 'schemaNullable' => $schema?->nullable ?? false];
                 if ($response->mediaType !== null && $response->mediaType !== 'application/json') { $byStatus[$response->status]['mediaType'] = $response->mediaType; }
                 if ($response->mediaType !== null && \SDKGenerator\Generator\Parsing\RawMediaSupport::rawMedia($response->mediaType)) { $byStatus[$response->status]['encoding'] = $this->binaryResponse($response) ? 'binary' : 'text'; }
-                if ($schema?->validation !== null && $schema->validation !== []) { $byStatus[$response->status]['rules'] = $schema->validation; }
+                $rules = $this->responseRules($schema, $type);
+                if ($rules !== []) { $byStatus[$response->status]['rules'] = $rules; }
                 $nullable = $nullable || $schema === null || $schema->nullable;
                 if ($type !== null) {
                     $types[] = $type;
@@ -2536,11 +2571,24 @@ final class PhpContractEmitter
             'nullable' => $nullable,
             'schemaNullable' => $schemaNullable,
             'noContentAllowed' => $noContentAllowed,
-            'rules' => $effectiveResponse->validation,
+            'rules' => $this->responseRules($effectiveResponse, $type),
             'mediaType' => $response->mediaType ?? 'application/json',
             'encoding' => $response->mediaType !== null && \SDKGenerator\Generator\Parsing\RawMediaSupport::rawMedia($response->mediaType) ? 'text' : 'json',
         ];
         return ($nullable ? '?' : '') . $type;
+    }
+
+    /** @return array<string,mixed> */
+    private function responseRules(?SchemaDefinition $schema, ?string $type): array
+    {
+        $rules = $schema?->validation ?? [];
+        if ($schema !== null && $type === self::NATIVE_OBJECT) {
+            return $rules + self::closedEmptyObjectRules($schema, array_values($this->modelDefinitions));
+        }
+        if ($schema?->kind === SchemaKind::Array && $type !== 'array') {
+            return array_diff_key($rules, self::TYPED_ARRAY_CONTAINER_RULES);
+        }
+        return $rules;
     }
 
     /** @param array<string,string> $files */
@@ -2569,6 +2617,10 @@ final class PhpContractEmitter
         }
         if ($schema->kind === SchemaKind::AllOf) {
             return $this->inlineAllOfType($schema, $hint, $files, 'Response');
+        }
+        if ($schema->kind === SchemaKind::Array) {
+            return $this->collectionType($schema, $hint, $files, 'Response',
+                array_intersect_key($schema->validation, self::TYPED_ARRAY_CONTAINER_RULES));
         }
         return $this->typeFor($schema, $hint, $files, 'Response');
     }
@@ -2718,11 +2770,11 @@ final class PhpContractEmitter
      */
     private static function extendsDoc(string $base, string $itemType, bool $nullable): string
     {
-        if (!in_array($itemType, ['string', 'int', 'float', 'bool'], true) && preg_match('/^\\\\[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $itemType) !== 1) {
+        if (!in_array($itemType, ['string', 'int', 'float', 'bool', 'array', 'null'], true) && preg_match('/^\\\\[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $itemType) !== 1) {
             return '';
         }
         $class = $base === 'TypedArray' ? 'TypedArray\\TypedArray' : self::RUNTIME_NAMESPACE . '\\' . $base;
-        return '/** @extends \\' . $class . '<' . $itemType . ($nullable ? '|null' : '') . "> */\n";
+        return '/** @extends \\' . $class . '<' . PhpDoc::type($itemType) . ($nullable && $itemType !== 'null' ? '|null' : '') . "> */\n";
     }
 
     private function header(string $namespace): string

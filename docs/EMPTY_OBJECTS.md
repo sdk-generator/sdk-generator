@@ -2,7 +2,7 @@
 
 When a contract declares an object with nothing to type (no properties, no typed additional properties, no validation rules, no discriminator and no alternatives), the generator does not create a class for it. The SDK uses PHP's `\stdClass` instead, because a class with no fields would add a file, an autoload and validation work without checking anything.
 
-This applies to named schemas, inline objects, collection items, response bodies and form bodies, in both input modes.
+This applies to named schemas, inline objects, collection items, response bodies and form bodies. With `additionalProperties: false`, typed model fields and request bodies reject extra keys. Maps with typed values retain their own generated type. Responses use the runtime's tolerant hydration policy, so a `stdClass` response preserves fields received on the wire. Owning DTOs can check closed empty fields with `validateForResponse()`.
 
 ## What changes in a generated SDK
 
@@ -68,7 +68,7 @@ Customers::get(query: new Get(limit: 10));
 Customers::deleteByCustomer('cus_123');
 ```
 
-A required empty form body, or one that allows extra fields, keeps its `body` argument typed as `\stdClass`.
+A required empty form body keeps its `body` argument typed as `\stdClass`. Send `new \stdClass()` for a closed empty form with no fields. An optional empty form with no explicit `additionalProperties: false` retains the argument.
 
 ### Unions
 

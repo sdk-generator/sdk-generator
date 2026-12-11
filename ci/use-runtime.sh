@@ -11,10 +11,10 @@ if [[ -n "${TYPED_ARRAY_PATH:-}" ]]; then
   $COMPOSER_CMD config --working-dir="$directory" repositories.typed-array "$repository"
 fi
 if [[ -n "${SDK_RUNTIME_PATH:-}" ]]; then
-  repository=$($PHP_CMD -r 'echo json_encode(["type" => "path", "url" => $argv[1], "options" => ["symlink" => false, "versions" => ["sdk-generator/sdk-runtime" => $argv[2]]]], JSON_THROW_ON_ERROR);' "$SDK_RUNTIME_PATH" "${SDK_RUNTIME_ALIAS:-2.1.0}")
+  repository=$($PHP_CMD -r 'echo json_encode(["type" => "path", "url" => $argv[1], "options" => ["symlink" => false, "versions" => ["sdk-generator/sdk-runtime" => $argv[2]]]], JSON_THROW_ON_ERROR);' "$SDK_RUNTIME_PATH" "${SDK_RUNTIME_ALIAS:-3.0.0}")
   $COMPOSER_CMD config --working-dir="$directory" repositories.runtime "$repository"
-  $COMPOSER_CMD require --working-dir="$directory" "sdk-generator/sdk-runtime:${SDK_RUNTIME_ALIAS:-2.1.0}" --no-update --no-interaction --quiet
+  $COMPOSER_CMD require --working-dir="$directory" "sdk-generator/sdk-runtime:${SDK_RUNTIME_ALIAS:-3.0.0}" --no-update --no-interaction --quiet
 elif [[ -n "${SDK_RUNTIME_REF:-}" ]]; then
   $COMPOSER_CMD config --working-dir="$directory" repositories.runtime vcs https://github.com/sdk-generator/sdk-runtime
-  $COMPOSER_CMD require --working-dir="$directory" "sdk-generator/sdk-runtime:dev-$SDK_RUNTIME_REF as ${SDK_RUNTIME_ALIAS:-2.1.0}" --no-update --no-interaction --quiet
+  $COMPOSER_CMD require --working-dir="$directory" "sdk-generator/sdk-runtime:dev-$SDK_RUNTIME_REF as ${SDK_RUNTIME_ALIAS:-3.0.0}" --no-update --no-interaction --quiet
 fi

@@ -2,8 +2,8 @@
 
 A list in the contract (`"type": "array"`) is a typed list in PHP, built on the [typed-array](https://github.com/sdk-generator/typed-array) library. The SDK extends the library directly: there is no runtime layer in between.
 
-- A list of a scalar with no rules is one of the library's own classes, so nothing is generated for it: `\TypedArray\StringArray`, `IntegerArray`, `FloatArray` or `BooleanArray`.
-- A list of a generated class (a DTO, an enum, a response) lives in the same path as its item, under `Collections`, and is named after it. Every list of that item in the API is that one class.
+- Lists of unrestricted scalars can use `\TypedArray\StringArray`, `IntegerArray`, `FloatArray` or `BooleanArray` directly. A list of native arrays can use `\TypedArray\ArrayArray`.
+- A list of a generated class (a DTO, an enum, a response) lives in the same path as its item under `Collections`. Lists with the same item type and rules share a class. A generated nullable-item collection keeps null values, including those declared by a reusable schema.
 - A list of a scalar with rules is named after its type and rules (`StringMaxLength5000Array`), at the root of `Collections`, with those rules as its `$item_rules`. When a rule cannot be part of a name (a `pattern`), it is named after the property that first declares it (`ZipCodesArray`).
 
 ## Where each list lives
@@ -106,8 +106,10 @@ A schema with typed additional properties models a JSON object whose keys can va
 | --- | --- |
 | The item type | The list, on every write |
 | `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` of the items | The list (`$item_rules`), on every write |
-| `minItems`, `maxItems`, `uniqueItems` of the list | The property that holds it, when the list is assigned or the model is built |
+| `minItems`, `maxItems`, `uniqueItems` of the list | The owning property for model fields, operation rules for native request bodies, `$array_rules` on generated typed root responses |
 | Other item rules (`format` with `--validate-formats`, compositions) | The property that holds it, when the list is assigned or the model is built |
+
+A root response typed list can be hydrated even when the answer misses a list rule. Call `validateContents()` to check received items, size and uniqueness against the collection's rules.
 | Rules of a list that is a whole body or answer | The operation, like any body rule |
 
 The rules of the list itself stay on the property so that every list of the same item is one class. A list changed in place (`$book->buyers[] = $customer`) checks the type and the item rules of what you add at once; its `minItems` or `uniqueItems` are checked again when it is assigned or `$model->validate()` runs.

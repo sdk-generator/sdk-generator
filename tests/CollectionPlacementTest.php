@@ -29,6 +29,7 @@ final class CollectionPlacementTest extends TestCase
             'paths' => [],
             'components' => ['schemas' => [
                 'Customer' => ['type' => 'object', 'properties' => ['id' => ['type' => 'string']]],
+                'NullableCode' => ['type' => ['string', 'null'], 'pattern' => '^[A-Z]{2}$'],
                 'Order' => ['type' => 'object', 'properties' => [
                     'status' => ['type' => 'string', 'enum' => ['open', 'paid']],
                     'lines' => ['type' => 'object', 'properties' => ['sku' => ['type' => 'string']]],
@@ -43,6 +44,8 @@ final class CollectionPlacementTest extends TestCase
                     'floor_number' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => -2]],
                     'zip_codes' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => '^[0-9]{5}$']],
                     'shelves' => ['type' => 'array', 'items' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/Customer']]],
+                    'nullable_codes' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/NullableCode']],
+                    'nested_mixed' => ['type' => 'array', 'items' => ['type' => 'array', 'items' => new \stdClass()]],
                 ]],
                 'Shop' => ['type' => 'object', 'properties' => [
                     'clients' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/Customer']],
@@ -109,12 +112,29 @@ final class CollectionPlacementTest extends TestCase
     {
         foreach (['src/DTOs/Customer.php', 'src/Collections/CustomerArray.php', 'src/Collections/StringMaxLength3Array.php',
             'src/Collections/StringMaxLength50Array.php', 'src/Enums/StatusesEnum.php', 'src/Collections/StatusesEnumArray.php',
+            'src/Collections/NullableCodesArray.php',
             'src/DTOs/Book.php'] as $path) {
             eval(substr(self::$files[$path], strlen('<?php')));
         }
         $book = new \Lists\Sdk\DTOs\Book((object) ['buyers' => [(object) ['id' => 'c1']], 'codes' => ['ES'], 'emails' => ['ada@example.test']]);
         self::assertInstanceOf(\Lists\Sdk\Collections\CustomerArray::class, $book->buyers);
         self::assertSame('ES', $book->codes[0]);
+        $collections = new \Lists\Sdk\DTOs\Book((object) ['nullable_codes' => [null, 'ES'], 'nested_mixed' => [[1, 'value'], []]]);
+        self::assertSame([null, 'ES'], $collections->nullable_codes->toArray());
+        self::assertSame([[1, 'value'], []], $collections->nested_mixed->toArray());
+        self::assertJsonStringEqualsJsonString('{"nullable_codes":[null,"ES"],"nested_mixed":[[1,"value"],[]]}', $collections->toJsonForRequest());
+        try {
+            $collections->nullable_codes[] = 'Spain';
+            self::fail('A list item outside the referenced pattern was accepted.');
+        } catch (\TypedArray\RuleViolation $error) {
+            self::assertStringContainsString('pattern', $error->getMessage());
+        }
+        try {
+            new \Lists\Sdk\DTOs\Book((object) ['nested_mixed' => [42]]);
+            self::fail('A scalar was accepted as an inner list.');
+        } catch (\UnexpectedValueException $error) {
+            self::assertStringContainsString('array', $error->getMessage());
+        }
 
         try {
             $book->codes[] = 'SPAIN';

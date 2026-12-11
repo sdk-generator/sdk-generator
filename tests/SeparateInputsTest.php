@@ -37,7 +37,7 @@ final class SeparateInputsTest extends TestCase
         self::assertStringContainsString('extends \\SDKGenerator\\Runtime\\FormBody', $files['src/Bodies/Form/V1/Customers/Post.php']);
         self::assertStringContainsString('Omitted::Value', $files['src/Headers/V3/Senders/Post.php']);
         self::assertStringContainsString('body: $body, headers: $headers', $files['src/Resources/V3/Senders.php']);
-        self::assertSame('^2.1.0', json_decode($files['composer.json'], true)['require']['sdk-generator/sdk-runtime']);
+        self::assertSame('^3.0.0', json_decode($files['composer.json'], true)['require']['sdk-generator/sdk-runtime']);
     }
 
     public function testOnlyParameterGroupsWithoutWireAliasesSkipWireLookup(): void
@@ -188,6 +188,29 @@ final class SeparateInputsTest extends TestCase
             self::assertInstanceOf(\stdClass::class, $reply);
             self::assertSame('https://example.test/json?filter=%7B%7D', $transport->calls[4]['url']);
             self::assertSame('{}', $transport->calls[4]['body']);
+            foreach ([
+                static fn () => \EmptyFormSdk\Required::post((object) ['extra' => true]),
+                static fn () => \EmptyFormSdk\Json::post((object) ['extra' => true]),
+                static fn () => new \EmptyFormSdk\DTOs\Envelope((object) ['inline' => (object) ['extra' => true]]),
+                static fn () => new \EmptyFormSdk\DTOs\Envelope((object) ['alias' => (object) ['extra' => true]]),
+                static fn () => new \EmptyFormSdk\DTOs\Envelope((object) ['items' => [(object) ['extra' => true]]]),
+            ] as $invalid) {
+                try {
+                    $invalid();
+                    self::fail('A closed empty object accepted an extra member.');
+                } catch (\UnexpectedValueException $error) {
+                    self::assertNotSame('', $error->getMessage());
+                }
+            }
+            self::assertCount(5, $transport->calls);
+            $envelope->alias = clone $value;
+            $envelope->alias->extra = true;
+            try {
+                $envelope->validateForRequest();
+                self::fail('A closed empty object accepted an extra member added through mutation.');
+            } catch (\UnexpectedValueException $error) {
+                self::assertStringContainsString('maxProperties', $error->getMessage());
+            }
             $transport->status = 400;
             try {
                 \EmptyFormSdk\Json::post($value);
