@@ -1,6 +1,6 @@
 # Everything it can do
 
-One page with what **sdk-generator** and **[sdk-runtime](https://github.com/sdk-generator/sdk-runtime)** do today, measured where it can be measured, with a link to the detailed page of each area. What it does not do is at the end, said as plainly as the rest.
+This page explains what **sdk-generator** reads and what its generated Composer packages can do with their dependencies, [sdk-runtime](https://github.com/sdk-generator/sdk-runtime) and [typed-array](https://github.com/sdk-generator/typed-array).
 
 - [In one minute](#in-one-minute)
 - [1. Read any description of an API](#1-read-any-description-of-an-api)
@@ -33,11 +33,11 @@ $created = Users::post($new);  // the OAuth2 token is fetched and renewed for yo
 
 | | |
 | --- | --- |
-| **Input** | OpenAPI 3.0/3.1/3.2, Swagger 2.0 (JSON or YAML), RAML 1.0/0.8, Postman collections v2.1/v2.0 (with an environment), HTTP Archives (HAR) captured in a browser. And **no specification at all**: the runtime by hand. |
+| **Input** | OpenAPI 3.0/3.1/3.2, Swagger 2.0 (JSON or YAML), RAML 1.0/0.8, Postman collections v2.1/v2.0 (with an environment), HTTP Archives (HAR) captured in a browser. |
 | **Output** | A Composer package: typed models with PHP 8.4 property hooks, backed enums, typed collections and maps, one method per operation, typed errors. |
-| **Engine** | One shared runtime: transport (Guzzle or any PSR-18 client), authentication including OAuth2 that renews itself, retries, redirects, streaming, servers. A fix reaches every SDK with `composer update`. |
+| **SDK dependencies** | `sdk-runtime` provides HTTP transport, authentication, retries, redirects, streaming and server configuration. `typed-array` provides typed collections. Composer installs both packages. |
 | **Cost** | Generated code 6× to 7× smaller than OpenAPI Generator's, a call up to 2× faster and with up to 4× less memory on real contracts. |
-| **Proven** | 26 SDKs published from real APIs (from OpenAPI, Swagger, RAML, Postman and HAR), about 4,000 operations, from 4 to 1,004 operations each, all clean at PHPStan's maximum level. |
+| **Proven** | 25 generated SDKs released on GitHub from OpenAPI, Swagger, RAML, Postman and HAR contracts, about 4,000 operations, from 4 to 1,004 operations each, all clean at PHPStan's maximum level. |
 
 ## 1. Read any description of an API
 
@@ -127,9 +127,9 @@ Nothing unsupported is silently ignored: it is refused with a message that names
 
 ## 7. The runtime without a specification
 
-The runtime is a library, not only the base of generated code. For an API with no contract (a payment gateway, an internal service) you write a client class, a few operation arrays and your models, and get the transport, authentication, retries, typed models, validation and errors for free. [redsys-sdk](https://github.com/sdk-generator/redsys-sdk) is written this way, with Redsys's HMAC signature around two operations. Recipe: [Writing an API client by hand](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/writing-an-sdk-by-hand.md).
+Install `sdk-generator/sdk-runtime` directly to write an API client by hand. Your client declares operations and models. The runtime provides HTTP transport, authentication, retries, hydration, validation and errors. [redsys-sdk](https://github.com/sdk-generator/redsys-sdk) is written this way, with Redsys's HMAC signature around two operations. Recipe: [Writing an API client by hand](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/writing-an-sdk-by-hand.md).
 
-When there is no contract but there is traffic, there is a third way: save the calls as a HAR from the browser, or the requests as a Postman collection, and generate (section 1).
+To generate a client from recorded traffic, use a browser HAR file or a Postman collection as input (section 1).
 
 ## 8. Performance and installed size
 
@@ -137,11 +137,11 @@ The [2026-12-11 follow-up in the README](../README.md#performance-on-the-same-ap
 
 The shared runtime implements transport, authentication and validation for all generated SDKs in a Composer project. Typed DTOs hydrate JSON, and generated DTOs can construct their typed maps directly. Form bodies inherit from Model, whose assignment hooks and validation work on already-typed values. Only the classes used by a call are autoloaded.
 
-The size and speed tradeoffs depend on the contract, payload and startup conditions. The [runtime performance notes](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/why.md) cover first-call cost and OPcache. The [commercial comparison](COMPARISON.md) covers Fern, Speakeasy and APIMatic.
+The size and speed tradeoffs depend on the contract, payload and startup conditions. The [small-API startup benchmarks](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#small-api-startup) cover first-call cost and OPcache. The [commercial comparison](COMPARISON.md) covers Fern, Speakeasy and APIMatic.
 
 ## 9. Proven on real APIs
 
-Each of these is generated from the API's contract as published (or, where none is published, from one reconstructed from its documentation), passes PHPStan at its maximum level, and is published as its own Composer package:
+The 25 generated SDKs use published contracts or contracts reconstructed from API documentation. They pass PHPStan at its maximum level and have their own GitHub releases. The table also includes the hand-written Redsys SDK, which uses the runtime directly.
 
 | SDK | Operations | Source |
 | --- | ---: | --- |

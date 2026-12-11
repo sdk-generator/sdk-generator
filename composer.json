@@ -1,6 +1,6 @@
 {
     "name": "sdk-generator/sdk-generator",
-    "description": "Contract-driven PHP SDK generator, built around a small reusable runtime.",
+    "description": "Generate typed PHP SDKs as Composer packages from API contracts.",
     "type": "library",
     "license": "MIT",
     "require": {
