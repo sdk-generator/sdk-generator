@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- **Windows:** launch PHP-CS-Fixer with an argument array so the JSON passed in `--rules` keeps its quotes.
+
 ## [4.0.0] — 2026-12-11
 
 - SDKs now require `sdk-generator/sdk-runtime:^3.0` and `sdk-generator/typed-array:^1.5`. Regenerate and update callers using the [migration from combined inputs](docs/SEPARATE_INPUTS.md#migrating-from-combined-inputs), [enum migration](docs/ENUMS.md#migrating) and [collection migration](docs/COLLECTIONS.md).

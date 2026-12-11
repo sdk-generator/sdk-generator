@@ -181,20 +181,32 @@ try {
     if (!is_file($fixerBinary)) {
         throw new RuntimeException('PHP-CS-Fixer executable is missing from the generator dependencies.');
     }
-    $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixerBinary)
-        . ' fix ' . escapeshellarg(rtrim($output, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'src')
-        . ' --rules=' . escapeshellarg(json_encode([
+    // Pass the JSON rules as an argument so Windows keeps its quotes.
+    $formatter = proc_open([
+        PHP_BINARY,
+        $fixerBinary,
+        'fix',
+        rtrim($output, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'src',
+        '--rules=' . json_encode([
             '@PSR12' => true,
             // What PSR-12 leaves alone and a reader notices: arrays indented under their constant, and no blank line inside braces.
             'array_indentation' => true,
             'no_extra_blank_lines' => ['tokens' => ['curly_brace_block', 'extra', 'parenthesis_brace_block', 'square_brace_block']],
             'no_whitespace_in_blank_line' => true,
-        ], JSON_THROW_ON_ERROR))
+        ], JSON_THROW_ON_ERROR),
         // The fixer refuses a PHP newer than the syntax it knows (8.6 with 3.95); the code it formats is ours, written for 8.4.
-        . ' --allow-unsupported-php-version=yes --using-cache=no --show-progress=none --quiet 2>&1';
-    exec($command, $formatterOutput, $formatterCode);
-    if ($formatterCode !== 0) {
-        throw new RuntimeException("PSR-12 formatter failed:\n" . implode("\n", $formatterOutput));
+        '--allow-unsupported-php-version=yes',
+        '--using-cache=no',
+        '--show-progress=none',
+        '--quiet',
+    ], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+    if (!is_resource($formatter)) {
+        throw new RuntimeException('Unable to start the PSR-12 formatter.');
+    }
+    $formatterOutput = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($formatter) !== 0) {
+        throw new RuntimeException("PSR-12 formatter failed:\n" . rtrim((string) $formatterOutput));
     }
 
     fwrite(STDOUT, "Generated " . count($files) . " files in $output\n");
