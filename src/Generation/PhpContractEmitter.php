@@ -553,7 +553,8 @@ final class PhpContractEmitter
             // A list of plain models: every item is an object, and a model is built from each.
             $accepted = 'is_array($value) && array_is_list($value) && array_all($value, static fn (mixed $item): bool => $item instanceof \\stdClass)';
             $converted = 'new ' . $name . '(\\SDKGenerator\\Runtime\\Hydrator::models($value, ' . $itemClass . '::class))';
-        } elseif ($this->isPlainModel($schema) || $this->isMap($schema)) {
+        } elseif ($this->isPlainModel($schema) || $this->isMap($schema)
+            || ($schema->kind === SchemaKind::AllOf && $schema->discriminator === null && $name !== self::NATIVE_OBJECT)) {
             $accepted = '$value instanceof \\stdClass';
             $converted = 'new ' . $name . '($value)';
         } else {

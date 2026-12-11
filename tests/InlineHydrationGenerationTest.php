@@ -34,6 +34,7 @@ final class InlineHydrationGenerationTest extends TestCase
                     'pet' => ['$ref' => '#/components/schemas/Pet'],
                     'tags' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'places' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/Address']],
+                    'work-address' => ['allOf' => [['$ref' => '#/components/schemas/Address']]],
                     'display-name' => ['type' => 'string'],
                 ]],
             ]]];
@@ -52,6 +53,7 @@ final class InlineHydrationGenerationTest extends TestCase
         self::assertStringContainsString("'role' => is_string(\$value) ? \$this->role = \\Example\\Inline\\Enums\\RoleEnum::from(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'level' => is_int(\$value) ? \$this->level = \\Example\\Inline\\Enums\\LevelEnum::from(\$value) : parent::assignMember(", $model);
         self::assertStringContainsString("'address' => \$value instanceof \\stdClass ? \$this->address = new \\Example\\Inline\\DTOs\\Address(\$value) : parent::assignMember(", $model);
+        self::assertStringContainsString("'work-address' => \$value instanceof \\stdClass ? \$this->workAddress = new ", $model);
         self::assertStringContainsString("'display-name' => is_string(\$value) ? \$this->displayName = \$value : parent::assignMember(", $model);
         self::assertStringContainsString('default => parent::assignMember($name, $value),', $model);
     }
@@ -88,20 +90,23 @@ final class InlineHydrationGenerationTest extends TestCase
         });
         try {
             $class = 'Example\\InlineRun\\DTOs\\User';
-            $json = '{"name":"Ada","age":null,"score":1,"active":true,"role":"admin","level":2,"address":{"city":"Madrid"},"tags":["a"],"display-name":"Dee","extra":1}';
+            $json = '{"name":"Ada","age":null,"score":1,"active":true,"role":"admin","level":2,"address":{"city":"Madrid"},"work-address":{"city":"Sevilla"},"tags":["a"],"display-name":"Dee","extra":1}';
             // `score` is an integer in the JSON and a float in the model: the general path converts it.
             $user = \SDKGenerator\Runtime\JsonHydrator::decode($json, $class);
             self::assertSame('Ada', $user->name);
             self::assertNull($user->age);
             self::assertSame(1.0, $user->score);
             self::assertSame('Madrid', $user->address->city);
+            self::assertSame('Sevilla', $user->workAddress->city);
+            $withExistingAddress = new $class((object) ['name' => 'Ada', 'work-address' => $user->workAddress]);
+            self::assertSame($user->workAddress, $withExistingAddress->workAddress);
             self::assertSame('Dee', $user->displayName);
             self::assertSame('admin', $user->role->value);
 
             self::assertSame(['a'], $user->tags->getArrayCopy());
             $withPlaces = \SDKGenerator\Runtime\JsonHydrator::decode('{"name":"Ada","places":[{"city":"A"},{"city":"B"}]}', $class);
             self::assertSame(['A', 'B'], array_map(static fn ($place): string => $place->city, $withPlaces->places->getArrayCopy()));
-            foreach ([['name' => 5], ['name' => 'Ada', 'role' => 'nope'], ['name' => 'Ada', 'age' => 'x'], ['name' => 'Ada', 'address' => 'x'],
+            foreach ([['name' => 5], ['name' => 'Ada', 'role' => 'nope'], ['name' => 'Ada', 'age' => 'x'], ['name' => 'Ada', 'address' => 'x'], ['name' => 'Ada', 'work-address' => 'x'],
                 ['name' => 'Ada', 'tags' => ['a', 1]], ['name' => 'Ada', 'tags' => 'a'], ['name' => 'Ada', 'places' => [(object) ['city' => 'A'], 'x']], ['name' => 'Ada', 'places' => 'x']] as $bad) {
                 try {
                     new $class((object) $bad);
