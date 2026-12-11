@@ -27,7 +27,7 @@
 - [ ] **WSDL/SOAP y GraphQL.** Resolver la representación de envelopes, XML y faults en SOAP. Para GraphQL, decidir cómo identificar varias operaciones tipadas que envían `POST` a la misma ruta y cómo exponer `data` y `errors` cuando llegan juntos en la respuesta.
 - [ ] **Otros formatos.** Evaluar API Blueprint, AsyncAPI para HTTP, gRPC/protobuf con transcodificación HTTP e importación de Insomnia v4 y Bruno.
 - [ ] **Postman.** Probar más colecciones reales contra su servidor y decidir la cobertura de `oauth1`, `digest`, `hawk`, `awsv4`, `ntlm`, `akamai` y `edgegrid`. El generador emite un aviso y la operación queda sin esa autenticación. [Postman](docs/POSTMAN.md)
-- [ ] **RAML.** Repetir el TCK 1.0 y aislar los rechazos que sigan. En la medición registrada pasaron 521 de 532 documentos. Los rechazos incluyen modelos XML o `text/plain` y una unión usada como tipo padre. `discriminator` y `discriminatorValue` ya se traducen a OpenAPI. [RAML](docs/RAML.md)
+- [x] **RAML 1.0.** Repetido el TCK con una selección reproducible. Los resultados coinciden con la 4.0.0. Quedan los casos con cuerpo tipado únicamente en XML o `text/plain` y un enum duplicado que se rechaza en modo estricto. [Prueba del TCK](docs/RAML.md#raml-10-compatibility-kit)
 - [ ] **HAR.** Ampliar la validación con capturas autorizadas de aplicaciones reales y decidir cómo reconocer identificadores de ruta con forma de palabra, como `/users/ana`. [HAR](docs/HAR.md)
 
 ## Benchmarks

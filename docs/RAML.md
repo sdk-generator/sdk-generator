@@ -73,4 +73,10 @@ RAML is a contract, like OpenAPI, so almost everything maps one to one. What has
 - An XML body is a string, and the generator does not accept a structured XML response or request (`application/xml` with a type): it needs a JSON (or binary) representation beside it.
 - `!include` of a URL is not read (warning): save the file next to the document.
 - Proven on two published APIs: [eLife](https://github.com/elifesciences/api-raml) (its `dist/api.raml`, 48 operations; an SDK generated from it made 125 real calls, 123 answered as the contract says and the other 2 found eLife's own contract out of date) and [commercetools](https://github.com/commercetools/commercetools-api-reference) (generated; its multi-file binary uploads are left out).
-- Checked against the 30 examples of [raml-org/raml-examples](https://github.com/raml-org/raml-examples) (all strictly accepted) and the valid API documents of the RAML 1.0 [test compatibility kit](https://github.com/raml-org/raml-tck) (521 of 532 strictly accepted; the rest declare only XML or `text/plain` bodies for typed responses, or a union as a parent type).
+- All 30 documents tested from [raml-org/raml-examples](https://github.com/raml-org/raml-examples) passed strict inspection.
+
+## RAML 1.0 compatibility kit
+
+On 2026-12-11, both generator 4.0.0 and commit `db2d645` passed strict inspection for **387 of 392** API documents, with identical outcomes per file. Three accepted documents had a partial support status. The replay used PHP 8.4.28 and local copies of the [pinned TCK manifest](https://github.com/raml-org/raml-tck/blob/8ec776d0c9c8afeaa1293807de390e32ad6e909f/manifest.json) and fixtures. It selected entries under `tests/raml-1.0/` with filenames starting with `valid`, a `.raml` extension and the `#%RAML 1.0` document header. The earlier changelog records a 532-document run without a saved selection.
+
+Four documents declare typed success bodies only in XML or `text/plain`. The fifth, `Types/complex-example-02/valid.raml`, repeats `PATCH` in an enum. Regular generation can repair the duplicate, and strict inspection reports it as a contract defect.
