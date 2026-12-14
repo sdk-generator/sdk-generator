@@ -106,7 +106,11 @@ Published contracts often break the specification in ways that have one obvious 
 
 ## Validation, in short
 
-Generated model and input properties use PHP 8.4 `set` hooks where a rule can be checked on assignment. Typed collections check mutations they own. Call a DTO's `validateForRequest()` before sending when you want to check required fields, nested mutations and request direction. The runtime checks the presence and rules of native request bodies, such as a root list's `uniqueItems`. Responses are hydrated tolerantly where values fit the declared PHP types. Use `validateForResponse()` on a DTO or `validateContents()` on a typed root list to check its rules explicitly. PHP always checks the `int32` range against the contract. Enable other format checks with `--validate-formats`. [Runtime validation guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/validation.md)
+A generated PHP 8.4 setter checks the value you assign. A typed list checks its own rules when you add an item. Call `$dto->validateForRequest()` after building a DTO in steps or editing a nested value to check the whole request.
+
+When a list is the request body, the operation checks its own limits and any item rules the list cannot enforce. The SDK checks `int32` ranges automatically. Enable `--validate-formats` for other formats. [Where each rule is checked](docs/COLLECTIONS.md#where-each-rule-is-checked)
+
+Responses are hydrated when values fit the declared PHP types. Use `validateForResponse()` on a DTO or `validateContents()` on a typed root list to check its rules explicitly. [Runtime validation guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/validation.md)
 
 ## What is supported
 

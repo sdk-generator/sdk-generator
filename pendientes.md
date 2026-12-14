@@ -4,6 +4,7 @@
 
 ## Compatibilidad y cobertura OpenAPI
 
+- [ ] **Compatibilidad antes de publicar.** El runtime 3.0.0 rechaza `[null]` al comprobar `items` con reglas de formato aunque se permita `null` por elemento. Probar los SDK generados con una versión que admita `items.nullable` y ajustar la dependencia mínima. La rama del runtime que lo admite usa `SDKRuntime` y requiere migrar las importaciones y los formularios. Validar la instalación sin alias y repetir la CI de los SDK. [Reglas de las listas](docs/COLLECTIONS.md#where-each-rule-is-checked)
 - [ ] **Publicar la corrección del formateador en Windows.** La 4.0.0 falla al procesar `--rules`. La corrección de esta rama se verificó con PHP 8.4.28 nativo y en Docker. [Changelog](CHANGELOG.md#unreleased)
 - [ ] **Referencias y esquemas.** Completar referencias remotas y dinámicas, ámbitos con `$id` y `$anchor`, ubicaciones arbitrarias de esquemas y hermanos de validación de `$ref`. Priorizar con casos mínimos las uniones nativas de objeto y lista, `allOf` general, `not` y condicionales generales y `const` complejo. [Alcance](docs/SUPPORTED_SCOPE.md#remaining-boundaries)
 - [ ] **Parámetros, formularios y medios.** Ampliar la lectura y emisión de esquemas de parámetros anidados, las reglas de propiedades adicionales en formularios y la metadata de `encoding` multipart. Emitir y probar las alternativas de representación a medida que el runtime pueda ejecutarlas. [Formularios](docs/FORMS.md) · [Medios](docs/MIME_MEDIA.md) · [Pendientes del runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/pendientes.md)

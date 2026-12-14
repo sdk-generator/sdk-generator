@@ -63,6 +63,26 @@ final class EnumGenerationTest extends TestCase
         self::assertStringNotContainsString('VALIDATION', $model);
     }
 
+    public function testListItemPatternsFilterOnlyTheirOwnEnum(): void
+    {
+        $item = ['type' => 'string', 'enum' => ['ABC', 'xyz']];
+        $files = self::files([
+            'allCodes' => ['type' => 'array', 'items' => $item],
+            'upperCodes' => ['type' => 'array', 'items' => $item + ['pattern' => '^[A-Z]+$']],
+        ], namespace: 'Example\\EnumLists');
+        $loader = self::load($files, 'Example\\EnumLists');
+        try {
+            $dto = 'Example\\EnumLists\\DTOs\\M';
+            $model = $dto::fromValue((object) ['allCodes' => ['xyz'], 'upperCodes' => ['ABC']]);
+            self::assertSame('xyz', $model->allCodes[0]->value);
+            self::assertSame('ABC', $model->upperCodes[0]->value);
+            $this->expectException(\ValueError::class);
+            $dto::fromValue((object) ['upperCodes' => ['xyz']]);
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+    }
+
     public function testANullAmongTheValuesMakesAnEnumThatMayBeNull(): void
     {
         $files = self::files(['p' => ['type' => 'string', 'nullable' => true, 'enum' => ['a', 'b', null]]], namespace: 'Example\\NullableEnum');

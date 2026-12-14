@@ -74,7 +74,7 @@ final class PhpExecutableEmitter
         $this->operationSuccessTypes = $contractEmitter->operationSuccessTypes();
         $parameterTypes = new ParameterTypes($contractEmitter->operationParameterTypes(), $contractEmitter->operationParameterEnums());
         $requests = (new PhpOperationRequestEmitter(
-            $this->namespace, $contractEmitter->operationBodyTypes(), $parameterTypes,
+            $this->namespace, $contractEmitter->operationBodies(), $parameterTypes,
         ))->emitExecutable($contract);
         foreach ($requests['files'] as $path => $_source) {
             if (isset($files[$path])) {

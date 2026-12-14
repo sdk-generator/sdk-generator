@@ -104,6 +104,7 @@ final class CollectionPlacementTest extends TestCase
         self::assertStringContainsString("'buyers' => [\n        'minItems' => 1,", $book);
         self::assertStringContainsString("'readers' => [\n        'uniqueItems' => true,", $book);
         self::assertStringContainsString("'format' => 'email'", $book);
+        self::assertStringNotContainsString("'maxLength' => 50", $book);
         self::assertStringContainsString("'maxLength' => 50", self::$files['src/Collections/StringMaxLength50Array.php']);
         self::assertStringNotContainsString('format', self::$files['src/Collections/StringMaxLength50Array.php']);
     }
@@ -119,6 +120,14 @@ final class CollectionPlacementTest extends TestCase
         $book = new \Lists\Sdk\DTOs\Book((object) ['buyers' => [(object) ['id' => 'c1']], 'codes' => ['ES'], 'emails' => ['ada@example.test']]);
         self::assertInstanceOf(\Lists\Sdk\Collections\CustomerArray::class, $book->buyers);
         self::assertSame('ES', $book->codes[0]);
+        $statuses = (new \Lists\Sdk\DTOs\Book((object) ['statuses' => ['new', 'old']]))->statuses;
+        self::assertSame(\Lists\Sdk\Enums\StatusesEnum::from('new'), $statuses[0]);
+        try {
+            $statuses[] = 'new';
+            self::fail('A scalar was appended to a list of enum cases.');
+        } catch (\TypeError) {
+            self::assertCount(2, $statuses);
+        }
         $collections = new \Lists\Sdk\DTOs\Book((object) ['nullable_codes' => [null, 'ES'], 'nested_mixed' => [[1, 'value'], []]]);
         self::assertSame([null, 'ES'], $collections->nullable_codes->toArray());
         self::assertSame([[1, 'value'], []], $collections->nested_mixed->toArray());

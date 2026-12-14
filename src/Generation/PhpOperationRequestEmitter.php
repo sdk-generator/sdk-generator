@@ -15,8 +15,8 @@ final readonly class PhpOperationRequestEmitter
 {
     public function __construct(
         private string $namespace,
-        /** @var array<string,string> */
-        private array $bodyTypes = [],
+        /** @var array<string,array{kind:string,type:string,required:bool,requestBody:?array<string,mixed>}> */
+        private array $bodies = [],
         private ParameterTypes $parameterTypes = new ParameterTypes(),
     ) {}
 
@@ -122,13 +122,11 @@ final readonly class PhpOperationRequestEmitter
                 $files[$file] = $this->render($operation, $verb, $ns, $contract, $parameters, $base);
                 $separated[$location] = ['type' => $type, 'required' => count(array_filter($parameters, static fn ($p): bool => $p->required)) > 0];
             }
-            $payload = $operation->requestBody === null ? null : [
-                'kind' => 'body', 'type' => $this->bodyTypes[$operation->operationId], 'required' => $operation->requestBody->required,
-            ];
+            $payload = $this->bodies[$operation->operationId] ?? null;
             $types[$operation->operationId] = [
                 'identifier' => $identifier,
                 'payload' => $payload,
-                'bodyType' => $this->bodyTypes[$operation->operationId] ?? null,
+                'bodyType' => $payload['type'] ?? null,
                 'separated' => $separated,
             ];
         }

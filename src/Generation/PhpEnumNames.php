@@ -32,8 +32,12 @@ final class PhpEnumNames
     public static function values(SchemaDefinition $schema): array
     {
         $values = [];
+        $rules = $schema->validation;
+        if ($schema->kind === SchemaKind::String && $schema->pattern !== null) {
+            $rules['pattern'] = $schema->pattern;
+        }
         foreach ($schema->enumValues as $value) {
-            try { \SDKGenerator\Runtime\Constraints::validate($value, $schema->validation, 'enum'); }
+            try { \SDKGenerator\Runtime\Constraints::validate($value, $rules, 'enum'); }
             catch (\UnexpectedValueException) { continue; }
             if (!is_string($value) && !is_int($value)) {
                 throw new InvalidArgumentException('Only string/integer backed enums are supported.');

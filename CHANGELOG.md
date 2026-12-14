@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- Check remaining item rules on lists passed directly as request bodies, map values and additional properties. Enforce closed empty objects in maps and filter string enum cases by their declared pattern. [Collection rules](docs/COLLECTIONS.md#where-each-rule-is-checked)
+- Preserve nullability on a request body reference. For required, non-nullable plain DTOs without additional body rules, rely on the generated PHP signature for the body type.
 - **Insomnia v5 input.** Generate from the inline OpenAPI document in an Insomnia API design or infer an OpenAPI contract from an HTTP collection and its saved examples. [Insomnia exports](docs/INSOMNIA.md)
 - **Windows:** launch PHP-CS-Fixer with an argument array so the JSON passed in `--rules` keeps its quotes.
 

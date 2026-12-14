@@ -6,9 +6,12 @@ namespace SDKGenerator\Generator\Generation;
 use SDKGenerator\Generator\Contract\ApiContract;
 use SDKGenerator\Generator\Contract\ModelDefinition;
 use SDKGenerator\Generator\Contract\OperationDefinition;
+use SDKGenerator\Generator\Contract\RequestBodyDefinition;
 use SDKGenerator\Generator\Contract\SchemaDefinition;
 use SDKGenerator\Generator\Contract\SchemaKind;
+use SDKGenerator\Generator\Parsing\DeclarativeSchemaRules;
 use SDKGenerator\Generator\Parsing\FormSupport;
+use SDKGenerator\Generator\Parsing\RawMediaSupport;
 use SDKGenerator\Generator\Parsing\SchemaReferences;
 use InvalidArgumentException;
 
@@ -45,8 +48,8 @@ final class PhpContractEmitter
     private array $sharedErrorTypes = [];
     /** @var array<string,array<string,int>> Status => "status|shape" => its number among the shared shapes of that status. */
     private array $sharedErrorVariants = [];
-    /** @var array<string,string> Operation ID => fully-qualified request body DTO. */
-    private array $operationBodyTypes = [];
+    /** @var array<string,array{kind:string,type:string,required:bool,requestBody:?array<string,mixed>}> */
+    private array $operationBodies = [];
     /** @var array<string,array<string,array<array-key,string>>> Operation ID / location / wire name => object type. */
     private array $operationParameterTypes = [];
     /** @var array<string,array<string,array<string,string>>> Operation ID / location / wire name => enum type of a scalar parameter. */
@@ -146,7 +149,7 @@ final class PhpContractEmitter
         $this->sharedErrorTypes = [];
         $this->sharedErrorVariants = [];
         $this->branchHintOwners = [];
-        $this->operationBodyTypes = [];
+        $this->operationBodies = [];
         $this->operationParameterTypes = [];
         $this->operationParameterEnums = [];
         $this->routeParameterEnums = [];
@@ -287,8 +290,11 @@ final class PhpContractEmitter
     /** @return array<string,string> */
     public function operationBodyTypes(): array
     {
-        return $this->operationBodyTypes;
+        return array_map(static fn (array $body): string => $body['type'], $this->operationBodies);
     }
+
+    /** @return array<string,array{kind:string,type:string,required:bool,requestBody:?array<string,mixed>}> */
+    public function operationBodies(): array { return $this->operationBodies; }
 
     /** @return array<string,array<string,array<array-key,string>>> */
     public function operationParameterTypes(): array
@@ -410,7 +416,7 @@ final class PhpContractEmitter
                     }
                 }
             }
-            $propertyValidation = $fileList ? $originalSchema->validation : $this->withItemRulesOnProperty($propertySchema, $originalSchema->validation);
+            $propertyValidation = $originalSchema->validation;
             if ($type !== null && ltrim($type, '?') === self::NATIVE_OBJECT) {
                 $propertyValidation += self::closedEmptyObjectRules($propertySchema, array_values($this->modelDefinitions));
             }
@@ -422,6 +428,9 @@ final class PhpContractEmitter
                 if ($nullableBranch->pattern !== null) {
                     $propertyValidation['pattern'] = $nullableBranch->pattern;
                 }
+            }
+            if (!$fileList && $propertySchema->kind === SchemaKind::Array) {
+                $propertyValidation = $this->withItemRules($propertySchema, $propertyValidation);
             }
             if ($propertyValidation !== []) {
                 $validation[$propertyName] = $propertyValidation;
@@ -454,18 +463,17 @@ final class PhpContractEmitter
             || ($schema->additionalProperties === null && $this->discriminatedModel($hint))) {
             $additionalPropertiesType = 'mixed';
         } elseif ($schema->additionalProperties instanceof SchemaDefinition) {
-            $additionalSchema = $schema->additionalProperties;
+            $resolved = $this->effectiveSchema($schema->additionalProperties);
+            // A reference to a list carries its item rules on the target, just as a map value does.
+            $additionalSchema = $resolved->kind === SchemaKind::Array ? $resolved : $schema->additionalProperties;
             $additionalPropertiesType = $this->typeFor(
-                $additionalSchema,
+                $resolved,
                 $hint . 'AdditionalProperty',
                 $files,
                 $baseClass === 'FormBody' ? 'DTO' : $baseClass,
             );
-            $additionalPropertiesNullable = $additionalSchema->nullable;
-            $additionalPropertiesValidation = $additionalSchema->validation;
-            if ($additionalSchema->pattern !== null) {
-                $additionalPropertiesValidation['pattern'] = $additionalSchema->pattern;
-            }
+            $additionalPropertiesNullable = $schema->additionalProperties->nullable || $additionalSchema->nullable;
+            $additionalPropertiesValidation = $this->valueRules($additionalSchema);
         }
         $class = substr($fqcn, strrpos($fqcn, '\\') + 1);
         $namespace = substr($fqcn, 1, strrpos($fqcn, '\\') - 1);
@@ -584,7 +592,12 @@ final class PhpContractEmitter
         if ($items->nullable || $items->enumValues !== [] || ($items->kind === SchemaKind::String && $items->format === 'binary')) {
             return null;
         }
-        return match ($items->kind) {
+        return self::scalarType($items->kind);
+    }
+
+    private static function scalarType(SchemaKind $kind): ?string
+    {
+        return match ($kind) {
             SchemaKind::String => 'string',
             SchemaKind::Integer => 'int',
             SchemaKind::Number => 'float',
@@ -623,10 +636,12 @@ final class PhpContractEmitter
     /** A named object model with its own properties and no discriminator or composition: it hydrates with `new`. */
     private function isPlainModel(SchemaDefinition $schema): bool
     {
-        if ($schema->kind !== SchemaKind::Reference) {
-            return false;
-        }
-        $resolved = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($schema, array_values($this->modelDefinitions));
+        return $schema->kind === SchemaKind::Reference
+            && self::plainObject(SchemaReferences::resolve($schema, array_values($this->modelDefinitions)));
+    }
+
+    private static function plainObject(SchemaDefinition $resolved): bool
+    {
         return $resolved->kind === SchemaKind::Object
             && $resolved->discriminator === null
             && $resolved->enumValues === []
@@ -679,11 +694,7 @@ final class PhpContractEmitter
             $name = (string) array_pop($segments);
             return '\\' . $this->namespace . '\\Enums\\' . $this->enums->use($schema, $name, $segments, false, $hint);
         }
-        return match ($schema->kind) {
-            SchemaKind::String => 'string',
-            SchemaKind::Integer => 'int',
-            SchemaKind::Number => 'float',
-            SchemaKind::Boolean => 'bool',
+        return self::scalarType($schema->kind) ?? match ($schema->kind) {
             SchemaKind::Mixed => 'mixed',
             SchemaKind::Null => 'null',
             SchemaKind::Reference => $this->reference($schema),
@@ -833,13 +844,10 @@ final class PhpContractEmitter
         $nullable = false;
         $validation = [];
         if ($valueSchema instanceof SchemaDefinition) {
-            $valueSchema = $this->effectiveSchema($valueSchema);
-            $valueType = $this->typeFor($valueSchema, $hint . 'Value', $files, $baseClass);
-            $nullable = $valueSchema->nullable;
-            $validation = $valueSchema->validation;
-            if ($valueSchema->pattern !== null) {
-                $validation['pattern'] = $valueSchema->pattern;
-            }
+            $resolved = $this->effectiveSchema($valueSchema);
+            $valueType = $this->typeFor($resolved, $hint . 'Value', $files, $baseClass);
+            $nullable = $resolved->nullable || ($resolved->kind === SchemaKind::Array && $valueSchema->nullable);
+            $validation = $this->valueRules($resolved);
         }
         $class = substr($fqcn, strrpos($fqcn, '\\') + 1);
         $namespace = substr($fqcn, 1, strrpos($fqcn, '\\') - 1);
@@ -1997,67 +2005,79 @@ final class PhpContractEmitter
     ];
 
     /**
-     * The rules of a list's items, split into those its typed-array class checks and those it cannot. An enum keeps no
-     * rules: its cases are already the values that satisfy them (renderEnum() drops the rest).
+     * An enum keeps no rules: its cases are already the values that satisfy them (renderEnum() drops the rest).
      *
-     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     * @return array<string,mixed>
      */
-    private function itemRules(SchemaDefinition $listSchema): array
+    private function itemRules(SchemaDefinition $item, SchemaDefinition $resolved): array
     {
-        if ($listSchema->items === null) {
-            return [[], []];
-        }
-        $itemSchema = $this->effectiveSchema($listSchema->items);
-        $rules = $itemSchema->validation + self::closedEmptyObjectRules($itemSchema, array_values($this->modelDefinitions));
-        $pattern = $listSchema->items->pattern ?? $itemSchema->pattern;
-        if ($pattern !== null) {
-            $rules['pattern'] = $pattern;
-        }
-        if ($itemSchema->enumValues !== []) {
-            return [[], []];
-        }
+        if ($resolved->enumValues !== []) { return []; }
+        $rules = $resolved->validation + self::closedEmptyObjectRules($resolved, array_values($this->modelDefinitions));
+        $pattern = $item->pattern ?? $resolved->pattern;
+        if ($pattern !== null) { $rules['pattern'] = $pattern; }
         ksort($rules);
-        return [array_intersect_key($rules, self::TYPED_ARRAY_ITEM_RULES), array_diff_key($rules, self::TYPED_ARRAY_ITEM_RULES)];
+        return $rules;
+    }
+
+    /** @return array<string,mixed> Rules of a body, a map value or an additional property. */
+    private function valueRules(SchemaDefinition $schema): array
+    {
+        $rules = $schema->validation + self::closedEmptyObjectRules($schema, array_values($this->modelDefinitions));
+        if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
+        return $schema->kind === SchemaKind::Array ? $this->withItemRules($schema, $rules) : $rules;
     }
 
     /**
-     * Item rules typed-array does not check (`format`, a JSON Schema guard...), as rules of the property holding the
-     * list, so that assigning the list checks them.
+     * Only the rules left to the owner after the collection checks its own.
      *
-     * @param array<string, mixed> $propertyRules
+     * @param array<string, mixed> $rules
      * @return array<string, mixed>
      */
-    private function withItemRulesOnProperty(SchemaDefinition $listSchema, array $propertyRules): array
+    private function withItemRules(SchemaDefinition $list, array $rules): array
     {
-        if ($listSchema->kind !== SchemaKind::Array || $listSchema->items === null) {
-            return $propertyRules;
+        if ($list->items === null) {
+            return $rules;
         }
-        [, $other] = $this->itemRules($listSchema);
+        $item = $this->effectiveSchema($list->items);
+        $other = array_diff_key($this->itemRules($list->items, $item), self::TYPED_ARRAY_ITEM_RULES);
+        // The normalizer already lifts inline schema guards to the list. References are resolved here.
+        foreach (['schema', 'jsonSchema'] as $guard) {
+            if (isset($rules[$guard], $list->items->validation[$guard])) {
+                unset($other[$guard]);
+            }
+        }
         if ($other === []) {
-            return $propertyRules;
+            return $rules;
         }
-        $scalar = match ($this->effectiveSchema($listSchema->items)->kind) {
-            SchemaKind::String => 'string', SchemaKind::Integer => 'int', SchemaKind::Number => 'float',
-            SchemaKind::Boolean => 'bool', default => null,
-        };
-        if ($scalar !== null && !isset($other['jsonSchema']) && !isset($propertyRules['items'])) {
-            $propertyRules['items'] = ['type' => $scalar, 'rules' => $other];
-            return $propertyRules;
+        $scalar = self::scalarType($item->kind);
+        if ($scalar !== null && !isset($rules['items'])) {
+            $rules['items'] = ['type' => $scalar, 'rules' => $other];
+            if ($item->nullable || $list->items->nullable) {
+                $rules['items']['nullable'] = true;
+            }
+            return $rules;
         }
-        $itemGuard = isset($other['jsonSchema']) ? (array) json_decode((string) $other['jsonSchema'], false, 512, JSON_THROW_ON_ERROR) : [];
+        $guard = $other['jsonSchema'] ?? null;
         unset($other['jsonSchema']);
-        $guard = (object) ['items' => (object) ($other + $itemGuard)];
-        $propertyRules['jsonSchema'] = json_encode(isset($propertyRules['jsonSchema'])
-            ? (object) ['allOf' => [json_decode((string) $propertyRules['jsonSchema'], false, 512, JSON_THROW_ON_ERROR), $guard]]
-            : $guard, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
-        return $propertyRules;
+        if (isset($other['schema'])) {
+            if ($other['schema'] !== true) {
+                $guard = DeclarativeSchemaRules::conjoin($guard, json_encode($other['schema'], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+            }
+            unset($other['schema']);
+        }
+        if ($other !== []) {
+            $guard = DeclarativeSchemaRules::conjoin($guard, json_encode((object) $other, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        }
+        if ($guard !== null) {
+            $rules['jsonSchema'] = DeclarativeSchemaRules::conjoin($rules['jsonSchema'] ?? null, '{"items":' . $guard . '}');
+        }
+        return $rules;
     }
 
     /**
      * The typed-array class of a list. A list of a scalar without rules is typed-array's own class. A list of a class
      * lives in the same path as its item, under Collections, named after it (`DTOs\Api\Foo\BarDTO` →
-     * `Collections\Api\Foo\BarArray`), so it never clashes and is found next to what it holds. Rules of the list itself
-     * (minItems, uniqueItems...) stay on the property. A root response list owns its own container rules.
+     * `Collections\Api\Foo\BarArray`). Collections are shared only when both their item and container rules match.
      *
      * @param array<string,string> $files
      * @param array<string,mixed> $containerRules
@@ -2076,7 +2096,7 @@ final class PhpContractEmitter
         $itemSchema = $this->effectiveSchema($schema->items);
         if ($itemSchema->kind === SchemaKind::Mixed || ($itemSchema->kind === SchemaKind::AnyOf && array_key_exists('schema', $itemSchema->validation))) { return 'array'; }
         $itemType = $this->typeFor($itemSchema, $hint . 'Item', $files, $baseClass);
-        [$rules] = $this->itemRules($schema);
+        $rules = array_intersect_key($this->itemRules($schema->items, $itemSchema), self::TYPED_ARRAY_ITEM_RULES);
         $nullable = $schema->items->nullable || SchemaReferences::resolve($itemSchema, array_values($this->modelDefinitions))->nullable;
         $key = serialize([$itemType, $nullable, $rules, $containerRules]);
         if (isset($this->collectionTypes[$key])) {
@@ -2185,9 +2205,7 @@ final class PhpContractEmitter
         $backing = $schema->kind === SchemaKind::String ? 'string' : 'int';
         $cases = [];
         $seen = [];
-        foreach ($schema->enumValues as $value) {
-            try { \SDKGenerator\Runtime\Constraints::validate($value, $schema->validation, $name); }
-            catch (\UnexpectedValueException) { continue; }
+        foreach (PhpEnumNames::values($schema) as $value) {
             if (($backing === 'string' && !is_string($value))
                 || ($backing === 'int' && !is_int($value))) {
                 throw new InvalidArgumentException("Invalid $backing enum backing value in $name");
@@ -2336,7 +2354,7 @@ final class PhpContractEmitter
                 throw new InvalidArgumentException("Path placeholders and declared parameters differ at $operation->operationId.");
             }
             if ($operation->requestBody !== null) {
-                $this->operationBodyTypes[$operation->operationId] = $this->requestBodyType($operation, $files);
+                $this->operationBodies[$operation->operationId] = $this->requestBody($operation, $operation->requestBody, $files);
             }
             $methodName = PhpOperationNameResolver::resolve($operation->operationId);
             if (isset($seen[strtolower($methodName)])) {
@@ -2371,28 +2389,49 @@ final class PhpContractEmitter
         }
     }
 
-    /** @param array<string,string> $files */
-    private function requestBodyType(OperationDefinition $operation, array &$files): string
+    /**
+     * The method argument and the parts of its contract the runtime still needs.
+     * @param array<string,string> $files
+     * @return array{kind:string,type:string,required:bool,requestBody:?array<string,mixed>}
+     */
+    private function requestBody(OperationDefinition $operation, RequestBodyDefinition $body, array &$files): array
     {
-        $body = $operation->requestBody;
-        if ($body === null) {
-            throw new InvalidArgumentException("Request body is absent at $operation->operationId");
+        $schema = SchemaReferences::resolve($body->schema, array_values($this->modelDefinitions));
+        $nullable = $body->schema->nullable || $schema->nullable;
+        $form = in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true);
+        $raw = RawMediaSupport::rawMedia($body->mediaType);
+        $type = match (true) {
+            $raw => $schema->format === 'binary' ? 'string|\\Psr\\Http\\Message\\StreamInterface' : 'string',
+            $form && $body->schema->kind === SchemaKind::Reference => $this->bodyType($body->schema, $operation->operationId),
+            $form || $body->schema->kind === SchemaKind::Object => $this->inlineBodyType($operation, $body, $files),
+            default => PhpParameterTypeResolver::nullableType(
+                $this->typeFor($body->schema, $operation->operationId . 'Body', $files, 'Request'), $nullable,
+            ),
+        };
+        $argument = ['kind' => 'body', 'type' => $type, 'required' => $body->required, 'requestBody' => null];
+        if ($form) { return $argument; }
+        $nullable = $nullable || $schema->kind === SchemaKind::Null || str_starts_with($type, '?')
+            || str_contains($type, '|null') || $type === 'mixed';
+        $type = ltrim($type, '?');
+        $rules = $this->valueRules($schema);
+        if ($schema->enumValues !== []) { $rules['enum'] = $schema->enumValues; }
+        if (!$raw && $body->required && !$nullable && $rules === [] && self::plainObject($schema)) {
+            // The PHP signature already requires this DTO. Its fields own their validation.
+            return $argument;
         }
-        if (\SDKGenerator\Generator\Parsing\RawMediaSupport::rawMedia($body->mediaType)) {
-            $rawSchema = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($body->schema, array_values($this->modelDefinitions));
-            return $rawSchema->format === 'binary' ? 'string|\\Psr\\Http\\Message\\StreamInterface' : 'string';
+        $metadata = ['type' => $type, 'nullable' => $nullable, 'required' => $body->required, 'rules' => $rules];
+        if ($raw) {
+            $binary = $schema->format === 'binary';
+            $metadata['encoding'] = $binary ? 'binary' : 'text';
+            if ($binary) { $metadata['type'] = 'stream'; }
         }
-        if (!in_array($body->mediaType, [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true)) {
-            $schema = $this->effectiveSchema($body->schema);
-            if ($schema->kind !== SchemaKind::Object || $body->schema->kind === SchemaKind::Reference) {
-                $type = $this->typeFor($schema, $operation->operationId . 'Body', $files, 'Request');
-                $resolved = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($body->schema, array_values($this->modelDefinitions));
-                return PhpParameterTypeResolver::nullableType($type, $resolved->nullable);
-            }
-        }
-        if ($body->schema->kind === SchemaKind::Reference) {
-            return $this->bodyType($body->schema, $operation->operationId);
-        }
+        $argument['requestBody'] = $metadata;
+        return $argument;
+    }
+
+    /** @param array<string,string> $files */
+    private function inlineBodyType(OperationDefinition $operation, RequestBodyDefinition $body, array &$files): string
+    {
         if ($body->schema->kind !== SchemaKind::Object) {
             throw new InvalidArgumentException(
                 "Unsupported inline request body at $operation->operationId: expected object."

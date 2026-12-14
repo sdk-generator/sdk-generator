@@ -102,17 +102,27 @@ A schema with typed additional properties models a JSON object whose keys can va
 
 ## Where each rule is checked
 
-| Rule | Checked by |
+A single list class can be reused by several operations. For example, an operation can accept any integer while another accepts only the integer `7`. Both signatures can use `IntegerArray`.
+
+```php
+use TypedArray\IntegerArray;
+
+$values = new IntegerArray([8]); // Valid integers.
+$client->sendNumbers($values);   // Accepts any integer.
+$client->sendSevens($values);    // Fails before HTTP at body[0].
+```
+
+| Rule | Where it runs |
 | --- | --- |
-| The item type | The list, on every write |
-| `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` of the items | The list (`$item_rules`), on every write |
-| `minItems`, `maxItems`, `uniqueItems` of the list | The owning property for model fields, operation rules for native request bodies, `$array_rules` on generated typed root responses |
-| Other item rules (`format` with `--validate-formats`, compositions) | The property that holds it, when the list is assigned or the model is built |
+| Item type and supported item rules such as `minLength`, `pattern` and `minimum` | On writes to the typed list. Generated collections declare their item rules in `$item_rules`. |
+| Other item rules such as `const` and supported formats | On the owning field, map entry or additional property. For a list passed directly as the body, the operation checks the items before dispatch. |
+| `minItems`, `maxItems` and `uniqueItems` | On the owning field or operation. A generated root response list can declare its own limits in `$array_rules`. |
 
-A root response typed list can be hydrated even when the answer misses a list rule. Call `validateContents()` to check received items, size and uniqueness against the collection's rules.
-| Rules of a list that is a whole body or answer | The operation, like any body rule |
+For a list of integers with `format: int32`, the SDK checks the 32-bit range. Generate with `--validate-formats` to enforce formats such as `email`. The item schema determines whether a list can contain `null`. The body schema determines whether the entire body can be `null`.
 
-The rules of the list itself stay on the property so that every list of the same item is one class. A list changed in place (`$book->buyers[] = $customer`) checks the type and the item rules of what you add at once; its `minItems` or `uniqueItems` are checked again when it is assigned or `$model->validate()` runs.
+Changing `$order->lines[0]` writes to the collection without reassigning the property. Call `$order->validateForRequest()` after such edits to check field and object rules, including uniqueness on the values that the request will send. Two DTOs that differ only by a `readOnly` identifier can produce identical request items.
+
+For a root response list, call `$list->validateContents()` to check the rules declared by that collection after hydration.
 
 ## Updating code written for an earlier SDK
 

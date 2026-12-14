@@ -12,12 +12,22 @@ final class MapGenerationTest extends TestCase
     /** @return array<string, string> */
     private static function generated(): array
     {
+        $teams = [
+            'type' => 'object',
+            'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'integer', 'const' => 7]],
+        ];
         $contract = (new SpecificationNormalizer())->fromJson(json_encode([
             'openapi' => '3.1.0',
             'info' => ['title' => 'Maps', 'version' => '1.0'],
             'paths' => [],
             'components' => [
                 'schemas' => [
+                    'EmptyValues' => [
+                        'type' => 'object',
+                        'additionalProperties' => ['type' => 'object', 'additionalProperties' => false],
+                    ],
+                    'TeamMap' => $teams,
+                    'Roster' => $teams + ['properties' => ['name' => ['type' => 'string']]],
                     'StringMap' => [
                         'type' => 'object',
                         'additionalProperties' => ['type' => 'string', 'minLength' => 2],
@@ -63,6 +73,9 @@ final class MapGenerationTest extends TestCase
         $files = self::generated();
         foreach ([
             'src/Collections/StringMinLength2Array.php',
+            'src/DTOs/EmptyValues.php',
+            'src/DTOs/TeamMap.php',
+            'src/DTOs/Roster.php',
             'src/DTOs/StringMap.php',
             'src/DTOs/Envelope/LabelsMap.php',
             'src/DTOs/Envelope.php',
@@ -82,6 +95,34 @@ final class MapGenerationTest extends TestCase
 
         $this->expectException(\UnexpectedValueException::class);
         $map['invalid'] = 'x';
+    }
+
+    public function testMapValuesAndExtraDtoFieldsEnforceListItemRules(): void
+    {
+        foreach ([
+            \Example\MapsSdk\DTOs\TeamMap::class => [],
+            \Example\MapsSdk\DTOs\Roster::class => ['name' => 'Ada'],
+        ] as $class => $fields) {
+            $model = new $class((object) ($fields + ['team' => [7]]));
+            $team = $model instanceof \Example\MapsSdk\DTOs\TeamMap ? $model['team'] : $model->getAdditionalProperty('team');
+            self::assertInstanceOf(\TypedArray\IntegerArray::class, $team);
+            self::assertSame([7], $team->toArray());
+            try {
+                new $class((object) ($fields + ['team' => [8]]));
+                self::fail("$class accepted a list item outside its contract.");
+            } catch (\UnexpectedValueException $error) {
+                self::assertStringContainsString('const', $error->getMessage());
+            }
+        }
+    }
+
+    public function testMapOfClosedEmptyObjectsRejectsUnexpectedFields(): void
+    {
+        $map = new \Example\MapsSdk\DTOs\EmptyValues((object) ['a' => new \stdClass()]);
+        self::assertInstanceOf(\stdClass::class, $map['a']);
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('maxProperties');
+        $map['b'] = (object) ['extra' => 1];
     }
 
     public function testDtoKeepsTypedAdditionalPropertiesAndMapFields(): void

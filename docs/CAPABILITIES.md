@@ -78,11 +78,11 @@ Names are stable: the same document always gives the same classes, and a name PH
 
 ## 3. Validation by types
 
-Validation is about what **you** put into a model, and it happens on the line where you put it.
+PHP checks declared types on assignment. The SDK checks the rules that depend on the complete request when you build or explicitly validate it.
 
 - **The PHP type is the first rule.** A property is natively typed, so `$location->id = 'abc'` on an integer is a `TypeError`, not a value stored and sent. OpenAPI Generator's setters take untyped parameters and store it.
 - **Assignment and construction.** PHP 8.4 hooks enforce supported model property rules. Typed collections check their own item and list rules on writes such as `append` and `$list[] = $x`. Generated JSON Schema rules cover supported constraints that need to inspect multiple values.
-- **Request validation.** The operation checks rules on native bodies. Use `$dto->validateForRequest()` for a check of the DTO's required fields and nested changes before sending.
+- **Request validation.** Call `$dto->validateForRequest()` after building a DTO in steps or changing a nested value. Operations check native bodies, including [constraints on individual list items](COLLECTIONS.md#where-each-rule-is-checked).
 - **Response validation.** Hydration preserves values compatible with the response type. An incompatible value raises `InvalidResponseException` with the raw response. Use `$dto->validateForResponse()` or `$list->validateContents()` to check received data explicitly.
 - **Formats** (`date-time`, `uuid`, `email`, `ipv4`...) are documentation, as JSON Schema says, and are asserted with `--validate-formats`. `int32` is always asserted, since PHP has no 32-bit integer.
 

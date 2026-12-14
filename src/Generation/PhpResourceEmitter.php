@@ -227,10 +227,9 @@ PHP;
         $identifier = $signature['identifier'];
         $payload = $signature['payload'];
         $separated = $signature['separated'];
-        $nativeBody = $operation->requestBody !== null && !in_array($operation->requestBody->mediaType,
-            [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true);
-        $emptyForm = !$nativeBody && ($payload['kind'] ?? null) === 'body'
-            && $payload['type'] === PhpContractEmitter::NATIVE_OBJECT;
+        $emptyForm = ($payload['type'] ?? null) === PhpContractEmitter::NATIVE_OBJECT
+            && in_array($operation->requestBody?->mediaType,
+                [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true);
         $arguments = [];
         $forward = [];
         if ($identifier !== null) {
@@ -398,30 +397,11 @@ PHP;
             'parameterContent' => $parameterContent,
             'pathSerialization' => $pathSerialization,
             'headerSerialization' => $headerSerialization,
-            'requestMediaType' => in_array($operation->requestBody?->mediaType, [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true)
-                ? $operation->requestBody->mediaType : 'application/json',
+            'requestBody' => $payload['requestBody'] ?? null,
+            'requestMediaType' => $operation->requestBody?->mediaType,
             'bodySerialization' => $bodySerialization,
             'bodyParts' => $bodyParts,
         ];
-        if ($nativeBody) {
-            $body = $operation->requestBody;
-            $schema = \SDKGenerator\Generator\Parsing\SchemaReferences::resolve($body->schema, $this->formModels);
-            $rules = $schema->validation;
-            if ($schema->pattern !== null) { $rules['pattern'] = $schema->pattern; }
-            if ($schema->enumValues !== []) { $rules['enum'] = $schema->enumValues; }
-            $bodyType = $payload['type'];
-            if (ltrim($bodyType, '?') === PhpContractEmitter::NATIVE_OBJECT) {
-                $rules += PhpContractEmitter::closedEmptyObjectRules($schema, $this->formModels);
-            }
-            $nullable = $schema->nullable || $schema->kind === SchemaKind::Null || str_contains($bodyType, '|null') || $bodyType === 'mixed';
-            $metadata['requestBody'] = ['type' => ltrim($bodyType, '?'), 'nullable' => $nullable, 'required' => $body->required, 'rules' => $rules];
-            $metadata['requestMediaType'] = $body->mediaType;
-            if (\SDKGenerator\Generator\Parsing\RawMediaSupport::rawMedia($body->mediaType)) {
-                $binaryBody = $schema->format === 'binary';
-                $metadata['requestBody']['encoding'] = $binaryBody ? 'binary' : 'text';
-                if ($binaryBody) { $metadata['requestBody']['type'] = 'stream'; }
-            }
-        }
         foreach (self::OPERATION_DEFAULTS as $key => $default) {
             if (($metadata[$key] ?? $default) === $default) {
                 unset($metadata[$key]);
