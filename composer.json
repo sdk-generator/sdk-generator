@@ -49,7 +49,7 @@
         "source": "https://github.com/sdk-generator/sdk-generator"
     },
     "require-dev": {
-        "guzzlehttp/guzzle": "^7.9",
+        "guzzlehttp/guzzle": "^7.19.1",
         "phpstan/phpstan": "^2",
         "phpunit/phpunit": "^11.5",
         "psr/http-client": "^1.0"
