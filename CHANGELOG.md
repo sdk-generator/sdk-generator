@@ -4,6 +4,8 @@ This project follows semantic versioning for tagged releases. The v0.1.0 release
 
 ## [Unreleased]
 
+- Require Guzzle `^7.19.1` in development and tests to exclude [GHSA-jxpx-53gf-mvvw](https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw). The generated SDK manifests and runtime/typed-array constraints are unchanged.
+
 ## [4.0.0] — 2026-12-11
 
 - SDKs now require `sdk-generator/sdk-runtime:^3.0` and `sdk-generator/typed-array:^1.5`. Regenerate and update callers using the [migration from combined inputs](docs/SEPARATE_INPUTS.md#migrating-from-combined-inputs), [enum migration](docs/ENUMS.md#migrating) and [collection migration](docs/COLLECTIONS.md).
