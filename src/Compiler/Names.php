@@ -8,6 +8,15 @@ use SDKGenerator\Generator\Generation\PhpOperationNameResolver;
 
 final class Names
 {
+    /** Only replace opaque qualifiers. Ordinary component keys remain authoritative. */
+    public static function componentTitle(string $name, ?string $title): ?string
+    {
+        if (!preg_match('/^[a-f0-9]{64}\.(.+)$/iD', $name, $match)) {
+            return null;
+        }
+        return trim($title ?? '') ?: $match[1];
+    }
+
     public static function type(string $raw): string
     {
         try {

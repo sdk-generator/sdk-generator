@@ -37,6 +37,10 @@ For nested objects the parent DTO checks the limits on the outgoing data. A fiel
 
 ## Names and validation
 
+Ordinary component keys determine PHP names. When a key starts with 64 hexadecimal digits and a dot, the generator uses the schema title or, if absent, the part after the dot. The full key still resolves each `$ref`. For example, four qualified Infobip response schemas produce one `StatusCodeResponse` class.
+
+Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct references to equivalent enums can match. Distinct union branches retain their own types.
+
 The generator imports external classes with `use`, groups names from the same namespace and aliases conflicting names. Wire keys and other literals keep their original spelling.
 
 A valid PHP name such as `postal_code` can stay unchanged. A field such as `display-name` needs a wire alias. The runtime applies it during hydration and outgoing conversion. When two names compete for the same property, a literal PHP identifier takes priority.

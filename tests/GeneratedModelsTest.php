@@ -9,6 +9,7 @@ use SDKClient\Serializers\FormSerializer;
 use SDKGenerator\Generator\Compiler\Source;
 use SDKGenerator\Generator\Compiler\Types;
 use SDKGenerator\Generator\Contract\ApiContract;
+use SDKGenerator\Generator\Contract\DiscriminatorDefinition;
 use SDKGenerator\Generator\Contract\ModelDefinition;
 use SDKGenerator\Generator\Contract\OperationDefinition;
 use SDKGenerator\Generator\Contract\ParameterDefinition;
@@ -35,6 +36,60 @@ final class GeneratedModelsTest extends TestCase
     private static function ref(string $name): Schema
     {
         return new Schema(Kind::Reference, reference: $name);
+    }
+
+    public function testOpaqueQualifiersPreserveNamesReferencesAndConstraints(): void
+    {
+        $a = str_repeat('a', 64) . '.';
+        $b = str_repeat('b', 64) . '.';
+        $status = new Schema(Kind::String, enumValues: ['OK', 'ERROR'], title: 'StatusCode');
+        $record = static fn (string $prefix, bool $required = false): Schema => new Schema(Kind::Object,
+            properties: [new PropertyDefinition('status', self::ref($prefix . 'Code'), $required)],
+            title: 'StatusCodeResponse',
+        );
+        $types = new Types(self::contract([
+            $a . 'Other' => new Schema(Kind::String, enumValues: ['OPEN', 'CLOSED'], title: 'Status'),
+            $a . 'Result' => $record($a),
+            $a . 'Code' => $status,
+            $b . 'Other' => new Schema(Kind::String, enumValues: ['OK', 'ERROR'], title: 'Status'),
+            $b . 'Result' => $record($b),
+            $b . 'Code' => clone $status,
+            $b . 'Required' => $record($b, true),
+            $b . 'Fallback' => new Schema(Kind::Object, properties: [new PropertyDefinition('n', new Schema(Kind::Integer), false)]),
+            'Invoice' => $record($a),
+        ]), 'Qualified');
+        $expected = $types->type(self::ref($a . 'Result'), 'Unused');
+        self::assertSame('\Qualified\DTO\StatusCodeResponse', $expected);
+        self::assertSame($expected, $types->type(self::ref($b . 'Result'), 'Unused'));
+        self::assertNotSame($expected, $types->type(self::ref($b . 'Required'), 'Unused'));
+        self::assertSame('\Qualified\DTO\Invoice', $types->type(self::ref('Invoice'), 'Unused'));
+        self::assertSame('\Qualified\DTO\Fallback', $types->type(self::ref($b . 'Fallback'), 'Unused'));
+
+        $files = iterator_to_array($types->files());
+        self::assertCount(6, $files);
+        FixtureClient::loadFiles('Qualified', $files);
+        $dto = \Qualified\DTO\StatusCodeResponse::hydrate((object) ['status' => 'OK']);
+        self::assertSame(\Qualified\Enums\StatusCode::OK, $dto->status);
+        self::assertEquals((object) ['status' => 'OK'], $dto->payload());
+    }
+
+    public function testIdenticalDiscriminatorTargetsKeepTheirOwnClasses(): void
+    {
+        $a = str_repeat('a', 64) . '.Event';
+        $b = str_repeat('b', 64) . '.Event';
+        $event = new Schema(Kind::Object, properties: [new PropertyDefinition('kind', new Schema(Kind::String), true)]);
+        $choice = new Schema(Kind::OneOf, branches: [self::ref($a), self::ref($b)],
+            discriminator: new DiscriminatorDefinition('kind', ['added' => $a, 'removed' => $b]));
+        $types = new Types(self::contract([
+            $a => $event, $b => clone $event,
+            'Envelope' => new Schema(Kind::Object, properties: [new PropertyDefinition('event', $choice, true)]),
+        ]), 'Events');
+        FixtureClient::loadFiles('Events', iterator_to_array($types->files()));
+        $added = \Events\DTO\Envelope::hydrate((object) ['event' => (object) ['kind' => 'added']]);
+        $removed = \Events\DTO\Envelope::hydrate((object) ['event' => (object) ['kind' => 'removed']]);
+        self::assertNotSame($added->event::class, $removed->event::class);
+        self::assertSame($types->type(self::ref($a), 'Unused'), '\\' . $added->event::class);
+        self::assertSame($types->type(self::ref($b), 'Unused'), '\\' . $removed->event::class);
     }
 
     public function testNestedListsMapsAliasesAndEnumCollisionsRoundTrip(): void

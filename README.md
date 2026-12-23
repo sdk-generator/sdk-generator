@@ -49,6 +49,8 @@ The application installs the SDK. Composer brings in **SDK Runtime 4** for hydra
 
 **Unreleased.** When a DTO field always carries the same value, the compiler can expose it as a [wire constant](docs/COLLECTIONS.md#fixed-fields-and-unions). The SDK supplies the value on every request. This feature requires the matching SDK Runtime update.
 
+[Component names](docs/COLLECTIONS.md#names-and-validation) use readable schema titles for keys with opaque hash prefixes. References in the contract keep their original keys.
+
 [Objects without named fields](docs/COLLECTIONS.md#objects-without-named-fields) can be passed directly as `stdClass`. The generated operation checks property counts before sending the request.
 
 ## What changes at scale

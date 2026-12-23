@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Compiler;
 
 use InvalidArgumentException;
+use SDKGenerator\Generator\Contract\ApiContract;
 use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
 use SDKGenerator\Generator\Contract\SchemaKind as Kind;
 use SDKGenerator\Generator\Generation\PhpLiteral;
@@ -23,6 +24,30 @@ final class Variants
     public function isUnion(Schema $schema): bool
     {
         return $schema->kind === Kind::AnyOf || $schema->kind === Kind::OneOf || $this->index->alternatives($schema) !== null;
+    }
+
+    /**
+     * Preserve the identity of union branches even if two tagged records look identical.
+     * @return array<int, true>
+     */
+    public function members(ApiContract $contract): array
+    {
+        $members = [];
+        $visit = function (mixed $node) use (&$visit, &$members): void {
+            if ($node instanceof Schema && $this->isUnion($node)) {
+                foreach ($this->leaves($this->index->alternatives($node) ?? $node) as $branch) {
+                    $members[spl_object_id($this->types->resolve($branch))] = true;
+                }
+            }
+            foreach ((array) $node as $key => $value) {
+                if ($key !== 'annotations' && $key !== 'default' && (is_array($value) || is_object($value))) {
+                    $visit($value);
+                }
+            }
+        };
+        $visit($contract->models);
+        $visit($contract->operations);
+        return $members;
     }
 
     public function selector(Schema $schema): ?string

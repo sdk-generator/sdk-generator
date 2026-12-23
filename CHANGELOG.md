@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Generate readable PHP names for schema keys prefixed by 64 hex digits and a dot. Preserve the original references and reuse equivalent records without merging separate union targets. See [component names](docs/COLLECTIONS.md#names-and-validation).
 - Add a [read-only check of the 25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against the current compiler and each SDK's contract.
 - Use `stdClass` for objects without named fields and with simple property bounds. Check request bodies in the operation and nested fields in their parent DTO. Omit optional URL-encoded forms with no allowed fields.
 - Import external classes in generated PHP, including global names. The generator now requires `ext-tokenizer`.

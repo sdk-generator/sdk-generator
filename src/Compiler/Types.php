@@ -41,13 +41,49 @@ final class Types
         $this->index = new SchemaIndex($contract);
         $this->groups = new ParameterGroups($contract);
         $this->variants = new Variants($this, $this->index);
-        // Reserve component names before inline fields can request the same name.
+        // Reserve explicit names first. A display title never displaces a public component.
+        $named = $qualified = [];
         foreach ($contract->models as $model) {
             $schema = $this->resolve($model->schema);
-            if ($model->schema->kind !== Kind::Reference && !$this->variants->isUnion($schema)) {
-                $this->type($schema, $model->name);
+            if ($model->schema->kind === Kind::Reference || $this->variants->isUnion($schema)) {
+                continue;
+            }
+            $title = Names::componentTitle($model->name, $model->schema->title);
+            if ($title === null) {
+                $named[$model->name] = [$model->name, $schema];
+            } else {
+                $qualified[$model->name] = [$title, $schema];
             }
         }
+
+        // Register in declaration order within each group, including shared enums.
+        $models = $named + $qualified;
+        $counts = $qualified ? array_count_values(array_column($models, 0)) : [];
+        $shared = [];
+        foreach ($models as $name => [$title, $schema]) {
+            $id = spl_object_id($schema);
+            if (($counts[$title] ?? 0) > 1 && $schema->kind === Kind::Object && $schema->properties
+                && !$schema->discriminator && $this->index->named((string) $name) === $schema) {
+                $members ??= $this->variants->members($contract);
+                if (!isset($members[$id])) {
+                    $schema = $shared[$title][$this->recordKey($schema)] ??= $schema;
+                }
+            }
+            $this->registered[$id] = $this->type($schema, $title);
+        }
+    }
+
+    /** Compare declarations strictly. Only enum references can share a target by value. */
+    private function recordKey(Schema $schema): string
+    {
+        $shape = (array) $schema;
+        foreach ($schema->properties as $i => $field) {
+            $type = $field->schema;
+            if ($type->reference !== null && ($target = $this->index->named($type->reference))->enumValues) {
+                $shape['properties'][$i] = [$field->wireName, $field->required, ['reference' => $target] + (array) $type];
+            }
+        }
+        return serialize($shape);
     }
 
     public function resolve(Schema $schema): Schema
