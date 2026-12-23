@@ -4,7 +4,7 @@ declare(strict_types=1);
 use Example\Live\Api\{ApiV1ActivitiesApi, CurrenciesApi, PetFindByStatusApi, StatusApi};
 use Example\Live\Collections\FindPetsByStatusQueryStatus;
 use Example\Live\DTOs\{Activity, Pet};
-use Example\Live\Enums\Status2;
+use Example\Live\Enums\Pet\FindByStatus\Get\QueryStatus;
 use Example\Live\LiveSDK;
 use Example\Live\Path\IdPath;
 use Example\Live\Query\FindPetsByStatusQuery;
@@ -34,7 +34,7 @@ switch ($api) {
     case 'petstore2':
     case 'petstore3':
         $query = new FindPetsByStatusQuery();
-        $query->status = $api === 'petstore2' ? new FindPetsByStatusQueryStatus([Status2::Available]) : Status2::Available;
+        $query->status = $api === 'petstore2' ? new FindPetsByStatusQueryStatus([QueryStatus::Available]) : QueryStatus::Available;
         $pets = PetFindByStatusApi::get($query);
         if (!$pets instanceof TypedCollection || !count($pets) || !$pets[0] instanceof Pet) {
             throw new RuntimeException('Expected a typed collection of available pets.');

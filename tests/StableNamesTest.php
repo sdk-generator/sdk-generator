@@ -89,7 +89,7 @@ final class StableNamesTest extends TestCase
         self::assertStringContainsString('use \Example\Shop\DTOs\Lo\Que\Sea\SetupIntents;', $files['src/Api/IntentsApi.php']);
     }
 
-    public function testRemovingAnUnrelatedEnumOrAQueryOwnerKeepsTheFieldType(): void
+    public function testAnonymousEnumsBelongToTheirParentEvenForIdenticalQueryLists(): void
     {
         $mode = new SchemaDefinition(SchemaKind::String, enumValues: ['always', 'never']);
         $list = new SchemaDefinition(SchemaKind::Array, items: clone $mode);
@@ -108,11 +108,49 @@ final class StableNamesTest extends TestCase
 
         $full = $compile([$tax, $first, $second, $scalar]);
         $reduced = $compile([$second]);
-        $enum = 'src/Enums/AllowRedirects.php';
-        self::assertArrayHasKey('src/Enums/IncludeTax.php', $full);
-        self::assertCount(2, preg_grep('~^src/Enums/~', array_keys($full)));
+        $enum = 'src/Enums/Second/Get/QueryAllowRedirects.php';
+        self::assertArrayHasKey('src/Enums/Tax/Get/QueryIncludeTax.php', $full);
+        self::assertArrayHasKey('src/Enums/First/Get/QueryAllowRedirects.php', $full);
+        self::assertArrayHasKey('src/Enums/Single/Get/QueryAllowRedirects.php', $full);
+        self::assertCount(4, preg_grep('~^src/Enums/~', array_keys($full)));
         self::assertSame($full[$enum], $reduced[$enum]);
-        self::assertArrayNotHasKey('src/Enums/IncludeTax.php', $reduced);
+        self::assertSame($full['src/Collections/SecondQueryAllowRedirects.php'], $reduced['src/Collections/SecondQueryAllowRedirects.php']);
+        self::assertArrayNotHasKey('src/Enums/First/Get/QueryAllowRedirects.php', $reduced);
+    }
+
+    public function testRemovingEitherPostPreservesItsNeighboursEnumsAndSharedReferences(): void
+    {
+        $post = static fn (array $values): array => ['post' => [
+            'requestBody' => ['content' => ['application/json' => ['schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'usage' => ['type' => 'string', 'enum' => $values],
+                    'currency' => ['$ref' => '#/components/schemas/Currency'],
+                ],
+            ]]]],
+            'responses' => [204 => ['description' => 'ok']],
+        ]];
+        $routes = [
+            '/v1/setup_intents' => $post(['off_session', 'on_session']),
+            '/v1/sources' => $post(['reusable', 'single_use']),
+        ];
+        $compile = static function (array $paths): array {
+            $contract = (new SpecificationNormalizer())->fromDocument([
+                'openapi' => '3.1.0', 'info' => ['title' => 'Example', 'version' => '1'],
+                'components' => ['schemas' => ['Currency' => ['type' => 'string', 'enum' => ['eur', 'usd']]]],
+                'paths' => $paths,
+            ]);
+            return iterator_to_array((new Compiler('Example\Shop', 'example/shop'))->files($contract));
+        };
+
+        $full = $compile($routes);
+        self::assertCount(3, preg_grep('~^src/Enums/~', array_keys($full)));
+        foreach (['/v1/setup_intents' => 'SetupIntents', '/v1/sources' => 'Sources'] as $path => $parent) {
+            $alone = $compile([$path => $routes[$path]]);
+            foreach (['src/Enums/Currency.php', "src/Enums/V1/$parent/PostUsage.php", "src/DTOs/V1/$parent/Post.php"] as $file) {
+                self::assertSame($full[$file], $alone[$file], $file);
+            }
+        }
     }
 
     private static function route(string $path, string $field): string

@@ -91,7 +91,7 @@ final class ParameterEncodingTest extends TestCase
         $filter->active = false;
         $filter->cityName = 'ñ &+';
         $filter->secret = 'yes';
-        $filter->state = Deep\Enums\State::Open;
+        $filter->state = Deep\Enums\FilterState::Open;
         Deep\Api\ItemsApi::get(new Deep\Query\BodyFilterOptionsQuery([
             'filter' => $filter, 'options' => new Deep\Collections\StringMap(['sort' => 'a,b|c', 0 => 'zero']),
         ]));

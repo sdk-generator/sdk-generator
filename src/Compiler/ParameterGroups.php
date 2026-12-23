@@ -22,6 +22,10 @@ final class ParameterGroups
                 $this->groups[$id][$parameter->location][] = $parameter;
             }
             foreach ($this->groups[$id] ?? [] as $location => $parameters) {
+                // An anonymous enum belongs to its route even if another operation has identical inputs.
+                if (array_any($parameters, static fn ($p) => Types::hasInlineEnum($p->schema))) {
+                    continue;
+                }
                 $key = self::key($parameters);
                 if ($location !== 'query' || isset($seen[$key])) {
                     $stem = implode('', array_map(Names::type(...), array_column($parameters, 'wireName')));

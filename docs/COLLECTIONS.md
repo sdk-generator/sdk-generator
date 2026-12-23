@@ -37,18 +37,21 @@ For nested objects the parent DTO checks the limits on the outgoing data. A fiel
 
 ## Enum names
 
-An inline enum is shared when its field name, backing type and set of values match. The order of the values does not affect that lookup. Inline list items use the field name even when several operations start or stop sharing the same query class. Named references keep their declared types.
+A named enum keeps the name of its schema. For an anonymous enum, the parent supplies the namespace and its class name prefixes the field. For example, the `usage` field in `DTOs\V1\SetupIntents\Post` uses `Enums\V1\SetupIntents\PostUsage`. The same field in `DTOs\V1\Sources\Post` has a different type.
 
 ```php
-use \StripeSDK\Enums\{AllowRedirects, AmountIncludesIof};
+use \StripeSDK\Enums\V1\SetupIntents\PostUsage as SetupUsage;
+use \StripeSDK\Enums\V1\Sources\PostUsage as SourceUsage;
 
-$methods->allow_redirects = AllowRedirects::Always;
-$pix->amount_includes_iof = AmountIncludesIof::Always;
+$setup->usage = SetupUsage::OffSession;
+$source->usage = SourceUsage::Reusable;
 ```
 
-Both cases encode as `always`. PHP rejects using a tax case for the redirect field. When upgrading, check the type of the property before changing an import. Replacing every occurrence of an old enum name can break unrelated fields.
+Removing the setup intent operation leaves the source import unchanged. The [regression tests](../tests/StableNamesTest.php) also cover lists and repeated references to a single enum.
 
-Different sets with the same name can still receive numeric suffixes. Removing one of those operations can renumber the remaining types. Review the [regeneration tests](../tests/StableNamesTest.php) and compare the SDK's generated files before releasing.
+Inline parameter enums follow the route, HTTP verb and parameter group. For example, `GET /annotations` in eLife uses `Enums\Annotations\Get\QueryUseDate`. Even if two operations accept the same values today, their anonymous types can evolve independently. Reuse an explicit schema reference to share a type between owners.
+
+When upgrading, check each property's declared type before updating its import. The same short name can occur in several namespaces. The PHP type changes leave the values sent to the API intact.
 
 ## Names and validation
 

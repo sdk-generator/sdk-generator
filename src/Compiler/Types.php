@@ -23,13 +23,13 @@ final class Types
     private array $parameters = [];
     /** @var array<string, string> */
     private array $collections = [];
-    /** @var array<int, string> */
+    /** @var array<array-key, string> */
     private array $registered = [];
     /** @var array<string, true> */
     private array $used = [];
     /** @var array<int, string> */
     private array $extraMaps = [];
-    /** @var array<int, string> Separate shape for bracket-indexed form and query lists. */
+    /** @var array<array-key, string> Separate shape for bracket-indexed form and query lists. */
     private array $indexed = [];
     /** @var list<array{string, Schema, list<string>, true|list<array-key>, string, string, string}> */
     private array $queue = [];
@@ -186,19 +186,31 @@ final class Types
         return $rules;
     }
 
+    /** References reuse their declaration. An inline enum is owned by its field, including list items. */
+    public static function hasInlineEnum(Schema $schema): bool
+    {
+        return $schema->enumValues || $schema->items?->enumValues;
+    }
+
+    private function key(Schema $schema, string $path): int|string
+    {
+        $id = spl_object_id($schema);
+        return $schema->items?->enumValues && $this->index->nameOf($schema) === null ? "$id:$path" : $id;
+    }
+
     /** Return the non-null PHP type used in an operation signature. */
     public function type(Schema $schema, string $hint, string $path = ''): string
     {
         $schema = $this->resolve($schema);
-        $id = spl_object_id($schema);
+        $id = $this->key($schema, $path);
         if (isset($this->registered[$id])) {
             return $this->registered[$id];
         }
         if ($schema->enumValues && in_array($schema->kind, [Kind::String, Kind::Integer], true)) {
             $values = $schema->enumValues;
             sort($values, SORT_STRING);
-            $key = serialize([$hint, $schema->kind, $values]);
-            return $this->enums[$key] ??= $this->register($schema, $hint, 'Enums');
+            $key = serialize([$path ?: $hint, $schema->kind, $values]);
+            return $this->enums[$key] ??= $this->register($schema, $hint, 'Enums', path: $path);
         }
         if ($schema->kind === Kind::Boolean && is_bool($fixed = self::fixedValue($schema))) {
             return $this->registered[$id] = $fixed ? 'true' : 'false';
@@ -224,13 +236,9 @@ final class Types
     public function property(Schema $schema, string $hint, bool $indexed = false, string $owner = '', string $path = ''): string
     {
         $resolved = $this->resolve($schema);
-        if ($owner !== '' && !$resolved->enumValues) {
-            // Inline enum items belong to the field, even when a shared query changes its class name.
-            $item = $resolved->items;
-            if ($item?->enumValues && $this->index->nameOf($resolved) === null) {
-                $this->registered[spl_object_id($item)] ??= $this->type($item, $hint);
-            }
-            $path .= '\\' . Names::type($hint);
+        if ($owner !== '') {
+            // Scalar and list enums use the same parent and field, e.g. V1\SetupIntents\PostUsage.
+            $path .= (self::hasInlineEnum($schema) ? '' : '\\') . Names::type($hint);
             $hint = $owner . $hint;
         }
         // A flat named filter needs no second DTO for deepObject encoding.
@@ -239,7 +247,7 @@ final class Types
         }
         if ($indexed && ($resolved->kind === Kind::Array || ($resolved->properties && !$resolved->discriminator))) {
             $folder = $resolved->kind === Kind::Array ? 'Collections' : 'DTOs';
-            $type = $this->indexed[spl_object_id($resolved)] ??= $this->register($resolved, $hint, $folder, indexed: true, path: $path);
+            $type = $this->indexed[$this->key($resolved, $path)] ??= $this->register($resolved, $hint, $folder, indexed: true, path: $path);
         } elseif ($indexed && in_array($resolved->kind, [Kind::AnyOf, Kind::OneOf], true)
             && array_any($resolved->branches, fn (Schema $branch) => $this->resolve($branch)->kind === Kind::Array)) {
             // A form can accept either a bracket-indexed list or a scalar such as the empty string.
@@ -379,7 +387,7 @@ final class Types
         if ($path === '') {
             $path = $folder === 'Enums' ? $flat : Names::schema($hint);
         }
-        $base = $folder . '\\' . ($folder === 'DTOs' ? $path : $flat);
+        $base = $folder . '\\' . ($folder === 'DTOs' || $folder === 'Enums' ? $path : $flat);
         $name = $base;
         for ($i = 2; isset($this->used[strtolower($name)]); ++$i) {
             $name = $base . $i;
@@ -462,7 +470,8 @@ final class Types
         $base = $list && !($indexed && $scalarItems) ? 'TypedCollection' : 'TypedMap';
         $element = '';
         if ($item instanceof Schema) {
-            $type = $this->property($item, $class . 'Item', $indexed, path: $path . '\\Item');
+            $itemPath = $item->enumValues && $this->index->nameOf($schema) === null ? $path : $path . '\\Item';
+            $type = $this->property($item, $class . 'Item', $indexed, path: $itemPath);
             $element = self::arrayDoc($type);
             if ($selector = $this->discriminator($item)) {
                 $element .= "    #[$selector]\n";

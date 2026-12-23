@@ -139,7 +139,7 @@ final class OperationInputs
         }
         $media = PhpLiteral::export($body->mediaType);
         if (count($types) > 1) {
-            $choice = $this->types->type(new SchemaDefinition(SchemaKind::String, enumValues: array_keys($types)), $hint . 'ContentType');
+            $choice = $this->types->type(new SchemaDefinition(SchemaKind::String, enumValues: array_keys($types)), $hint . 'ContentType', $route . 'ContentType');
             $optional[] = "?$choice \$contentType = null";
             $media = "\$contentType->value ?? $media";
         }
