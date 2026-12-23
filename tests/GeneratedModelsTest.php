@@ -66,11 +66,38 @@ final class GeneratedModelsTest extends TestCase
         self::assertSame('\Qualified\DTO\Fallback', $types->type(self::ref($b . 'Fallback'), 'Unused'));
 
         $files = iterator_to_array($types->files());
-        self::assertCount(6, $files);
+        self::assertCount(7, $files);
+        self::assertNotSame(
+            $types->type(self::ref($a . 'Code'), 'Unused'),
+            $types->type(self::ref($b . 'Other'), 'Unused'),
+        );
         FixtureClient::loadFiles('Qualified', $files);
         $dto = \Qualified\DTO\StatusCodeResponse::hydrate((object) ['status' => 'OK']);
         self::assertSame(\Qualified\Enums\StatusCode::OK, $dto->status);
         self::assertEquals((object) ['status' => 'OK'], $dto->payload());
+    }
+
+    public function testMatchingValuesDoNotEraseNamedEnumReferences(): void
+    {
+        $mode = new Schema(Kind::String, enumValues: ['always', 'never']);
+        $record = static fn (string $reference): Schema => new Schema(Kind::Object,
+            properties: [new PropertyDefinition('mode', self::ref($reference), true)],
+            title: 'Settings',
+        );
+        $a = str_repeat('a', 64) . '.Settings';
+        $b = str_repeat('b', 64) . '.Settings';
+        $types = new Types(self::contract([
+            'RedirectMode' => $mode,
+            'TaxMode' => clone $mode,
+            $a => $record('RedirectMode'),
+            $b => $record('TaxMode'),
+        ]), 'Modes');
+
+        self::assertNotSame($types->type(self::ref($a), 'Unused'), $types->type(self::ref($b), 'Unused'));
+        FixtureClient::loadFiles('Modes', iterator_to_array($types->files()));
+        $data = (object) ['mode' => 'always'];
+        self::assertSame(\Modes\Enums\RedirectMode::Always, \Modes\DTO\Settings::hydrate($data)->mode);
+        self::assertSame(\Modes\Enums\TaxMode::Always, \Modes\DTO\Settings2::hydrate($data)->mode);
     }
 
     public function testIdenticalDiscriminatorTargetsKeepTheirOwnClasses(): void

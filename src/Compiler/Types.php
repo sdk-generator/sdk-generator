@@ -73,14 +73,15 @@ final class Types
         }
     }
 
-    /** Compare declarations strictly. Only enum references can share a target by value. */
+    /** Compare declarations strictly. Enum references must agree on both name and declaration. */
     private function recordKey(Schema $schema): string
     {
         $shape = (array) $schema;
         foreach ($schema->properties as $i => $field) {
             $type = $field->schema;
             if ($type->reference !== null && ($target = $this->index->named($type->reference))->enumValues) {
-                $shape['properties'][$i] = [$field->wireName, $field->required, ['reference' => $target] + (array) $type];
+                $name = Names::componentTitle($type->reference, $target->title) ?? $type->reference;
+                $shape['properties'][$i] = [$field->wireName, $field->required, ['reference' => [$name, $target]] + (array) $type];
             }
         }
         return serialize($shape);
@@ -196,7 +197,7 @@ final class Types
         if ($schema->enumValues && in_array($schema->kind, [Kind::String, Kind::Integer], true)) {
             $values = $schema->enumValues;
             sort($values, SORT_STRING);
-            $key = serialize([$schema->kind, $values]);
+            $key = serialize([$hint, $schema->kind, $values]);
             return $this->enums[$key] ??= $this->register($schema, $hint, 'Enums');
         }
         if ($schema->kind === Kind::Boolean && is_bool($fixed = self::fixedValue($schema))) {
@@ -216,9 +217,17 @@ final class Types
     }
 
     /** A property can be absent without accepting an explicit null. Do not initialize optional fields. */
-    public function property(Schema $schema, string $hint, bool $indexed = false): string
+    public function property(Schema $schema, string $hint, bool $indexed = false, string $owner = ''): string
     {
         $resolved = $this->resolve($schema);
+        if ($owner !== '' && !$resolved->enumValues) {
+            // Inline enum items belong to the field, even when a shared query changes its class name.
+            $item = $resolved->items;
+            if ($item?->enumValues && $this->index->nameOf($resolved) === null) {
+                $this->registered[spl_object_id($item)] ??= $this->type($item, $hint);
+            }
+            $hint = $owner . $hint;
+        }
         if ($indexed && ($resolved->kind === Kind::Array || ($resolved->properties && !$resolved->discriminator))) {
             $folder = $resolved->kind === Kind::Array ? 'Collections' : 'DTO';
             $type = $this->indexed[spl_object_id($resolved)] ??= $this->register($resolved, $hint, $folder, indexed: true);

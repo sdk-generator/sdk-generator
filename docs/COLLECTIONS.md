@@ -35,11 +35,26 @@ The body is `{"channel":"support"}`. A key with a null value counts as a propert
 
 For nested objects the parent DTO checks the limits on the outgoing data. A field declared as an object with no named properties and `additionalProperties: false` only accepts `{}`. The compiler omits optional URL-encoded forms that allow no fields. A dictionary with typed values still uses a typed map.
 
+## Enum names
+
+An inline enum is shared when its field name, backing type and set of values match. The order of the values does not affect that lookup. Inline list items use the field name even when several operations start or stop sharing the same query class. Named references keep their declared types.
+
+```php
+use \StripeSDK\Enums\{AllowRedirects, AmountIncludesIof};
+
+$methods->allow_redirects = AllowRedirects::Always;
+$pix->amount_includes_iof = AmountIncludesIof::Always;
+```
+
+Both cases encode as `always`. PHP rejects using a tax case for the redirect field. When upgrading, check the type of the property before changing an import. Replacing every occurrence of an old enum name can break unrelated fields.
+
+Different sets with the same name can still receive numeric suffixes. Removing one of those operations can renumber the remaining types. Review the [regeneration tests](../tests/StableNamesTest.php) and compare the SDK's generated files before releasing.
+
 ## Names and validation
 
 Ordinary component keys determine PHP names. When a key starts with 64 hexadecimal digits and a dot, the generator uses the schema title or, if absent, the part after the dot. The full key still resolves each `$ref`. For example, four qualified Infobip response schemas produce one `StatusCodeResponse` class.
 
-Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct references to equivalent enums can match. Distinct union branches retain their own types.
+Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct enum references must agree on both the component name and declaration. Distinct union branches retain their own types.
 
 The generator imports external classes with `use`, groups names from the same namespace and aliases conflicting names. Wire keys and other literals keep their original spelling.
 

@@ -52,8 +52,8 @@ final readonly class Record
                 $members[] = "    #[\SDKRuntime\Attributes\Wire($wire)]\n    public const $type $constant = " . PhpLiteral::export($literal) . ';';
                 continue;
             }
-            $hint = $this->types->resolve($field->schema)->enumValues ? ucfirst($name) : $class . ucfirst($name);
-            $type = $this->types->property($field->schema, $hint, $indexed === true || in_array($field->wireName, $indexed, true));
+            $useIndex = $indexed === true || in_array($field->wireName, $indexed, true);
+            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $class);
             $prefix = $attributes->field($field, $name);
             $members[] = Types::arrayDoc($type) . $prefix . "    public $type \$$name;";
         }
