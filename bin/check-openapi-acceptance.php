@@ -9,7 +9,7 @@ use SDKGenerator\Generator\Acceptance\OpenApiAcceptanceAnalyzer;
 $arguments = [];
 $resolveLocal = false;
 $referenceRoot = null;
-foreach (array_slice($argv, 1) as $argument) {
+foreach (array_slice($argv ?? [], 1) as $argument) {
     if ($argument === '--resolve-local-references') {
         $resolveLocal = true;
     } elseif (str_starts_with($argument, '--reference-root=')) {
@@ -31,7 +31,7 @@ try {
     if ($bundle === null && $source === false) {
         throw new RuntimeException("Cannot read OpenAPI specification: $input");
     }
-    $actualHash = $bundle?->sourceSha256 ?? hash('sha256', $source);
+    $actualHash = $bundle->sourceSha256 ?? hash('sha256', $source);
     if (count($arguments) === 3 && !hash_equals(strtolower($arguments[2]), $actualHash)) {
         fwrite(STDERR, "SPECIFICATION DRIFT: expected {$arguments[2]}, received $actualHash. This is not the pinned acceptance input.\n");
         exit(3);

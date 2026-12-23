@@ -1,96 +1,74 @@
-# Generate, install and use a PHP SDK
+# Run a generated SDK
 
-Run the generator with PHP 8.4+, the `intl` extension and Composer 2.2+. The generator produces a distinct Composer package with its own `composer.json`. An application can consume a published SDK by installing that package.
+## Connect once, choose an account per call
 
-## 1. Build from a supported JSON or YAML specification
+The generated SDK root owns the default connection for its resource classes. Each SDK has its own root. When accounts overlap in a worker, pass `connector:` instead of changing the default.
 
-From the sdk-generator repository (after composer install):
+```php
+use Example\Accounts\AccountsSDK;
+use Example\Accounts\Api\UsersApi;
+use SDKRuntime\Connector;
 
-~~~sh
-php bin/generate-sdk.php \
-  tests/fixtures/accounts-openapi31.json \
-  build/accounts-sdk \
-  'Example\AccountsSdk' \
-  example/accounts-sdk
-~~~
+AccountsSDK::connect(new Connector('https://primary.example.test/v1', http_errors: true));
+$other = new Connector('https://secondary.example.test/v1', http_errors: true);
 
-The CLI takes the input specification, an absent or empty destination directory, a valid root PHP namespace and a `vendor/package` Composer name. When Composer installed the generator, run `php vendor/bin/generate-sdk.php` with the same arguments.
+$primary = UsersApi::getById(7);
+$secondary = UsersApi::getById(7, connector: $other);
+$primaryAgain = UsersApi::getById(7);
+```
 
-YAML files with a `.yaml` or `.yml` extension use the same command and generation pipeline; for example, replace the input path with `contract.yaml`.
+Every connector must enable `http_errors: true`. The SDK rejects a connector that could return a failure DTO as a successful result.
 
-The output contains typed PHP model classes, backed enums, TypedArray collections, operation interfaces and a working API client, plus its own composer.json. It is deterministic for the supported contract subset.
+When the contract declares servers, inspect the generated `SERVERS` constant. For methods exposing `server:`, provide the corresponding connectors in the default connector's `servers:` array. An operation with its own server list may default to its first URL as a lookup key. Map that key to the intended connector, or explicitly select `server: null` to use the current connector. Each server can have its own credentials, timeout and transport.
 
-## 2. Install the generated package independently
+## Configure named authentication
 
-~~~sh
-cd build/accounts-sdk
-composer install
-~~~
+Use the **scheme names from the contract**. For an operation declaring a bearer scheme called `OAuth2`, configure a token or a token provider on the connector.
 
-The generated 4.x SDK lists three direct requirements in its own `composer.json`.
+```php
+use SDKClient\Authentication\{Bearer, Security};
+use SDKRuntime\Connector;
 
-```json
-{
-  "require": {
-    "sdk-generator/sdk-runtime": "^3.0.0",
-    "sdk-generator/typed-array": "^1.5.0",
-    "php": "^8.4"
-  }
+$connector = new Connector(
+    'https://api.example.test/v1',
+    http_errors: true,
+    security: new Security(['OAuth2' => new Bearer($token)]),
+);
+```
+
+An API key uses `ApiKey::header('X-Key', $key)`, `ApiKey::query(...)` or `ApiKey::cookie(...)` under its own scheme name. A public operation explicitly suppresses inherited authentication. The [HTTP client](https://github.com/sdk-generator/sdk-client/tree/v0.2.0) manages credentials and token renewal. The generator emits the scheme and scope requirements.
+
+Scope expressions use the original path arguments before URI encoding. When a placeholder has no path argument, the method asks for a separate value from the application. For example, `read:{team}:{subject}` with only `team` in the path adds `string $scopeSubject`. The application supplies the current identity. The [scope test](../tests/OAuthSecurityTest.php) exercises both a successful call and a mismatched scope.
+
+## Inputs
+
+- Pass a single plain scalar ID directly. For multiple or constrained placeholders, set the properties of the generated `Path` class.
+- Set query parameters on the generated `Query` class. List properties use the collection declared on the property. Leave optional fields unset to omit them.
+- Use the declared `Headers` and `Cookies` types. Required request headers can come from the connector. The runtime validates the effective values.
+- Use the declared `body:` type. The operation supplies the content type. Where more than one request representation is supported, the generated `contentType:` enum selects the format. Match the body to that representation.
+- For an optional nullable JSON body, omitting the argument sends no body. Passing `body: null` sends the four bytes `null`. A form DTO goes through form serialization. Binary uploads can use a PSR-7 stream.
+
+## Responses and errors
+
+A method returns its declared success type. The runtime chooses the exact status before a status range or `default`. A binary download can return a PSR-7 response. Read its body as a stream and close it when finished. A record stream can return a `Generator`. Consume it before disposing of the request context.
+
+```php
+use SDKRuntime\ApiException;
+use SDKRuntime\Models\ValidationException;
+
+try {
+    $created = UsersApi::post($body);
+} catch (ValidationException $error) {
+    // Invalid outgoing data. No request was sent.
+    throw $error;
+} catch (ApiException $error) {
+    $status = $error->response->getStatusCode();
+    $problem = $error->error;
+    // Inspect the declared error DTO when present.
+    throw $error;
 }
 ```
 
-Composer installs the runtime for HTTP and shared client behavior, and typed-array for collections. The application installs the SDK. The build process uses `sdk-generator` to produce it. SDKs produced with the published 3.0.0 generator in separate-input mode use runtime `^2.1`.
+If a method declares `onResponse:`, pass a closure accepting `Psr\Http\Message\ResponseInterface`. It sees the final response before decoding, including error statuses. Read headers without consuming a non-seekable body. The method's PHPDoc points to generated header classes with `fromResponse()` where available.
 
-For an unpublished local checkout, configure Composer path repositories before installing the generator or the generated package. Run this from the checkout, using the dependency worktrees you want to test:
-
-~~~sh
-SDK_RUNTIME_PATH=/abs/path/sdk-runtime SDK_RUNTIME_ALIAS=3.0.0 \
-  TYPED_ARRAY_PATH=/abs/path/typed-array TYPED_ARRAY_ALIAS=1.5.0 \
-  bash ci/use-runtime.sh .
-composer update
-~~~
-
-For the generated package, call the same script from the generator checkout with `build/accounts-sdk` as its argument and run Composer in that directory. Use the published dependencies for distribution.
-
-## 3. Use typed endpoint methods with no HTTP setup
-
-~~~php
-require '/path/to/build/accounts-sdk/vendor/autoload.php';
-
-$config = new \Example\AccountsSdk\Configuration();
-$config->baseUrl = 'https://api.example.test/v1';
-$client = \Example\AccountsSdk\Client::connect($config);
-$user = $client->resource(\Example\AccountsSdk\Resources\Users::class)->getById(88); // Example contract's GET /users/{id}
-echo $user->name;                 // Native PHP string property
-
-$new = new \Example\AccountsSdk\DTOs\NewUser();
-$new->name = 'Grace';
-$new->validateForRequest();
-$created = $client->resource(\Example\AccountsSdk\Resources\Users::class)->post($new); // Example contract's POST /users
-~~~
-
-This example specification is **synthetic**. Replace the host with a real API compatible with the specification before performing live requests. In offline CI, a mock Guzzle handler is used instead of real HTTP.
-
-## 4. Advanced: PSR-18 client and headers
-
-~~~php
-$config = new \Example\AccountsSdk\Configuration();
-$config->baseUrl = 'https://api.example.test/v1';
-$config->httpClient = $yourPsr18Client; // e.g. Guzzle with a configured HandlerStack
-$config->securityCredentials = new \SDKGenerator\Runtime\Security\SecurityCredentials([
-    'bearerAuth' => $token,
-]);
-$client = \Example\AccountsSdk\Client::connect($config);
-~~~
-
-The credential keys are security scheme names from the OpenAPI document. API keys use the same string form. HTTP Basic uses `new \SDKGenerator\Runtime\Security\BasicAuthCredentials($username, $password)`. The generated client applies credentials only to secured operations and honors OpenAPI's AND/OR requirements. A missing complete credential alternative fails before transport. Query API keys become part of the URL.
-
-API operations are instance methods grouped by route. Every client has independent connection state. `resource(Type::class)` explicitly shares a client's transport, credentials and middleware; DTOs remain ordinary instances.
-
-Instance route classes are under `Resources`, mirror the route hierarchy, and extend `Client` to reuse request construction and the shared transport. HTTP errors identify the method and route (for example, `GET /users/{id}`), not an arbitrary OpenAPI `operationId`. Named schemas keep their hierarchy under `DTOs` and are reused for requests and responses. Inline JSON bodies use `DTOs/<route>/<Verb>.php`, inline form bodies use `Bodies/Form/<route>/<Verb>.php`, and inline responses use `Responses`. See [the full location table and optional query/header arguments](SEPARATE_INPUTS.md). Enums and typed collections are nested in folders derived from their owning schema. Schema identifiers flattened with `__` become folders under the documented [naming policy](SDK_DESIGN.md). Provider prefixes and numbered variants remain distinct; referenced schemas keep their identity even when used by one field. Simple unions with `null` map to PHP nullable types.
-
-For `oauth2` and `openIdConnect`, pass a token string or a provider such as `OAuth2ClientCredentials` or `OAuth2AuthorizationCode` under the scheme name in `SecurityCredentials`. Configure the provider's endpoints and scopes. The runtime sends the bearer token and can renew and replay once after a 401. Call `validateForRequest()` on a DTO for a complete check of its supported rules and modified nested values before shipping it. [Supported scope](SUPPORTED_SCOPE.md)
-
-## Verify without local PHP
-
-Open [Downloadable SDK previews](https://github.com/sdk-generator/sdk-generator/actions/workflows/sdk-preview.yml) for the real GitHub Actions steps and downloadable source-only ZIP artifacts of Accounts and Catalog. See [TRY_WITHOUT_LOCAL_PHP.md](TRY_WITHOUT_LOCAL_PHP.md).
+See [the executable example](../ci/accounts.php) and [the operation tests](../tests/CompiledOperationsTest.php).

@@ -1,13 +1,15 @@
 # HTTP Archives (HAR)
 
-The generator also reads an **HTTP Archive** (HAR 1.2): what the browser's developer tools save with *Save all as HAR* (Chrome, Firefox, Safari, Edge), and what proxies (mitmproxy, Charles, Fiddler) and test tools (Playwright's `recordHar`) record. It is the way to get an SDK for an API that publishes no specification: use the application that calls it, save the traffic, generate.
+Generate a PHP SDK from recorded HTTP traffic when an API has no published specification. Capture representative calls in the browser or a test session, review the export, and pass the HAR 1.2 file to SDK Generator 5.
 
-```bash
-php bin/generate-sdk.php capture.har build/my-sdk 'Acme\MySdk' acme/my-sdk
-php bin/generate-sdk.php --inspect capture.har
+```sh
+php bin/generate-sdk.php --inspect tests/fixtures/library.har
+php bin/generate-sdk.php --strict tests/fixtures/library.har build/books 'Example\Books' example/books
 ```
 
-The file is recognised by its `log.entries`. It is read as the Postman collection the calls make (`SDKGenerator\Generator\Parsing\HarArchive::toPostman()`), and that collection as the OpenAPI document it describes, so everything in [Postman collections](POSTMAN.md) applies: schemas inferred from the bodies, no property required, objects with the same shape shared as one model. Each guess is printed as a `har_inference` warning (and listed by `--inspect`). A warning does not make `--strict` refuse the archive.
+`HarArchive::toPostman()` reads `log.entries` and builds a collection in memory. The [Postman reader](POSTMAN.md) then infers the contract. Review the `har_inference` warnings in the [inspection report](CONTRACT_INSPECTION.md) for discarded requests and assumptions about the data. These warnings alone allow strict generation.
+
+The fixture above generates `Example\Books\Api\BooksApi::getByBookId(3)`. Connect the SDK to your own server with `SDKRuntime\Connector`, set `http_errors: true` and configure the `bearerAuth` scheme. The returned `DTO\BookEnvelope` exposes the book as `$envelope->data`.
 
 ## What is read
 
@@ -20,20 +22,20 @@ The file is recognised by its `log.entries`. It is read as the Postman collectio
 | A word that changes between calls whose path is otherwise the same (`/breed/hound/images`, `/breed/beagle/images`) | A path parameter named after the segment before it (`{breed}`), unless the words are also used elsewhere in a path (`/breed/hound/images` and `/breed/hound/list` are two resources). Once a place holds such values, another word there that is used nowhere else is one too, and a value right after a value is the one below it (`/breed/{breed}/{subBreed}/images`) |
 | A short number after a singular word that was also called on its own (`/image/random` and `/image/random/3`) | A `{count}` parameter |
 | A short number right after a version that every call has (TheMealDB's test key: `/api/json/v1/1`) | Part of the base path |
-| Every call of one method and path | One operation: its query keys are united (a key repeated in one call is a list), the first body is the request body, and every answer is one of its responses (merged per status code) |
+| Every call of one method and path | One operation combines query keys, takes the first available request body and merges responses by status. A repeated query key in one call becomes a list |
 | `Authorization: Bearer ...`, `Authorization: Basic ...` | Bearer or basic authentication |
 | `X-API-Key`, `API-Key`, `X-Auth-Token`, `Ocp-Apim-Subscription-Key` headers | An API key in that header |
-| Headers the client writes on its own (`Sec-*`, `Referer`, `Origin`, `User-Agent`, `Accept-*`, `Cookie`, caching and connection headers) | Not parameters. Cookies are mentioned in a warning: a session cookie belongs to the browser, not to the SDK |
+| Headers the client writes on its own (`Sec-*`, `Referer`, `Origin`, `User-Agent`, `Accept-*`, `Cookie`, caching and connection headers) | Omitted from the parameters. A warning identifies browser cookies |
 | Any other header | An optional string header parameter |
 | Request bodies: JSON, form, multipart (with files), XML or text | As in a Postman collection |
 | Response bodies (base64 ones decoded) | The schema of each response, inferred from every answer with that status |
 
-## Credentials stay out
+## Review the capture
 
-An archive holds real tokens, cookies and personal data. The conversion reads a value only for its **type** (`42` is an integer) or its **kind** (`Bearer` is a bearer token); no value is written into the SDK. The archive itself still holds them: do not commit it, and prefer the browser's *sanitized* export when there is one.
+A HAR can contain tokens, cookies and personal data. Prefer a sanitized export and keep it outside version control. The reader infers authentication schemes and parameter types. Your application supplies the credentials. Review the base URL and every literal route segment before sharing an SDK, especially when an API embeds a key in its URL.
 
 ## Limits
 
-- Only what was called is known: an endpoint, a parameter or a field the session did not use is not in the SDK. Use every screen of the application before saving, and generate again from a richer capture.
+- Coverage is limited to observed calls, parameters and fields. Include representative error cases and optional parameters in the capture.
 - An identifier that looks like a word (`/users/ana`) is a parameter only when the archive shows another one in its place (`/users/luis`); a single such call stays part of the path.
 - WebSocket and server-sent event traffic is left out.

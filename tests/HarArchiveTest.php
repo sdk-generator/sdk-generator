@@ -4,18 +4,16 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler\Source;
 use SDKGenerator\Generator\Parsing\ForeignSpecification;
 use SDKGenerator\Generator\Parsing\HarArchive;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
-use SDKGenerator\Generator\Tests\Support\Cfg;
-use SDKGenerator\Runtime\Security\SecurityCredentials;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKRuntime\Connector;
 use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
+use SDKClient\Authentication\{Bearer, Security};
 
 /** The fixture is a capture Chromium recorded (Playwright `recordHar`) of a page calling a books API, plus a few entries added by hand. */
 final class HarArchiveTest extends TestCase
@@ -29,20 +27,6 @@ final class HarArchiveTest extends TestCase
         self::assertNotNull($converted);
         $converted['document'] = json_decode(json_encode($converted['document'], JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
         return $converted;
-    }
-
-    public static function setUpBeforeClass(): void
-    {
-        $converted = ForeignSpecification::convert((string) file_get_contents(self::HAR), self::HAR);
-        $files = (new PhpExecutableEmitter('Example\\HarLibrary', 'example/har-library'))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($converted['document'] ?? [], JSON_THROW_ON_ERROR), strict: true));
-        // Load each class when it is first needed, so parents come before the classes that use them.
-        spl_autoload_register(static function (string $class) use ($files): void {
-            $path = 'src/' . str_replace('\\', '/', substr($class, strlen('Example\\HarLibrary\\'))) . '.php';
-            if (str_starts_with($class, 'Example\\HarLibrary\\') && isset($files[$path])) {
-                eval(substr($files[$path], strlen('<?php')));
-            }
-        });
     }
 
     public function testRecognisesOnlyArchives(): void
@@ -111,24 +95,21 @@ final class HarArchiveTest extends TestCase
 
     public function testTheGeneratedSdkSendsAndReadsWhatTheCaptureShows(): void
     {
-        $http = new class implements ClientInterface {
-            /** @var list<RequestInterface> */
-            public array $calls = [];
-            public function sendRequest(RequestInterface $request): ResponseInterface
-            {
-                $this->calls[] = $request;
-                return new Response(200, ['Content-Type' => 'application/json'],
-                    '{"data": {"id": 3, "title": "Dune", "price": null, "author": {"id": 7, "name": "Herbert"}}}');
-            }
-        };
-        $client = \Example\HarLibrary\Client::connect(Cfg::make('https://books.example.com/api/v2', $http, [],
-            new SecurityCredentials(['bearerAuth' => 'secret-token'])));
-        $book = $client->resource(\Example\HarLibrary\Resources\Books::class)->getByBookId(3);
+        FixtureClient::load((new Source())->read(self::HAR, strict: true), 'Example\\HarLibrary');
+        $http = new FixtureClient(new Response(200, ['Content-Type' => 'application/json'],
+            '{"data": {"id": 3, "title": "Dune", "price": null, "author": {"id": 7, "name": "Herbert"}}}'));
+        \Example\HarLibrary\HarLibrarySDK::connect(new Connector(
+            'https://books.example.com/api/v2',
+            http_errors: true,
+            transport: $http,
+            security: new Security(['bearerAuth' => new Bearer('secret-token')]),
+        ));
+        $book = \Example\HarLibrary\Api\BooksApi::getByBookId(3);
 
-        self::assertInstanceOf(\Example\HarLibrary\DTOs\BookEnvelope::class, $book);
+        self::assertInstanceOf(\Example\HarLibrary\DTO\BookEnvelope::class, $book);
         self::assertSame('Herbert', $book->data->author->name);
         self::assertNull($book->data->price);
-        self::assertSame('https://books.example.com/api/v2/books/3', (string) $http->calls[0]->getUri());
-        self::assertSame('Bearer secret-token', $http->calls[0]->getHeaderLine('Authorization'));
+        self::assertSame('https://books.example.com/api/v2/books/3', (string) $http->requests[0]->getUri());
+        self::assertSame('Bearer secret-token', $http->requests[0]->getHeaderLine('Authorization'));
     }
 }

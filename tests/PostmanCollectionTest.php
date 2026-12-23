@@ -3,16 +3,14 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Tests;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler\Source;
 use SDKGenerator\Generator\Parsing\PostmanCollection;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
-use SDKGenerator\Generator\Tests\Support\Cfg;
-use SDKGenerator\Runtime\Security\SecurityCredentials;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKRuntime\Connector;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
+use SDKClient\Authentication\{Bearer, Security};
 
 final class PostmanCollectionTest extends TestCase
 {
@@ -27,28 +25,6 @@ final class PostmanCollectionTest extends TestCase
     {
         $document = (new PostmanCollection())->toOpenApi($collection ?? self::collection());
         return json_decode(json_encode($document, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-    }
-
-    /** @return array<string, string> */
-    private static function files(): array
-    {
-        $source = json_encode((new PostmanCollection())->toOpenApi(self::collection()), JSON_THROW_ON_ERROR);
-        return (new PhpExecutableEmitter('Example\\PostmanLibrary', 'example/postman-library'))
-            ->emit((new SpecificationNormalizer())->fromJson($source, strict: true));
-    }
-
-    public static function setUpBeforeClass(): void
-    {
-        $files = self::files();
-        foreach (['src/Client.php', 'src/Configuration.php', 'src/LibraryAPISDK.php'] as $path) {
-            eval(substr($files[$path], strlen('<?php')));
-            unset($files[$path]);
-        }
-        foreach ($files as $path => $source) {
-            if (str_ends_with($path, '.php')) {
-                eval(substr($source, strlen('<?php')));
-            }
-        }
     }
 
     public function testRecognisesOnlyPostmanCollections(): void
@@ -173,24 +149,21 @@ final class PostmanCollectionTest extends TestCase
 
     public function testTheGeneratedSdkSendsAndReadsWhatTheCollectionShows(): void
     {
-        $http = new class implements ClientInterface {
-            /** @var list<RequestInterface> */
-            public array $calls = [];
-            public function sendRequest(RequestInterface $request): ResponseInterface
-            {
-                $this->calls[] = $request;
-                return new Response(200, ['Content-Type' => 'application/json'],
-                    '{"id": 1, "title": "Dune", "price": 9.5, "isbn": null, "author": {"id": 7, "name": "Frank Herbert"}, "tags": ["novel"]}');
-            }
-        };
-        $client = \Example\PostmanLibrary\Client::connect(Cfg::make('https://library.example.com/v2', $http, [],
-            new SecurityCredentials(['bearerAuth' => 'secret-token'])));
-        $book = $client->resource(\Example\PostmanLibrary\Resources\Books::class)->getByBookId(1);
+        FixtureClient::load((new Source())->read(__DIR__ . '/fixtures/library-postman21.json', strict: true), 'Example\\PostmanLibrary');
+        $http = new FixtureClient(new Response(200, ['Content-Type' => 'application/json'],
+            '{"id": 1, "title": "Dune", "price": 9.5, "isbn": null, "author": {"id": 7, "name": "Frank Herbert"}, "tags": ["novel"]}'));
+        \Example\PostmanLibrary\PostmanLibrarySDK::connect(new Connector(
+            'https://library.example.com/v2',
+            http_errors: true,
+            transport: $http,
+            security: new Security(['bearerAuth' => new Bearer('secret-token')]),
+        ));
+        $book = \Example\PostmanLibrary\Api\BooksApi::getByBookId(1);
 
-        self::assertInstanceOf(\Example\PostmanLibrary\DTOs\Book::class, $book);
+        self::assertInstanceOf(\Example\PostmanLibrary\DTO\Book::class, $book);
         self::assertSame('Frank Herbert', $book->author->name);
         self::assertNull($book->isbn);
-        self::assertSame('https://library.example.com/v2/books/1', (string) $http->calls[0]->getUri());
-        self::assertSame('Bearer secret-token', $http->calls[0]->getHeaderLine('Authorization'));
+        self::assertSame('https://library.example.com/v2/books/1', (string) $http->requests[0]->getUri());
+        self::assertSame('Bearer secret-token', $http->requests[0]->getHeaderLine('Authorization'));
     }
 }

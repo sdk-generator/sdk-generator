@@ -3,17 +3,19 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Diagnostics;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
-use SDKGenerator\Generator\Generation\PhpModelNameResolver;
+use SDKGenerator\Generator\Compiler;
+use SDKGenerator\Generator\Compiler\Names;
+use SDKGenerator\Generator\Compiler\Source;
+use SDKGenerator\Generator\Generation\PhpOperationNameResolver;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 
 /** String inspection stays in memory; explicit file inspection reads a confined local graph. */
 final class DocumentInspector
 {
-    public function inspectFile(string $file, ?string $referenceRoot = null): array
+    public function inspectFile(string $file, ?string $referenceRoot = null, ?string $server = null, bool $validateFormats = false): array
     {
         try {
-            return $this->inspectBundle((new \SDKGenerator\Generator\Parsing\LocalFileBundler())->bundle($file, $referenceRoot));
+            return $this->inspectBundle((new \SDKGenerator\Generator\Parsing\LocalFileBundler())->bundle($file, $referenceRoot), $server, $validateFormats);
         } catch (\SDKGenerator\Generator\Parsing\FileReferenceException $exception) {
             return [
                 'source' => realpath($file) ?: $file,
@@ -24,10 +26,10 @@ final class DocumentInspector
         }
     }
 
-    public function inspectBundle(\SDKGenerator\Generator\Parsing\DocumentBundle $bundle): array
+    public function inspectBundle(\SDKGenerator\Generator\Parsing\DocumentBundle $bundle, ?string $server = null, bool $validateFormats = false): array
     {
         $json = json_encode($bundle->document, JSON_THROW_ON_ERROR);
-        $report = $this->inspect($json, sourceName: $bundle->source);
+        $report = $this->inspect($json, sourceName: $bundle->source, server: $server, validateFormats: $validateFormats);
         $report['sourceSha256'] = $bundle->sourceSha256;
         $report['bundleSha256'] = hash('sha256', $json);
         $report['sources'] = $bundle->sources;
@@ -35,50 +37,59 @@ final class DocumentInspector
         return $report;
     }
 
-    public function inspect(string $source, string $format = 'json', string $sourceName = '<input>'): array
+    /** @param array<string,mixed>|null $environment */
+    public function inspect(
+        string $source,
+        ?string $format = 'json',
+        string $sourceName = '<input>',
+        ?string $path = null,
+        ?array $environment = null,
+        ?string $server = null,
+        bool $validateFormats = false,
+    ): array
     {
         $diagnostics = [];
         $normalized = false;
         $generated = false;
         try {
-            $document = match ($format) {
-                'json' => \SDKGenerator\Generator\Parsing\SpecificationData::json($source),
-                'yaml' => \SDKGenerator\Generator\Parsing\SpecificationData::yaml($source),
-                default => throw new \InvalidArgumentException("Unsupported input format: $format"),
-            };
-            if (!is_array($document) || array_is_list($document)) {
-                throw new \InvalidArgumentException('API specification must be an object.');
-            }
+            $reader = new Source();
+            $document = $reader->decode($source, $path, $environment, $format);
             $diagnostics = (new ContractAuditor())->audit(\SDKGenerator\Generator\Parsing\MediaRanges::resolve(\SDKGenerator\Generator\Parsing\EnumUnions::collapse($document)), $sourceName);
-            $normalizer = new SpecificationNormalizer(repair: true);
-            $contract = $format === 'yaml' ? $normalizer->fromYaml($source) : $normalizer->fromJson($source);
+            foreach ($reader->notes as $note) {
+                $diagnostics[] = new Diagnostic($reader->conversionCode, 'warning', '', $note, $sourceName);
+            }
+            $normalizer = new SpecificationNormalizer(validateFormats: $validateFormats, origin: $server, repair: true);
+            $contract = $normalizer->fromDocument($document);
             $normalized = true;
+            foreach ($normalizer->warnings as $warning) {
+                $diagnostics[] = new Diagnostic('media_choice', 'warning', '', $warning, $sourceName);
+            }
             // A defect the generator repaired so the SDK can be built is an error for `--strict`, and the report says what it did.
             foreach ($normalizer->repairs() as $repair) {
                 $diagnostics[] = new Diagnostic('repaired_defect', 'error', '', "{$repair['where']}: {$repair['message']}", $sourceName);
             }
-            $emitter = new PhpExecutableEmitter('Inspection\\Probe', 'example/inspection-probe');
-            $files = $emitter->emit($contract);
-            foreach ($emitter->repairs() as $repair) {
-                $diagnostics[] = new Diagnostic('repaired_defect', 'error', '', "{$repair['where']}: {$repair['message']}", $sourceName);
-            }
-            $generated = true;
-            // A schema whose name PHP reserves is generated under another class name: never silently. An alias of a native
-            // type has no class at all, so there is nothing to report for it.
             $schemas = isset($document['swagger']) ? '/definitions' : '/components/schemas';
-            $names = new PhpModelNameResolver('Inspection\\Probe', $contract->models, [], ($contract->annotations['x-sdk-repair'] ?? false) === true);
-            foreach ($names->renames() as $schema => $rename) {
-                if (!isset($files[$names->path($schema)])) {
+            $reserved = [];
+            foreach ($contract->models as $model) {
+                if (PhpOperationNameResolver::isReserved($model->name)) {
+                    $reserved[Names::type($model->name)] = $model->name;
+                }
+            }
+            $compiler = new Compiler('Inspection\\Probe', 'example/inspection-probe');
+            foreach ($compiler->files($contract) as $path => $sourceCode) {
+                if (!$reserved || !str_starts_with($path, 'src/DTO/')) {
                     continue;
                 }
-                $diagnostics[] = new Diagnostic(
-                    'renamed_reserved_class',
-                    'warning',
-                    JsonPointer::append($schemas, $schema),
-                    "PHP has no class called {$rename['from']}: the class of the schema '$schema' is {$rename['to']}.",
-                    $sourceName,
-                );
+                $name = basename($path, '.php');
+                if (isset($reserved[$name])) {
+                    $schema = $reserved[$name];
+                    $diagnostics[] = new Diagnostic(
+                        'renamed_reserved_class', 'warning', JsonPointer::append($schemas, $schema),
+                        "The reserved PHP name '$schema' was emitted as $name.", $sourceName,
+                    );
+                }
             }
+            $generated = true;
         } catch (\Throwable $exception) {
             $diagnostics[] = new Diagnostic($normalized ? 'generation_failed' : 'normalization_failed', 'error', '', $exception->getMessage(), $sourceName);
         }

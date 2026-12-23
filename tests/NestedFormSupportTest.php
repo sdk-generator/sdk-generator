@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
-use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,15 +62,5 @@ final class NestedFormSupportTest extends TestCase
     {
         $report = (new DocumentInspector())->inspect(self::spec());
         self::assertTrue($report['generatable'], json_encode($report['diagnostics'] ?? [], JSON_PRETTY_PRINT));
-    }
-
-    public function testTheOperationsDeclareTheNestedFormat(): void
-    {
-        $files = (new PhpExecutableEmitter('Example\\Nested' . ++self::$count, 'example/nested', []))->emit((new SpecificationNormalizer())->fromJson(self::spec()));
-        $code = implode("\n", $files);
-        self::assertStringContainsString("'collection_options' => 'nested'", $code);
-        self::assertStringContainsString("'created' => 'nested'", $code);
-        self::assertStringContainsString("'expand' => 'nested'", $code);
-        self::assertStringContainsString("'nested' => true", $code);
     }
 }

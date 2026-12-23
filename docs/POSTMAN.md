@@ -1,17 +1,34 @@
 # Postman collections
 
-The generator also reads a **Postman collection** (Collection v2.1, and v2.0, which differs only in how authentication is written). Pass the exported file where an OpenAPI document would go:
+SDK Generator 5 reads Postman Collection v2.1 and v2.0. Export the collection with representative saved responses. Review the [inspection report](CONTRACT_INSPECTION.md) before generating the Composer package.
 
-```bash
-php bin/generate-sdk.php My\ API.postman_collection.json build/my-sdk 'Acme\MySdk' acme/my-sdk
-php bin/generate-sdk.php --inspect My\ API.postman_collection.json
+```sh
+php bin/generate-sdk.php --inspect tests/fixtures/library-postman21.json
+php bin/generate-sdk.php --strict tests/fixtures/library-postman21.json build/library 'Example\Library' example/library
 ```
 
-The file is recognised by its `info.schema` (`https://schema.getpostman.com/json/collection/v2.1.0/collection.json`). It is read as the OpenAPI 3.1 document it describes (`SDKGenerator\Generator\Parsing\PostmanCollection::toOpenApi()`), and from there the generator works exactly as with any contract: the same audit, repairs, `--strict`, `--skip-unsupported` and emitted SDK.
+The reader identifies `info.schema` and uses `PostmanCollection::toOpenApi()` to infer an OpenAPI 3.1 document. Inference depends on the examples. Review `postman_inference` warnings for assumptions, ignored scripts and missing responses. These warnings alone allow strict generation.
 
-## A collection is examples, not a contract
+## Use the generated package
 
-A collection says what a request looked like once, not what the API accepts. What the conversion infers is listed here, and each case where it had to guess or leave something out is printed as a `postman_inference` warning (and listed by `--inspect`). A warning does not make `--strict` refuse the collection.
+Install the package in your application and provide the credentials when connecting. The library fixture declares `bearerAuth` and a book endpoint. Replace the example host with your API server.
+
+```php
+use Example\Library\Api\BooksApi;
+use Example\Library\LibrarySDK;
+use SDKClient\Authentication\{Bearer, Security};
+use SDKRuntime\Connector;
+
+LibrarySDK::connect(new Connector(
+    'https://library.example.com/v2',
+    http_errors: true,
+    security: new Security(['bearerAuth' => new Bearer($token)]),
+));
+$book = BooksApi::getByBookId(1);
+echo $book->author->name;
+```
+
+## What the reader infers
 
 | In the collection | In the SDK |
 | --- | --- |
@@ -33,7 +50,7 @@ A collection says what a request looked like once, not what the API accepts. Wha
 | Two requests with the same method and path (Rick and Morty's "All characters" and "Filter characters") | One operation: the second adds its query parameters, and its answers are more examples of the first's (warning) |
 | A number after a word, where the collection also asks for a list of them (`/character/2` and `/character/1,183`) | A path parameter `{characterId}`, a list of integers; the answer is one item or a list of them (`CharacterOrList`). Where no list is asked for (`/status/404`), the number stays in the path |
 | `*id*` (Mollie's mark for a value to fill in), and a pasted identifier with a type prefix after a word (`/payments/tr_8bVBhk2qs4`) | A path parameter: `{id}`, `{paymentId}` |
-| A script's extension (`/search.php`) | Left out of class names: `Search` |
+| A script's extension (`/search.php`) | The generated class is `SearchApi` |
 
 ### Schemas from examples
 
@@ -42,13 +59,14 @@ A collection says what a request looked like once, not what the API accepts. Wha
 
 ### Environments
 
-A collection often leaves `{{baseUrl}}` or `{{apiKey}}` to an environment. Pass the exported environment (or globals) file and its enabled values fill and override the collection's variables, as when Postman runs the collection with it:
+A collection often leaves `{{baseUrl}}` or `{{apiKey}}` to an environment. Supply the exported environment or globals file to override the collection variables with enabled values.
 
 ```bash
-php bin/generate-sdk.php --postman-environment=Production.postman_environment.json My\ API.postman_collection.json build/my-sdk acme/my-sdk
+php bin/generate-sdk.php --postman-environment=Production.postman_environment.json \
+  'My API.postman_collection.json' build/my-sdk 'Acme\MySdk' acme/my-sdk
 ```
 
-A variable the environment leaves empty keeps the collection's value. Only the server URL and the token URL of OAuth2 are read from variables; no value of a variable (a key, a token) is written into the SDK.
+A variable the environment leaves empty keeps the collection's value. Supply API keys and tokens when connecting. Review resolved server URLs, token URLs and literal path segments before sharing the generated package.
 
 ### Envelopes
 

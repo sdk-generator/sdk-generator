@@ -8,6 +8,7 @@ use SDKGenerator\Generator\Parsing\LocalObjectResolver;
 use SDKGenerator\Generator\Parsing\OAuthSchemeRules;
 use SDKGenerator\Generator\Parsing\LocalReferenceException;
 use SDKGenerator\Generator\Parsing\ResponseHeaderSupport;
+use SDKGenerator\Generator\Parsing\{BinaryResponseSupport, FormSupport, RawMediaSupport, StreamingSupport};
 
 /** Audit HTTP-affecting options which the current executable pipeline would ignore. */
 final class ContractAuditor
@@ -155,12 +156,12 @@ final class ContractAuditor
                     // The parameter audit below retains the exact usage/declaration diagnostic.
                 }
             }
-            $hasForm = array_filter($effective, static fn ($field): bool => ($field['in'] ?? null) === 'formData') !== [];
-            $hasBody = array_filter($effective, static fn ($field): bool => ($field['in'] ?? null) === 'body') !== [];
-            $formMedia = \SDKGenerator\Generator\Parsing\FormSupport::swaggerMedia(
+            $hasForm = array_any($effective, static fn ($field): bool => $field['in'] === 'formData');
+            $body = array_find($effective, static fn ($field): bool => $field['in'] === 'body');
+            $formMedia = FormSupport::swaggerMedia(
                 array_key_exists('consumes', $operation) ? $operation['consumes'] : (array_key_exists('consumes', $document) ? $document['consumes'] : false), $effective);
             if ($hasForm) {
-                if ($hasBody) {
+                if ($body !== null) {
                     $this->add('swagger_form_body_conflict', "$where/parameters", 'Swagger body and formData parameters cannot coexist.', $id);
                 }
                 if ($formMedia === null) {
@@ -168,11 +169,10 @@ final class ContractAuditor
                         'Swagger formData requires one application/x-www-form-urlencoded or multipart/form-data representation; media negotiation remains unsupported.', $id);
                 }
             }
-            if (!$hasForm && $hasBody) {
+            if (!$hasForm && $body !== null) {
                 $mediaTypes = $operation['consumes'] ?? $document['consumes'] ?? ['application/json'];
                 if (is_array($mediaTypes)) {
-                    $bodyFields = array_values(array_filter($effective, static fn ($field): bool => ($field['in'] ?? null) === 'body'));
-                    $declared = array_fill_keys(array_filter($mediaTypes, 'is_string'), ['schema' => $bodyFields[0]['schema'] ?? null]);
+                    $declared = array_fill_keys(array_filter($mediaTypes, 'is_string'), ['schema' => $body['schema'] ?? null]);
                     $this->selectedMedia($declared, isset($operation['consumes']) ? "$where/consumes" : '/consumes', $id, true);
                 }
             }
@@ -224,7 +224,7 @@ final class ContractAuditor
                         if (!is_array($mediaTypes)) {
                             return;
                         }
-                        $schema = \SDKGenerator\Generator\Parsing\BinaryResponseSupport::swaggerSchema($value['schema'], $mediaTypes)
+                        $schema = BinaryResponseSupport::swaggerSchema($value['schema'], $mediaTypes)
                             ?? $value['schema'];
                         $content = [];
                         foreach ($mediaTypes as $media) {
@@ -329,7 +329,7 @@ final class ContractAuditor
         } catch (LocalReferenceException) {
             return; // header() already reported the broken reference
         }
-        if (is_array($resolved) && ResponseHeaderSupport::spec($resolved) === null) {
+        if (ResponseHeaderSupport::spec($resolved) === null) {
             $this->add('response_headers', $pointer, 'This response header cannot be typed by the runtime (only scalar and comma-separated scalar-list schemas can be); it stays readable as raw text.', $operation);
         }
     }
@@ -636,7 +636,7 @@ final class ContractAuditor
     {
         if (($this->document['swagger'] ?? null) !== '2.0') { $this->examples($parameter['examples'] ?? [], "$at/examples", $operation); }
         $formField = ($this->document['swagger'] ?? null) === '2.0' && ($parameter['in'] ?? null) === 'formData';
-        $swaggerForm = $formField && \SDKGenerator\Generator\Parsing\FormSupport::swaggerField($parameter, $formMedia);
+        $swaggerForm = $formField && FormSupport::swaggerField($parameter, $formMedia);
         if ($formField && !$swaggerForm) {
             $this->add('swagger_form_field', "$at/type", 'Only scalar formData fields and primitive lists matching consumes are executable; files require multipart and multipart lists require explicit multi.', $operation);
         }
@@ -715,16 +715,21 @@ final class ContractAuditor
             if (!is_array($definition)) {
                 continue;
             }
-            $form = $request && in_array($media, [\SDKGenerator\Generator\Parsing\FormSupport::MEDIA, \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART], true)
-                && \SDKGenerator\Generator\Parsing\FormSupport::rawSupported($definition, $this->document, $media === \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART);
-            $this->keys($definition, ['schema', 'encoding'], $at, $operation);
+            $form = $request && in_array($media, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
+                && FormSupport::rawSupported($definition, $this->document, $media === FormSupport::MULTIPART);
+            $stream = $response && StreamingSupport::encoding((string) $media) !== null;
+            $this->keys($definition, $stream ? ['schema', 'itemSchema', 'encoding'] : ['schema', 'encoding'], $at, $operation);
+            if ($stream && isset($definition['itemSchema'])) {
+                $this->schema($definition['itemSchema'], "$at/itemSchema", $operation);
+            }
             $this->examples($definition['examples'] ?? [], "$at/examples", $operation);
             if (array_key_exists('schema', $definition)) {
                 $this->schema($definition['schema'], "$at/schema", $operation);
             }
-            $binary = $response && \SDKGenerator\Generator\Parsing\BinaryResponseSupport::selected([$media => $definition], $this->document);
-            $raw = ($request || $response) && \SDKGenerator\Generator\Parsing\RawMediaSupport::supported($definition, $media, $this->document, $request);
-            if (!$form && !$binary && !$raw && !($parameter && strtolower($media) === 'text/plain') && !preg_match('~^application/(?:[a-z0-9!#$&^_.+\-]+\+)?json(?:\s*;|$)~i', $media)) {
+            $binary = $response && BinaryResponseSupport::selected([$media => $definition], $this->document);
+            $raw = ($request || $response) && RawMediaSupport::supported($definition, $media, $this->document, $request);
+            $structured = ($request || $response) && RawMediaSupport::structured((string) $media);
+            if (!$stream && !$structured && !$form && !$binary && !$raw && !($parameter && strtolower($media) === 'text/plain') && !preg_match('~^application/(?:[a-z0-9!#$&^_.+\-]+\+)?json(?:\s*;|$)~i', $media)) {
                 $this->add('media_type', $at, 'This representation is preserved but has no supported serializer in this position.', $operation, 'warning');
             }
             if (!empty($definition['encoding']) && !$form) {
@@ -746,26 +751,25 @@ final class ContractAuditor
         if (!is_array($content) || $content === []) {
             return;
         }
-        if (\SDKGenerator\Generator\Parsing\RawMediaSupport::selected($content, $this->document, $request) !== null) { return; }
-        if (!$request && \SDKGenerator\Generator\Parsing\BinaryResponseSupport::selected($content, $this->document)) {
+        if (RawMediaSupport::selected($content, $this->document, $request) !== null) { return; }
+        if (!$request && BinaryResponseSupport::selected($content, $this->document)) {
             return;
         }
-        $hasJson = $request && count(array_filter(array_keys($content), static fn ($media): bool => is_string($media)
-            && preg_match('~^application/(?:[a-z0-9!#$&^_.+\-]+\+)?json(?:\s*;|$)~i', $media) === 1)) > 0;
-        foreach (array_keys($content) as $media) {
-            if (is_string($media) && \SDKGenerator\Generator\Parsing\RawMediaSupport::json($media)) {
+        foreach ($content as $media => $definition) {
+            if (!is_string($media) || !is_array($definition)) {
+                continue;
+            }
+            if (RawMediaSupport::json($media) || RawMediaSupport::structured($media)
+                || (!$request && StreamingSupport::encoding($media) !== null)) {
                 return;
             }
-            $formMedia = isset($content[\SDKGenerator\Generator\Parsing\FormSupport::MEDIA]['schema'])
-                ? \SDKGenerator\Generator\Parsing\FormSupport::MEDIA : \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART;
-            if ($request && !$hasJson && $media === $formMedia
-                && is_array($content[$media]) && \SDKGenerator\Generator\Parsing\FormSupport::rawSupported($content[$media], $this->document, $media === \SDKGenerator\Generator\Parsing\FormSupport::MULTIPART)) {
+            if ($request && in_array($media, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
+                && FormSupport::rawSupported($definition, $this->document, $media === FormSupport::MULTIPART)) {
                 return;
             }
         }
-        $header = $request ? 'Content-Type' : 'Accept';
         $this->add($request ? 'request_media_type' : 'response_media_type', $pointer,
-            ($request ? "No declared request representation matches a supported selected Content-Type serializer." : "No declared success representation matches a supported selected $header codec (application/json or bounded application/octet-stream)."), $operation);
+            'No declared representation has a supported serializer.', $operation);
     }
 
     private function schema(mixed $schema, string $pointer, ?string $operation): void

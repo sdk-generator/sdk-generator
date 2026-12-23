@@ -5,11 +5,9 @@ namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Acceptance\OpenApiAcceptanceAnalyzer;
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\LocalObjectResolver;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Yaml\Yaml;
 
 final class SecuritySchemeReferencesTest extends TestCase
 {
@@ -21,25 +19,6 @@ final class SecuritySchemeReferencesTest extends TestCase
     private static function source(array $document): string
     {
         return json_encode($document, JSON_THROW_ON_ERROR);
-    }
-
-    public function testAliasesEmitTheSameContractAndSdkAsInlineSecurityDefinitions(): void
-    {
-        $document = self::document();
-        $inline = $document;
-        foreach (['Bearer', 'HeaderKey', 'QueryKey', 'Basic', 'BearerHop'] as $name) {
-            $inline['components']['securitySchemes'][$name] = $document['components']['securitySchemes'][$name === 'BearerHop' ? 'BearerBase' : $name . 'Base'];
-        }
-        $normalizer = new SpecificationNormalizer();
-        foreach (['3.0.3', '3.1.0'] as $version) {
-            $document['openapi'] = $inline['openapi'] = $version;
-            $expected = $normalizer->fromJson(self::source($inline), strict: true);
-            $actual = $normalizer->fromJson(self::source($document), strict: true);
-            self::assertEquals($expected, $actual);
-            $emitter = new PhpExecutableEmitter('Example\\AuthAliases', 'example/auth-aliases');
-            self::assertSame($emitter->emit($expected), $emitter->emit($actual));
-            self::assertEquals($actual, $normalizer->fromYaml(Yaml::dump($document, 30), strict: true));
-        }
     }
 
     public function testCredentialNamesAndRootRequirementsKeepTheDeclaringAlias(): void

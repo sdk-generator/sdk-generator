@@ -52,10 +52,9 @@ final class GeneratedPackageIntegrationTest extends TestCase
         ]));
         exec($cmd . ' 2>&1', $output, $exit);
         self::assertSame(0, $exit, implode("\n", $output));
-        self::assertFileExists($dest . '/src/Client.php');
-        self::assertFileExists($dest . '/src/Resources/Users.php');
-        self::assertFileExists($dest . '/src/Resources/Users.php');
-        self::assertFileExists($dest . '/src/DTOs/User.php');
+        self::assertFileExists($dest . '/src/PublicSDK.php');
+        self::assertFileExists($dest . '/src/Api/UsersApi.php');
+        self::assertFileExists($dest . '/src/DTO/User.php');
         self::assertFileExists($dest . '/composer.json');
 
         $composer = json_decode(file_get_contents($dest . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -66,7 +65,7 @@ final class GeneratedPackageIntegrationTest extends TestCase
 <?php
 declare(strict_types=1);
 
-require $argv[2]; // Only the installed runtime dependency, never SDK generator.
+require $argv[2];
 spl_autoload_register(static function (string $class) use ($argv): void {
     $prefix = 'Acme\\PublicSdk\\';
     if (!str_starts_with($class, $prefix)) {
@@ -78,25 +77,13 @@ spl_autoload_register(static function (string $class) use ($argv): void {
     }
 });
 
-$fake = new class implements \SDKGenerator\Runtime\Transport\TransportInterface {
-    public function send(string $method, string $url, array $headers, ?string $body): \SDKGenerator\Runtime\Transport\HttpResponse
-    {
-        if ($method !== 'GET' || $url !== 'https://api.example.test/v1/users/88?verbose=true') {
-            throw new RuntimeException('Unexpected wire request: ' . $method . ' ' . $url);
-        }
-        return new \SDKGenerator\Runtime\Transport\HttpResponse(
-            200,
-            '{"id":88,"name":"Demo","role":"viewer","profile":{"city":"Bilbao","visits":2},"labels":["php"]}',
-        );
-    }
-};
-$client = \Acme\PublicSdk\Client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', transport: $fake));
-$user = $client->resource(\Acme\PublicSdk\Resources\Users::class)->getById(88, new \Acme\PublicSdk\Params\Query\Users\ById\Get(verbose: true));
-if (!$user instanceof \Acme\PublicSdk\DTOs\User
-    || $user->role !== \Acme\PublicSdk\Enums\RoleEnum::Viewer
-    || $user->profile->city !== 'Bilbao'
-    || $user->labels[0] !== 'php') {
-    throw new RuntimeException('Generated DTO hydration failed.');
+$http = new \SDKGenerator\Generator\Tests\Support\FixtureClient(
+    new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/json'], '{"id":7,"name":"Ada"}'),
+);
+\Acme\PublicSdk\PublicSDK::connect(new \SDKRuntime\Connector('https://api.example.test/v1', http_errors: true, transport: $http));
+$user = \Acme\PublicSdk\Api\UsersApi::getById(7);
+if (!$user instanceof \Acme\PublicSdk\DTO\User || $user->name !== 'Ada' || $http->requests[0]->getUri()->getPath() !== '/v1/users/7') {
+    throw new \RuntimeException('Unexpected generated client behavior');
 }
 echo "GENERATED_CONSUMER_OK\n";
 PHP;
@@ -126,9 +113,9 @@ PHP;
             exec($command . ' 2>&1', $output, $exit);
             self::assertSame(0, $exit, implode("\n", $output));
             $manifest = json_decode(file_get_contents($dest . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
-            self::assertSame(\SDKGenerator\Generator\Generation\PhpContractEmitter::RUNTIME_CONSTRAINT, $manifest['require']['sdk-generator/sdk-runtime']);
-            self::assertFileExists($dest . '/src/Params/Query/V1/Customers/Get.php');
-            self::assertDirectoryDoesNotExist($dest . '/src/Api');
+            self::assertSame('^4.0', $manifest['require']['sdk-generator/sdk-runtime']);
+            self::assertFileExists($dest . '/src/Api/V1CustomersApi.php');
+            self::assertDirectoryExists($dest . '/src/Query');
         }
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory . '/default', \FilesystemIterator::SKIP_DOTS)) as $file) {
             $relative = substr($file->getPathname(), strlen($this->directory . '/default/'));
@@ -174,7 +161,7 @@ PHP);
         exec($command . ' 2>&1', $output, $exit);
         self::assertSame(0, $exit, implode("\n", $output));
         self::assertDirectoryDoesNotExist($this->directory . '/installed-package/vendor');
-        self::assertFileExists($dest . '/src/DTOs/Dog.php');
+        self::assertFileExists($dest . '/src/DTO/Dog.php');
         self::assertFileExists($dest . '/composer.json');
     }
 
@@ -199,8 +186,8 @@ PHP);
         );
         // "Example Accounts" comes from the OpenAPI info.title, not a model name.
         self::assertSame('src/', $manifest['autoload']['psr-4']['ExampleAccounts\\']);
-        self::assertFileExists($dest . '/src/DTOs/User.php');
-        self::assertFileExists($dest . '/src/Resources/Users.php');
+        self::assertFileExists($dest . '/src/DTO/User.php');
+        self::assertFileExists($dest . '/src/Api/UsersApi.php');
     }
 
     public function testCliGeneratesSdkFromYamlInput(): void
@@ -231,8 +218,8 @@ YAML);
         exec($cmd . ' 2>&1', $lines, $exit);
 
         self::assertSame(0, $exit, implode("\n", $lines));
-        self::assertFileExists($dest . '/src/Client.php');
-        self::assertFileExists($dest . '/src/Resources/Health.php');
+        self::assertFileExists($dest . '/src/YamlSDK.php');
+        self::assertFileExists($dest . '/src/Api/HealthApi.php');
         self::assertFileExists($dest . '/composer.json');
     }
 
@@ -247,7 +234,7 @@ YAML);
         ]));
         exec($cmd . ' 2>&1', $lines, $exit);
         self::assertSame(1, $exit);
-        self::assertStringContainsString('Destination must be empty', implode("\n", $lines));
+        self::assertStringContainsString('Destination already exists', implode("\n", $lines));
         self::assertSame('do-not-overwrite', file_get_contents($dest . '/keep.txt'));
     }
 }

@@ -13,6 +13,9 @@ final class PhpNameTransliterator
 {
     public static function latin(string $source): string
     {
+        if (!preg_match('/[^\x00-\x7F]/', $source)) {
+            return $source;
+        }
         if (!function_exists('transliterator_transliterate')) {
             throw new \LogicException('The sdk-generator requires ext-intl for Unicode transliteration.');
         }
@@ -53,7 +56,7 @@ final class PhpNameTransliterator
         $latin = self::latin($source);
         $candidate = preg_replace_callback(
             '/[^A-Za-z0-9_]+([A-Za-z0-9_]?)/',
-            static fn (array $match): string => strtoupper($match[1] ?? ''),
+            static fn (array $match): string => strtoupper($match[1]),
             $latin,
         );
         if (!is_string($candidate) || $candidate === '') {

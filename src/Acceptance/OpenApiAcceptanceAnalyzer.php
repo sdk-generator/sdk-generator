@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Acceptance;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Diagnostics\ContractAuditor;
 use SDKGenerator\Generator\Diagnostics\Diagnostic;
 use SDKGenerator\Generator\Diagnostics\JsonPointer;
@@ -102,7 +102,7 @@ final class OpenApiAcceptanceAnalyzer
                 ];
                 try {
                     $subset = $this->operationSubset($selectionDocument, $path, $method, $pathItem);
-                    $result = $this->attempt(json_encode($subset, JSON_THROW_ON_ERROR), 'json', $subset, $sourceName,
+                    $result = $this->attempt($subset, $sourceName,
                         [$pointer => $resolved['origins']] + $declarationOrigins);
                 } catch (Throwable $exception) {
                     $result = $this->failure('selection_failed', $exception);
@@ -111,7 +111,7 @@ final class OpenApiAcceptanceAnalyzer
             }
         }
 
-        $full = $this->attempt($source, $format, $document, $sourceName);
+        $full = $this->attempt($document, $sourceName);
         $counts = [
             'generated' => 0,
             'normalization_failed' => 0,
@@ -128,9 +128,9 @@ final class OpenApiAcceptanceAnalyzer
             'source' => $sourceName,
             'compatibility' => [
                 'status' => $full['status'] === 'normalization_failed' ? 'unsupported'
-                    : ($full['status'] === 'generated' && ($full['diagnostics'] ?? []) === [] ? 'supported' : 'partial'),
+                    : ($full['status'] === 'generated' && $full['diagnostics'] === [] ? 'supported' : 'partial'),
                 'strictlyAccepted' => $full['status'] === 'generated',
-                'diagnostics' => $full['diagnostics'] ?? [],
+                'diagnostics' => $full['diagnostics'],
             ],
             'openapi' => $document['openapi'] ?? $document['swagger'] ?? null,
             'title' => $document['info']['title'] ?? null,
@@ -166,19 +166,17 @@ final class OpenApiAcceptanceAnalyzer
     }
 
     /** @return array{status:string,error:?array<string,string>,diagnostics:list<Diagnostic>} */
-    private function attempt(string $source, string $format, array $document, string $sourceName, array $pathItemOrigins = []): array
+    private function attempt(array $document, string $sourceName, array $pathItemOrigins = []): array
     {
         $diagnostics = (new ContractAuditor())->audit($document, $sourceName, $pathItemOrigins);
         try {
             $normalizer = new SpecificationNormalizer();
-            $contract = $format === 'yaml'
-                ? $normalizer->fromYaml($source)
-                : $normalizer->fromJson($source);
+            $contract = $normalizer->fromDocument($document);
         } catch (Throwable $exception) {
             return [...$this->failure('normalization_failed', $exception), 'diagnostics' => $diagnostics];
         }
         try {
-            (new PhpExecutableEmitter('Acceptance\\Probe', 'example/acceptance-probe'))->emit($contract);
+            iterator_count((new Compiler('Acceptance\\Probe', 'example/acceptance-probe'))->files($contract));
         } catch (Throwable $exception) {
             return [...$this->failure('generation_failed', $exception), 'diagnostics' => $diagnostics];
         }

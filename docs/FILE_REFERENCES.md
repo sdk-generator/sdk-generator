@@ -1,6 +1,6 @@
-# Local file references (v0.7.0)
+# Local file references
 
-Read a supported JSON/YAML API split into local schema and HTTP fragments:
+SDK Generator 5 reads OpenAPI and Swagger documents split into local JSON and YAML files when you enable `--resolve-local-references`. The [inspection report](CONTRACT_INSPECTION.md) identifies which files contributed to the generated SDK.
 
 ```sh
 php bin/generate-sdk.php --strict --resolve-local-references \
@@ -13,7 +13,7 @@ php bin/check-openapi-acceptance.php api.yaml --resolve-local-references
 
 References resolve relative to the file containing them, including nested JSON
 Pointer fragments and URI-encoded filenames. JSON and YAML may be mixed.
-For a specification below a shared directory, explicitly allow that directory:
+Pass `--reference-root` to allow a shared parent directory.
 
 ```sh
 php bin/generate-sdk.php --inspect --resolve-local-references \
@@ -22,15 +22,28 @@ php bin/generate-sdk.php --inspect --resolve-local-references \
 
 The default reference root is the canonical root file's directory. Only readable
 regular `.json`, `.yaml` and `.yml` files within that root are opened. Canonical
-paths and symlinks are checked; HTTP(S), URI streams, absolute references and URI
-queries are rejected. Source count, byte, node, alias and depth limits are listed
-in [supported scope](SUPPORTED_SCOPE.md#explicit-local-file-graphs-070).
+paths and symlinks are checked. The loader rejects HTTP(S) references, URI
+streams, absolute references and queries. The default limits are 64 documents,
+2 MiB per file and 16 MiB in total.
 
-Programmatic equivalents are `SpecificationNormalizer::fromFile($file, strict:
-true, referenceRoot: $directory)`, `DocumentInspector::inspectFile()` and
-`OpenApiAcceptanceAnalyzer::analyzeFile()`. `LocalFileBundler::bundle()` exposes the
-materialized document and source hashes for callers needing a single snapshot;
-inspect/analyze bundle methods reuse that snapshot. String APIs never load files.
+```php
+use SDKGenerator\Generator\Compiler;
+use SDKGenerator\Generator\Compiler\Source;
+
+$contract = (new Source())->read(
+    'api/root.yaml',
+    strict: true,
+    resolveLocal: true,
+    referenceRoot: __DIR__,
+);
+(new Compiler('Example\\Accounts', 'example/accounts'))->write($contract, 'build/accounts');
+```
+
+For inspection, use `DocumentInspector::inspectFile()`. To audit and analyze the same
+snapshot, pass the result of `LocalFileBundler::bundle()` to `inspectBundle()` and
+`OpenApiAcceptanceAnalyzer::analyzeBundle()`. Pass the original OpenAPI document
+directly when an Insomnia design refers to an external file. RAML has its own
+[include rules](RAML.md).
 
 ## Representation and provenance
 
@@ -51,16 +64,14 @@ inside another complete OpenAPI/Swagger document are not imported: their server
 and security namespaces require separate work. Compatible complete API documents
 may supply supported schema fragments. External Path Items in Swagger/OAS 3.0,
 network references, anchors, dynamic references and other unsupported categories
-remain pending. Loading files does not widen the emitter's model/type subset.
+are outside this loader's scope.
 
 Successful inspection and acceptance reports preserve the root hash and list all
-canonical source hashes. `bundleSha256` fingerprints the materialized JSON; it is
-not a claim of JSON canonicalization. Diagnostics identify original files and JSON
-Pointers, with qualified imported reference chains. Some legacy parser/emitter
-errors remain unlocalized root diagnostics.
+canonical source hashes. `bundleSha256` fingerprints the serialized JSON of the bundle. Diagnostics identify original files and JSON
+Pointers, with qualified imported reference chains. The report uses a root diagnostic when the reader or compiler cannot identify a narrower location.
 
-The acceptance CLI's existing `--sha256` pins the original root before dependency
-reads; the dependency manifest records all additional source snapshots. No files
-are fetched over the network or written by inspection. SDK generation is completed
-in memory before writing the normal SDK output. The generated Composer package
+The acceptance CLI uses `--sha256` to check the original root before dependency
+reads. The dependency manifest records all additional source snapshots. Inspection
+writes no output files. Generation stages the package next to the requested new
+directory. The resulting Composer package
 runs independently of these source documents and the generator itself.

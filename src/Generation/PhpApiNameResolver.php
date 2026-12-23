@@ -25,11 +25,4 @@ final class PhpApiNameResolver
         }
         return $name;
     }
-
-    public static function sdkClassFromTitle(string $title): string
-    {
-        $latin = PhpNameTransliterator::latin($title);
-        $name = PhpNameTransliterator::pascal(preg_match('/^[^A-Za-z]*[0-9]/', $latin) === 1 && preg_match('/^[^A-Za-z0-9]*[A-Za-z]/', $latin) !== 1 ? 'Api ' . $title : $title, 'SDK class');
-        return str_ends_with(strtoupper($name), 'SDK') ? $name : $name . 'SDK';
-    }
 }
