@@ -37,8 +37,21 @@ final readonly class Record
         }
         $names = Names::fields(array_column($schema->properties, 'wireName'));
         $attributes = new Attributes($this->types, $schema);
+        $constants = [];
         foreach ($schema->properties as $field) {
             $name = $names[$field->wireName];
+            $literal = $this->types->fixedField($field, $asConstant);
+            if ($folder === 'DTO' && $asConstant) {
+                $constant = strtoupper($name);
+                while (isset($constants[$constant]) || in_array($constant, ['CLASS', 'OMIT_NULL', 'SCALARS'], true)) {
+                    $constant = 'FIELD_' . $constant;
+                }
+                $constants[$constant] = true;
+                $wire = PhpLiteral::export($field->wireName);
+                $type = get_debug_type($literal);
+                $members[] = "    #[\SDKRuntime\Attributes\Wire($wire)]\n    public const $type $constant = " . PhpLiteral::export($literal) . ';';
+                continue;
+            }
             $hint = $this->types->resolve($field->schema)->enumValues ? ucfirst($name) : $class . ucfirst($name);
             $type = $this->types->property($field->schema, $hint, $indexed === true || in_array($field->wireName, $indexed, true));
             $prefix = $attributes->field($field, $name);

@@ -4,15 +4,19 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use Example\{Aliases, Inputs, Status};
+use Example\Objects\Api\MetadataApi;
+use Example\Objects\DTO\Envelope;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
-use SDKGenerator\Generator\Compiler\Source;
+use SDKGenerator\Generator\Compiler\{PhpFile, Source};
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use SDKGenerator\Generator\Tests\Support\FixtureClient;
 use SDKRuntime\{ApiException, Connector};
 use SDKRuntime\Models\ValidationException;
 use SDKRuntime\Request\Headers;
+use \ReflectionMethod;
+use \stdClass;
 
 final class CompiledOperationsTest extends TestCase
 {
@@ -21,6 +25,93 @@ final class CompiledOperationsTest extends TestCase
         foreach (['Inputs' => 'separate-inputs', 'Status' => 'response-selection', 'Aliases' => 'schema-aliases'] as $name => $fixture) {
             $contract = (new Source())->read(__DIR__ . "/fixtures/$fixture-openapi31.json");
             FixtureClient::load($contract, "Example\\$name");
+        }
+    }
+
+    public function testImportsKeepLocalNamesAndLiteralValues(): void
+    {
+        $source = PhpFile::render('Example\DTO', 'Owner', <<<'PHP'
+            final class Owner extends \SDKRuntime\Models\DTO
+            {
+                /** @var \Example\Kinds\Kind */
+                public \Example\DTO\Required $field;
+                #[\SDKRuntime\Attributes\Required, \SDKRuntime\Attributes\Wire('\stdClass')]
+                public \stdClass $metadata;
+            }
+            PHP);
+        self::assertStringContainsString('use \Example\Kinds\Kind;', $source);
+        self::assertStringContainsString('use \SDKRuntime\Attributes\{Required as Required2, Wire};', $source);
+        self::assertStringContainsString('public Required $field;', $source);
+        self::assertStringContainsString("#[Required2, Wire('\stdClass')]", $source);
+        self::assertStringContainsString('public stdClass $metadata;', $source);
+    }
+
+    public function testPlainObjectsUseTheOperationOrParentForValidation(): void
+    {
+        $closed = ['type' => 'object', 'additionalProperties' => false];
+        $metadata = ['$ref' => '#/components/schemas/Metadata'];
+        $write = static fn (array $schema, bool $required = true, string $mime = 'application/json'): array => [
+            'requestBody' => ['required' => $required, 'content' => [$mime => ['schema' => $schema]]],
+            'responses' => [204 => ['description' => 'ok']],
+        ];
+        $contract = (new SpecificationNormalizer())->fromDocument([
+            'openapi' => '3.1.0', 'info' => ['title' => 'Objects', 'version' => '1'],
+            'paths' => [
+                '/metadata' => [
+                    'patch' => $write($metadata),
+                    'put' => $write(['type' => 'object', 'minProperties' => 2], false),
+                    'delete' => $write($closed, false, 'application/x-www-form-urlencoded'),
+                    'post' => $write($closed),
+                ],
+            ],
+            'components' => ['schemas' => [
+                'Metadata' => ['type' => 'object', 'minProperties' => 1],
+                'Envelope' => ['type' => 'object', 'properties' => [
+                    'metadata' => $metadata,
+                    'limits' => ['type' => 'object', 'maxProperties' => 1],
+                    'empty' => $closed,
+                ]],
+            ]],
+        ]);
+        $files = FixtureClient::load($contract, 'Example\Objects');
+        self::assertSame(['src/DTO/Envelope.php'], array_values(preg_grep('~^src/DTO/~', array_keys($files))));
+        $source = $files['src/Api/MetadataApi.php'];
+        self::assertStringContainsString('use \stdClass;', $source);
+        self::assertStringContainsString('stdClass $body', $source);
+        self::assertSame(1, (new ReflectionMethod(MetadataApi::class, 'delete'))->getNumberOfParameters());
+
+        $http = new FixtureClient(new Response(204), new Response(204), new Response(204), new Response(204));
+        $connector = new Connector('https://example.test', http_errors: true, transport: $http);
+        $one = (object) ['key' => null];
+        foreach (['patch' => new stdClass(), 'put' => $one, 'post' => $one] as $method => $invalid) {
+            try {
+                MetadataApi::$method($invalid, connector: $connector);
+                self::fail("Invalid body accepted by $method");
+            } catch (ValidationException $e) {
+                self::assertSame('body', $e->field);
+                self::assertSame($method === 'post' ? 'additionalProperties' : 'minProperties', $e->rule);
+            }
+        }
+        self::assertSame([], $http->requests);
+        MetadataApi::patch($one, connector: $connector);
+        MetadataApi::put(connector: $connector);
+        MetadataApi::put((object) ['a' => 0, 'b' => false], connector: $connector);
+        MetadataApi::post(new stdClass(), connector: $connector);
+        self::assertSame(['{"key":null}', '', '{"a":0,"b":false}', '{}'],
+            array_map(static fn ($r) => (string) $r->getBody(), $http->requests));
+
+        $data = (object) ['metadata' => $one, 'limits' => $one, 'empty' => new stdClass()];
+        $dto = Envelope::hydrate($data);
+        self::assertEquals($data, $dto->payload());
+        foreach (['metadata' => new stdClass(), 'limits' => (object) ['a' => 1, 'b' => 2], 'empty' => $one] as $key => $invalid) {
+            $dto = Envelope::hydrate($data);
+            $dto->$key = $invalid;
+            try {
+                $dto->payload();
+                self::fail("Invalid $key accepted");
+            } catch (ValidationException $e) {
+                self::assertSame('@schema', $e->field);
+            }
         }
     }
 

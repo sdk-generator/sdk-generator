@@ -51,9 +51,7 @@ final class Operations
         }
 
         foreach ($resources as ['name' => $resource, 'methods' => $methods]) {
-            $source = "<?php\ndeclare(strict_types=1);\n\nnamespace {$this->namespace}\\Api;\n\n"
-                . "use SDKClient\\Methods;\nuse SDKRuntime\\Connector;\n\n"
-                . "final class $resource extends \\{$this->namespace}\\$this->sdk\n{\n";
+            $source = "final class $resource extends \\{$this->namespace}\\$this->sdk\n{\n";
             foreach ($methods as [$name, $operation]) {
                 try {
                     $source .= $this->method($operation, $name) . "\n";
@@ -61,7 +59,7 @@ final class Operations
                     throw new \InvalidArgumentException("$operation->method $operation->path: " . $e->getMessage(), previous: $e);
                 }
             }
-            yield "src/Api/$resource.php" => rtrim($source) . "\n}\n";
+            yield "src/Api/$resource.php" => PhpFile::render("{$this->namespace}\\Api", $resource, rtrim($source) . "\n}");
         }
         yield from $this->inputs->files();
     }
@@ -86,19 +84,12 @@ final class Operations
     {
         $servers = ServerSupport::specs($this->contract->serverDefinitions);
         $constants = $servers ? '    public const array SERVERS = ' . PhpLiteral::export($servers, 1) . ";\n\n" : '';
-        return <<<PHP
-            <?php
-            declare(strict_types=1);
-
-            namespace $this->namespace;
-
-            use SDKRuntime\\{ApiClient, Connector};
-
+        return PhpFile::render($this->namespace, $this->sdk, <<<PHP
             abstract class $this->sdk
             {
-                use ApiClient;
+                use \\SDKRuntime\\ApiClient;
 
-            {$constants}    final protected static function connection(?Connector \$connector, string|int|null \$server = null): Connector
+            {$constants}    final protected static function connection(?\\SDKRuntime\\Connector \$connector, string|int|null \$server = null): \\SDKRuntime\\Connector
                 {
                     \$connector ??= static::\$connector ?? throw new \\LogicException('Connect the SDK first.');
                     if (\$server !== null) {
@@ -110,8 +101,7 @@ final class Operations
                     return \$connector;
                 }
             }
-
-            PHP;
+            PHP);
     }
 
     private function method(OperationDefinition $operation, string $method): string
@@ -119,14 +109,14 @@ final class Operations
         $hint = Names::type($operation->operationId);
         $verb = Methods::from($operation->method)->name;
         $uri = PhpLiteral::export($operation->path);
-        $args = ['method' => "Methods::$verb", 'uri' => $uri];
-        $doc = '';
-        $signature = $this->inputs->compile($operation, $hint, $args, $doc);
+        $args = ['method' => "\\SDKClient\\Methods::$verb", 'uri' => $uri];
+        $doc = $setup = '';
+        $signature = $this->inputs->compile($operation, $hint, $args, $doc, $setup);
         $type = $this->responses->compile($operation, $hint, $args, $signature, $doc);
         if ($doc !== '') {
             $doc = "    /**\n" . $doc . "     */\n";
         }
-        $signature[] = '?Connector $connector = null';
+        $signature[] = '?\SDKRuntime\Connector $connector = null';
         $server = '';
         if ($operation->serverSource !== 'root' && $operation->servers && $operation->servers !== $this->contract->servers) {
             $server = ', $server';
@@ -136,9 +126,8 @@ final class Operations
             $signature[] = 'string|int|null $server = null';
         }
         $args['connector'] = 'self::connection($connector' . $server . ')';
-        $setup = '';
         if (isset($args['headers']) && $args['headers'] !== '$headers') {
-            $setup = '        $connector = ' . $args['connector'] . ";\n";
+            $setup .= '        $connector = ' . $args['connector'] . ";\n";
             $args['connector'] = '$connector';
         }
         $params = implode(",\n        ", $signature);

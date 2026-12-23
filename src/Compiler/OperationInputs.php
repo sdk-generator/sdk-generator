@@ -19,7 +19,7 @@ final class OperationInputs
     /** @param array<string,string> $args
      *  @return list<string>
      */
-    public function compile(OperationDefinition $op, string $hint, array &$args, string &$doc): array
+    public function compile(OperationDefinition $op, string $hint, array &$args, string &$doc, string &$setup): array
     {
         $required = $optional = $bindings = [];
         $groups = $this->types->groups($op);
@@ -63,7 +63,7 @@ final class OperationInputs
         }
 
         if ($op->requestBody !== null) {
-            $this->body($op->requestBody, $hint, $args, $required, $optional, $doc);
+            $this->body($op->requestBody, $hint, $args, $required, $optional, $doc, $setup);
         }
 
         if ($op->securityRequirements) {
@@ -109,7 +109,7 @@ final class OperationInputs
      * @param list<string> $required
      * @param list<string> $optional
      */
-    private function body(RequestBodyDefinition $body, string $hint, array &$args, array &$required, array &$optional, string &$doc): void
+    private function body(RequestBodyDefinition $body, string $hint, array &$args, array &$required, array &$optional, string &$doc, string &$setup): void
     {
         $schemas = [$body->mediaType => $body->schema];
         foreach ($body->content as $media) {
@@ -118,7 +118,7 @@ final class OperationInputs
             }
         }
 
-        $types = [];
+        $types = $checks = [];
         $formats = in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
             ? FormSupport::formats($body, $this->contract->models) : null;
         foreach ($schemas as $mime => $schema) {
@@ -129,6 +129,13 @@ final class OperationInputs
                 $mime === $body->mediaType && $formats => $this->types->form($schema, $hint . 'Body', $formats),
                 default => $this->types->type($schema, $hint . 'Body'),
             };
+            if ($types[$mime] === '\stdClass' && ($rules = Types::objectRules($resolved))) {
+                if (!$body->required && $mime === FormSupport::MEDIA && count($schemas) === 1
+                    && $rules === ['additionalProperties' => false]) {
+                    return;
+                }
+                $checks[$mime] = $rules;
+            }
         }
         $media = PhpLiteral::export($body->mediaType);
         if (count($types) > 1) {
@@ -174,6 +181,22 @@ final class OperationInputs
             $doc .= "     * @param $annotation \$body\n";
         }
         $type = implode('|', $parts);
+        foreach ($checks as $mime => $rules) {
+            $when = count($types) > 1 ? "($media) === " . PhpLiteral::export($mime) . ' && ' : '';
+            if ($type !== '\stdClass') {
+                $when .= '$body instanceof \stdClass && ';
+            }
+            foreach ($rules as $rule => $limit) {
+                $check = match ($rule) {
+                    'additionalProperties' => '(array) $body !== []',
+                    'minProperties' => $limit === 1 ? '(array) $body === []' : 'count((array) $body) < ' . PhpLiteral::export($limit),
+                    'maxProperties' => 'count((array) $body) > ' . PhpLiteral::export($limit),
+                };
+                $setup .= "        if ($when$check) {\n"
+                    . "            throw new \\SDKRuntime\\Models\\ValidationException(self::class, 'body', '$rule');\n"
+                    . "        }\n";
+            }
+        }
         if ($body->required) {
             $required[] = "$type \$body";
         } else {

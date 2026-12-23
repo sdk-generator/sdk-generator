@@ -96,6 +96,59 @@ final class Types
         return is_bool($value) || is_int($value) || is_string($value) ? $value : null;
     }
 
+    /**
+     * A discriminator can use an optional tag. Only a mandatory, bidirectional
+     * literal can be emitted on every request.
+     *
+     * @param-out bool $asConstant
+     */
+    public function fixedField(PropertyDefinition $field, ?bool &$asConstant = null): string|int|bool|null
+    {
+        $schema = $this->index->resolve($field->schema, $nullable);
+        $value = self::fixedValue($schema);
+        $asConstant = false;
+        if ($value === null || !$field->required || $nullable
+            || $field->schema->readOnly || $field->schema->writeOnly || $schema->readOnly || $schema->writeOnly
+            || $schema->pattern !== null || $schema->kind->value !== gettype($value)) {
+            return $value;
+        }
+
+        $checks = $schema->validation;
+        unset($checks['const']);
+        if (is_bool($value)) {
+            unset($checks['jsonSchema']);
+        }
+        if (is_string($value) && isset($checks['maxLength']) && strlen($value) <= $checks['maxLength']) {
+            unset($checks['maxLength']);
+        }
+        $asConstant = !$checks;
+        return $value;
+    }
+
+    /**
+     * A plain object has no members to generate. Its owner enforces the bounds.
+     * @return array<'minProperties'|'maxProperties'|'additionalProperties',mixed>|null
+     */
+    public static function objectRules(Schema $schema): ?array
+    {
+        if ($schema->kind !== Kind::Object || $schema->properties || $schema->additionalProperties || $schema->discriminator) {
+            return null;
+        }
+        $rules = [];
+        foreach ($schema->validation as $key => $limit) {
+            if ($key !== 'minProperties' && $key !== 'maxProperties') {
+                return null;
+            }
+            if ($key !== 'minProperties' || $limit !== 0) {
+                $rules[$key] = $limit;
+            }
+        }
+        if ($schema->additionalProperties === false) {
+            $rules['additionalProperties'] = false;
+        }
+        return $rules;
+    }
+
     /** Return the non-null PHP type used in an operation signature. */
     public function type(Schema $schema, string $hint): string
     {
@@ -119,8 +172,7 @@ final class Types
         if ($this->variants->isUnion($schema)) {
             return $this->registered[$id] = $this->variants->compile($schema, $hint);
         }
-        if ($schema->kind === Kind::Object && !$schema->properties
-            && $schema->additionalProperties === null && !$schema->validation) {
+        if (self::objectRules($schema) !== null) {
             return '\stdClass';
         }
         $collection = $schema->kind === Kind::Array || (!$schema->properties && $schema->additionalProperties);
@@ -314,7 +366,7 @@ final class Types
                 'Collections' => $this->collection($class, $schema, $indexed === true),
                 default => $records->emit($class, $schema, $folder, $csv, $indexed, $write),
             };
-            yield "src/$folder/$class.php" => "<?php\ndeclare(strict_types=1);\n\nnamespace {$this->namespace}\\$folder;\n\n$body\n";
+            yield "src/$folder/$class.php" => PhpFile::render("{$this->namespace}\\$folder", $class, $body);
         }
     }
 

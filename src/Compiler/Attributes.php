@@ -73,7 +73,10 @@ final class Attributes
             if ($this->types->nullable($value) && ($field->required || $schema->validation || $schema->pattern !== null)) {
                 $attributes[] = 'NullableField';
             }
-            if ($schema->kind !== Kind::Object && ($rules = self::json($validation))) {
+            if ($schema->kind === Kind::Object) {
+                $validation = Types::objectRules($schema) ?? [];
+            }
+            if ($rules = self::json($validation)) {
                 if ($this->types->nullable($value)) {
                     $rules = ['anyOf' => [['type' => 'null'], $rules]];
                 }

@@ -2,7 +2,7 @@
 
 ## Build the Accounts example
 
-From a checkout with PHP 8.4+, intl, cURL and Composer, run the following commands. The first command installs the tools used for development.
+From a checkout with PHP 8.4+, intl, cURL, tokenizer and Composer, run the following commands. The first command installs the tools used for development.
 
 ```sh
 composer install

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add a [read-only check of the 25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against the current compiler and each SDK's contract.
+- Use `stdClass` for objects without named fields and with simple property bounds. Check request bodies in the operation and nested fields in their parent DTO. Omit optional URL-encoded forms with no allowed fields.
+- Import external classes in generated PHP, including global names. The generator now requires `ext-tokenizer`.
+- Emit [wire constants](docs/COLLECTIONS.md#fixed-fields-and-unions) for eligible fixed DTO fields. Regenerated SDKs expose these values as class constants, which changes how callers read them.
+- Omit the discriminator map when the declared union and its constants identify every branch uniquely.
+
 ## [5.0.0] — 2026-12-23
 
 - **Breaking change.** Generate one static resource API for PHP 8.4+, SDK Runtime 4, SDK Client 0.2 and Typed Array 2. [Migration guide](docs/MIGRATING.md)

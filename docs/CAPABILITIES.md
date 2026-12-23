@@ -44,3 +44,21 @@ These are the sources used to generate the [measured candidates](COMPARISON.md).
 | [restb-sdk](https://github.com/sdk-generator/restb-sdk) | 4 | Reconstructed from its public SDK |
 
 [Redsys](https://github.com/sdk-generator/redsys-sdk) is a hand-written SDK. It is outside this generation comparison.
+
+## Verify the local SDKs
+
+Keep the generator and the 25 SDK checkouts in the same parent directory. Run this command from the generator checkout after installing its dependencies.
+
+```sh
+php -d memory_limit=2G ci/check-local-sdks.php /path/to/external-contracts
+```
+
+[The check](../ci/check-local-sdks.php) uses the current compiler, reads each package name and namespace from its own Composer manifest, and compares every file in `src/` and the generated dependency constraints. It ignores differences in line endings. It does not modify any checkout. The release comparison above remains pinned to its original inputs.
+
+Most inputs live in the SDK's `contract/` directory. Prepare the following three inputs in the external directory using the instructions in the respective repositories. Keep the upstream files out of Git.
+
+- [commercetools](https://github.com/sdk-generator/commercetools-sdk/blob/master/contract/SOURCE.md) uses the patched RAML tree under `commercetools-sdk/api/`, starting at `api.raml`.
+- [Mollie](https://github.com/sdk-generator/mollie-sdk/blob/master/contract/SOURCE.md) uses the prepared collection at `mollie-sdk/mollie.json`.
+- [Rick and Morty](https://github.com/sdk-generator/rick-and-morty-sdk/blob/master/contract/SOURCE.md) uses `rick-and-morty-sdk/rick.postman_collection.json`.
+
+Compare changes against the last reviewed Git revision of each SDK. Keep handwritten files outside `src/`, including extra PSR-4 mappings, examples and tests. Verify behavior separately with the matching runtime before publishing.

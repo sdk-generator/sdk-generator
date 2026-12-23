@@ -13,6 +13,8 @@ final class Variants
 {
     /** @var array<int, string> */
     private array $selectors = [];
+    /** @var array<int, string> A property union can provide its classes. A root response cannot. */
+    private array $inferred = [];
     /** @var array<int, string> */
     private array $lists = [];
 
@@ -25,7 +27,8 @@ final class Variants
 
     public function selector(Schema $schema): ?string
     {
-        return $this->selectors[spl_object_id($schema)] ?? null;
+        $id = spl_object_id($schema);
+        return $this->inferred[$id] ?? $this->selectors[$id] ?? null;
     }
 
     public function compile(Schema $schema, string $hint): string
@@ -65,7 +68,7 @@ final class Variants
                 $entries[$this->types->type($value, $name)] = $value;
             }
             if (count($entries) > 1 || $union->discriminator) {
-                $selector = $this->choose($entries, $union);
+                $selector = $this->choose($entries, $union, $id);
                 if ($selector !== null) {
                     $this->selectors[$id] = $selector;
                 } else {
@@ -114,7 +117,7 @@ final class Variants
     }
 
     /** @param array<string, Schema> $entries Fully qualified DTO names mapped to their schemas. */
-    private function choose(array $entries, Schema $union): ?string
+    private function choose(array $entries, Schema $union, int $id): ?string
     {
         if (!$entries) {
             return null;
@@ -129,17 +132,20 @@ final class Variants
             }
             $choices[$tag] = $class . '::class';
         }
-        $tags = $declared = [];
+        $tags = $declared = $literals = [];
         foreach ($entries as $class => $record) {
             foreach ($record->properties as $property) {
                 $declared[$property->wireName][$class] = true;
                 if (!$property->required && $property->wireName !== $field) {
                     continue;
                 }
-                $value = $this->types->resolve($property->schema);
-                $tag = Types::fixedValue($value);
-                if (is_string($tag) || is_int($tag) || is_bool($tag)) {
-                    $tags[$property->wireName][$class] = is_bool($tag) ? ($tag ? 'true' : 'false') : $tag;
+                $tag = $this->types->fixedField($property, $asConstant);
+                if ($tag !== null) {
+                    $key = is_bool($tag) ? ($tag ? 'true' : 'false') : $tag;
+                    $tags[$property->wireName][$class] = $key;
+                    if ($asConstant) {
+                        $literals[$property->wireName][$key] = $class . '::class';
+                    }
                 }
             }
         }
@@ -159,17 +165,30 @@ final class Variants
                 }
                 $choices[$tag] = $expression;
             }
-            return self::mapping($field, $choices);
+            $missing = null;
+        } else {
+            $inferred = self::infer(array_keys($entries), $tags, $declared);
+            if ($inferred === null) {
+                return null;
+            }
+            [$field, $choices, $missing] = $inferred;
         }
-        return self::infer(array_keys($entries), $tags, $declared);
+
+        // Aliases, fallbacks and nested selections need the original explicit map.
+        $fixed = $literals[$field] ?? [];
+        if ($missing === null && count($entries) > 1 && count($fixed) === count($entries) && $fixed == $choices) {
+            $this->inferred[$id] = '\SDKRuntime\Attributes\Discriminator(' . PhpLiteral::export($field) . ')';
+        }
+        return self::mapping($field, $choices, $missing);
     }
 
     /**
      * @param list<string> $classes
      * @param array<array-key, array<string, string|int>> $tags
      * @param array<array-key, array<string, true>> $declared
+     * @return array{string, array<array-key, string>, ?string}|null
      */
-    private static function infer(array $classes, array $tags, array $declared): ?string
+    private static function infer(array $classes, array $tags, array $declared): ?array
     {
         foreach ($tags as $field => $values) {
             $missing = array_diff($classes, array_keys($values));
@@ -193,9 +212,9 @@ final class Variants
                 if ($target === null) {
                     continue 2;
                 }
-                $choices[$value] = count($group) === 1 ? $target : 'new ' . $target;
+                $choices[$value] = is_string($target) ? $target : 'new ' . self::mapping(...$target);
             }
-            return self::mapping((string) $field, $choices, $missing ? reset($missing) : null);
+            return [(string) $field, $choices, $missing ? reset($missing) : null];
         }
         return null;
     }
@@ -213,7 +232,7 @@ final class Variants
 
     public function response(Schema $schema, string &$type): string
     {
-        $selector = $this->selector($schema);
+        $selector = $this->selectors[spl_object_id($schema)] ?? null;
         $list = $this->lists[spl_object_id($schema)] ?? null;
         $members = explode('|', $type);
         $objects = array_filter($members, static fn (string $member) => str_starts_with($member, '\\'));

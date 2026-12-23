@@ -88,6 +88,65 @@ final class GeneratedModelsTest extends TestCase
         $house->payload();
     }
 
+    public function testWireConstantsSelectUnionMembersWithoutRepeatingTheirTags(): void
+    {
+        $branch = static fn (string $tag) => new Schema(Kind::Object, properties: [
+            new PropertyDefinition('object', new Schema(Kind::String, enumValues: [$tag]), true),
+        ]);
+        $source = new Schema(Kind::OneOf, branches: [self::ref('Bank'), self::ref('Card')]);
+        $types = new Types(self::contract([
+            'Card' => $branch('card'),
+            'Bank' => $branch('bank'),
+            'Charge' => new Schema(Kind::Object, properties: [
+                new PropertyDefinition('source', $source, true),
+                new PropertyDefinition('history', new Schema(Kind::Array, items: $source), true),
+                new PropertyDefinition('optional', new Schema(Kind::String, enumValues: ['optional']), false),
+            ]),
+        ]), 'Charges');
+        $files = iterator_to_array($types->files());
+        self::assertStringContainsString("Discriminator('object')", $files['src/DTO/Charge.php']);
+        self::assertStringContainsString("'card' =>", $types->response($source, 'Source'));
+        FixtureClient::loadFiles('Charges', $files);
+        self::assertSame('card', \Charges\DTO\Card::OBJECT);
+        self::assertFalse(property_exists(\Charges\DTO\Card::class, 'object'));
+        self::assertTrue(property_exists(\Charges\DTO\Charge::class, 'optional'));
+
+        $bank = (object) ['object' => 'bank'];
+        $card = (object) ['object' => 'card'];
+        $raw = (object) ['source' => $card, 'history' => [$bank, $card, $bank]];
+        $charge = \Charges\DTO\Charge::hydrate($raw);
+        self::assertInstanceOf(\Charges\DTO\Card::class, $charge->source);
+        self::assertInstanceOf(\Charges\DTO\Bank::class, $charge->history[0]);
+        self::assertEquals($raw, $charge->payload());
+        $this->expectException(\UnexpectedValueException::class);
+        \Charges\DTO\Charge::hydrate((object) ['source' => (object) ['object' => 'unknown']]);
+    }
+
+    public function testOnlyRequiredBidirectionalLiteralsBecomeConstants(): void
+    {
+        $status = new Schema(Kind::String, enumValues: ['active']);
+        $contract = self::contract([
+            'Status' => $status,
+            'Record' => new Schema(Kind::Object, properties: [
+                new PropertyDefinition('status', self::ref('Status'), true),
+                new PropertyDefinition('optional', self::ref('Status'), false),
+                new PropertyDefinition('nullable', new Schema(Kind::Reference, reference: 'Status', nullable: true), true),
+                new PropertyDefinition('input', new Schema(Kind::String, enumValues: ['in'], writeOnly: true), true),
+                new PropertyDefinition('output', new Schema(Kind::String, enumValues: ['out'], readOnly: true), true),
+                new PropertyDefinition('version', new Schema(Kind::Integer, enumValues: [0]), true),
+                new PropertyDefinition('archived', new Schema(Kind::Boolean, validation: ['const' => false]), true),
+            ]),
+        ]);
+        $types = new Types($contract, 'FixedFields');
+        FixtureClient::loadFiles('FixedFields', iterator_to_array($types->files()));
+        self::assertSame('active', \FixedFields\DTO\Record::STATUS);
+        self::assertSame(0, \FixedFields\DTO\Record::VERSION);
+        self::assertFalse(\FixedFields\DTO\Record::ARCHIVED);
+        foreach (['optional', 'nullable', 'input', 'output'] as $name) {
+            self::assertTrue(property_exists(\FixedFields\DTO\Record::class, $name), $name);
+        }
+    }
+
     public function testTagsAreInferredIncludingMissingBooleanAndExpandableReferences(): void
     {
         $branch = static fn (string $tag, bool $old = false) => new Schema(Kind::Object, properties: [

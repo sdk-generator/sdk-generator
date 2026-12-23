@@ -16,7 +16,28 @@ $payload = $user->payload();
 
 `TypedCollection` emits a JSON list even with gaps in its indices. `TypedMap` preserves keys and emits a JSON object, including for an empty map. Both inherit the native item type from the generated collection's protected `$type` property. PHP checks the value when you write it. The [Typed Array guide](https://github.com/sdk-generator/typed-array/tree/v2.0.0) describes the difference from a plain `TypedArray`.
 
+## Objects without named fields
+
+For a JSON body declared as `{"type":"object","minProperties":1}`, pass the object itself. The generated method accepts `stdClass` and rejects an empty object before calling the transport.
+
+```php
+namespace App;
+
+use \InfobipSDK\Api\Ccaas1ConversationsMetadataApi;
+use \stdClass;
+
+$metadata = new stdClass();
+$metadata->channel = 'support';
+Ccaas1ConversationsMetadataApi::patchByConversationId('123', $metadata);
+```
+
+The body is `{"channel":"support"}`. A key with a null value counts as a property. For an optional body, omitting it is different from sending `{}`.
+
+For nested objects the parent DTO checks the limits on the outgoing data. A field declared as an object with no named properties and `additionalProperties: false` only accepts `{}`. The compiler omits optional URL-encoded forms that allow no fields. A dictionary with typed values still uses a typed map.
+
 ## Names and validation
+
+The generator imports external classes with `use`, groups names from the same namespace and aliases conflicting names. Wire keys and other literals keep their original spelling.
 
 A valid PHP name such as `postal_code` can stay unchanged. A field such as `display-name` needs a wire alias. The runtime applies it during hydration and outgoing conversion. When two names compete for the same property, a literal PHP identifier takes priority.
 
@@ -33,4 +54,29 @@ final class Contact extends DTO
 
 Use native assignments for edits. An invalid PHP type fails at assignment. Required fields and supported constraints are checked on the current object graph when preparing the outgoing request. An explicit `payload()` call also runs the outgoing checks. Response hydration constructs typed objects without applying outgoing business rules.
 
-Backed enums carry their wire values. Discriminated alternatives can select a concrete DTO, including in a list or map. The compiler can also infer tags from distinct fixed values. Review [the model tests](../tests/GeneratedModelsTest.php) and [the limits of union handling](SUPPORTED_SCOPE.md) before relying on an ambiguous schema.
+## Fixed fields and unions
+
+**Unreleased.** The compiler can turn a required, non-nullable field with one allowed value in both directions into a public constant. Optional, nullable, request-only and response-only fields remain properties. Backed enums still represent choices.
+
+For example, the following excerpts use short class names for readability.
+
+```php
+use SDKRuntime\Attributes\{Discriminator, Wire};
+use SDKRuntime\Models\DTO;
+
+final class Card extends DTO
+{
+    #[Wire('object')]
+    public const string OBJECT = 'card';
+}
+
+final class ApiErrors extends DTO
+{
+    #[Discriminator('object')]
+    public BankAccount|Card|Source $source;
+}
+```
+
+After regeneration, read `Card::OBJECT` directly and remove assignments to `$card->object`. The runtime includes `"object":"card"` in the payload. On input, each member of the union declares its own tag. The compiler keeps explicit mappings for aliases, nested decisions and missing-tag fallbacks. For example, `Customer` and `DeletedCustomer` share the same `object` value, so the selector uses `deleted` instead.
+
+Compare JSON objects by key and lists by index when reviewing regenerated SDKs. The order of object fields can change. Review [the model tests](../tests/GeneratedModelsTest.php) and [the limits of union handling](SUPPORTED_SCOPE.md) before relying on an ambiguous schema.

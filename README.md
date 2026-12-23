@@ -9,7 +9,7 @@ Turn an API contract into a PHP package your team can install with Composer. Cal
 
 ## Build a package
 
-Use PHP 8.4+ with intl and cURL. Install the generator on your build machine.
+Use PHP 8.4+ with intl, cURL and tokenizer. Install the generator on your build machine.
 
 ```sh
 composer require --dev sdk-generator/sdk-generator:^5.0
@@ -46,6 +46,10 @@ $created = UsersApi::post($body);
 ```
 
 The application installs the SDK. Composer brings in **SDK Runtime 4** for hydration and validation, [**SDK Client 0.2**](https://github.com/sdk-generator/sdk-client) for HTTP, authentication and message formats, and [**Typed Array 2**](https://github.com/sdk-generator/typed-array) for typed lists and maps. All three are independently usable libraries. The generator stays on the build machine.
+
+**Unreleased.** When a DTO field always carries the same value, the compiler can expose it as a [wire constant](docs/COLLECTIONS.md#fixed-fields-and-unions). The SDK supplies the value on every request. This feature requires the matching SDK Runtime update.
+
+[Objects without named fields](docs/COLLECTIONS.md#objects-without-named-fields) can be passed directly as `stdClass`. The generated operation checks property counts before sending the request.
 
 ## What changes at scale
 
