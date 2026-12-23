@@ -60,7 +60,7 @@ final class RamlDocument
     /** @var array<string, string> converted schema (JSON) => component, for every JSON schema of the document */
     /** @var list<array{property: string, decl: array<mixed>}> type declarations with a `discriminator` */
     private array $discriminated = [];
-    /** @var array<string, true> components made from a place a JSON schema `$ref` points to */
+    /** @var array<string, string> Temporary component ID to preferred public name */
     private array $lifted = [];
     /** @var array<string, string> a lifted component found equal to another one => that one */
     private array $renamed = [];
@@ -1116,40 +1116,55 @@ final class RamlDocument
     private function mergeLifted(): void
     {
         $names = array_keys($this->lifted);
-        if (count($names) < 2) {
+        if (!$names) {
             return;
         }
-        $class = array_fill_keys($names, 0);
+        $class = array_fill_keys($names, '');
         for ($round = 0; $round < 64; $round++) {
-            $signatures = [];
-            foreach ($names as $name) {
-                $signatures[$name] = $class[$name] . '|' . json_encode($this->classified($this->components[$name], $class), JSON_THROW_ON_ERROR);
-            }
-            $ids = array_flip(array_values(array_unique($signatures)));
             $next = [];
-            foreach ($names as $name) {
-                $next[$name] = $ids[$signatures[$name]];
+            foreach ($names as $id) {
+                $shape = $this->classified($this->components[$id], $class);
+                $next[$id] = hash('sha256', $class[$id] . json_encode($shape, JSON_THROW_ON_ERROR));
             }
-            $stable = count($ids) === count(array_unique($class));
+            $stable = count(array_unique($next)) === count(array_unique($class));
             $class = $next;
             if ($stable) {
                 break;
             }
         }
-        $representative = [];
-        $ordered = $names;
-        usort($ordered, static fn (string $a, string $b): int => [strlen($a), $a] <=> [strlen($b), $b]);
-        foreach ($ordered as $name) {
-            $representative[$class[$name]] ??= $name;
-            if ($representative[$class[$name]] !== $name) {
-                $this->renamed[$name] = $representative[$class[$name]];
-                unset($this->components[$name]);
+        // A repeated include must not consume a public name before deduplication.
+        $groups = [];
+        foreach ($names as $id) {
+            $groups[$class[$id]][] = $id;
+        }
+        $used = array_change_key_case(array_diff_key($this->components, $this->lifted));
+        $preferred = [];
+        foreach ($groups as $key => $ids) {
+            $choices = array_map(fn (string $id): string => $this->lifted[$id], $ids);
+            sort($choices, SORT_STRING);
+            $preferred[$key] = $choices[0];
+        }
+        $counts = array_count_values(array_map('strtolower', $preferred));
+        foreach ($groups as $key => $ids) {
+            $name = $preferred[$key];
+            $schema = $this->components[$ids[0]];
+            if ($counts[strtolower($name)] > 1 || isset($used[strtolower($name)])) {
+                $name .= '_' . substr($key, 0, 10);
             }
+            if (isset($used[strtolower($name)])) {
+                throw new \InvalidArgumentException("Conflicting RAML component name $name.");
+            }
+            $used[strtolower($name)] = true;
+            foreach ($ids as $id) {
+                $this->renamed[$id] = $name;
+                unset($this->components[$id]);
+            }
+            $this->components[$name] = $schema;
         }
     }
 
     /**
-     * @param array<string, int> $class
+     * @param array<string, string> $class
      */
     private function classified(mixed $node, array $class): mixed
     {
@@ -1180,7 +1195,7 @@ final class RamlDocument
         foreach ($node as $key => $child) {
             if ($key === '$ref' && is_string($child) && str_starts_with($child, '#/components/schemas/')) {
                 $name = substr($child, strlen('#/components/schemas/'));
-                for ($seen = 0; isset($this->renamed[$name]) && $seen < 64; $seen++) {
+                if (isset($this->renamed[$name])) {
                     $name = $this->renamed[$name];
                 }
                 $node[$key] = '#/components/schemas/' . $name;
@@ -1280,7 +1295,7 @@ final class RamlDocument
     {
         $node = $this->jsonRoot;
         $path = substr($pointer, 2);
-        foreach ($path === false || $path === '' ? [] : explode('/', $path) as $token) {
+        foreach ($path === '' ? [] : explode('/', $path) as $token) {
             $token = str_replace(['~1', '~0'], ['/', '~'], rawurldecode($token));
             if (!is_array($node) || !array_key_exists($token, $node)) {
                 return null;
@@ -1323,8 +1338,8 @@ final class RamlDocument
         if ($name === '' || ctype_digit($name[0])) {
             $name = ($this->jsonOwner !== '' ? $this->jsonOwner : 'Schema') . $name;
         }
-        $qualified = 'json:' . $pointer . ':' . count($this->componentNames);
-        $component = $this->componentNameFor($qualified, $name);
+        $component = '@json:' . count($this->lifted);
+        $this->lifted[$component] = $name;
         $this->jsonLifted[$pointer] = $component;
         $this->components[$component] = new \stdClass();
         $definition = $target;
@@ -1332,19 +1347,8 @@ final class RamlDocument
             unset($definition['definitions'], $definition['$defs']);
         }
         $schema = $this->draft($definition, $definitions, $pointer, true);
-        $this->lifted[$component] = true;
         $this->components[$component] = $schema;
         return ['$ref' => '#/components/schemas/' . $component];
-    }
-
-    /** A component name for a schema that has no RAML name, unique among all components. */
-    private function componentNameFor(string $qualified, string $name): string
-    {
-        $taken = array_flip(array_map('strtolower', $this->componentNames));
-        for ($base = $name, $counter = 2; isset($taken[strtolower($name)]) || isset($this->components[$name]); $counter++) {
-            $name = $base . $counter;
-        }
-        return $this->componentNames[$qualified] = $name;
     }
 
     /**

@@ -6,7 +6,7 @@ namespace SDKGenerator\Generator\Tests;
 use SDKGenerator\Generator\Acceptance\OpenApiAcceptanceAnalyzer;
 use SDKGenerator\Generator\Diagnostics\CompatibilityException;
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Parsing\FileReferenceException;
 use SDKGenerator\Generator\Parsing\LocalFileBundler;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
@@ -58,8 +58,8 @@ final class LocalFileReferencesTest extends TestCase
         $inline = $normalizer->fromJson(file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json'), strict: true);
         $files = $normalizer->fromFile("$this->directory/api.json", strict: true);
         self::assertEquals($inline, $files);
-        $emitter = new PhpExecutableEmitter('Example\\Multifile', 'example/multifile');
-        self::assertSame($emitter->emit($inline), $emitter->emit($files));
+        $compiler = new Compiler('Example\\Multifile', 'example/multifile');
+        self::assertSame(iterator_to_array($compiler->files($inline)), iterator_to_array($compiler->files($files)));
         $acceptance = (new OpenApiAcceptanceAnalyzer())->analyzeFile("$this->directory/api.json");
         self::assertTrue($acceptance['accepted']);
         self::assertSame(2, $acceptance['operationCount']);
@@ -336,8 +336,8 @@ final class LocalFileReferencesTest extends TestCase
         file_put_contents("$this->directory/pets.json", json_encode($document, JSON_THROW_ON_ERROR));
         $files = (new SpecificationNormalizer())->fromFile("$this->directory/pets.json", strict: true);
         self::assertEquals($inline, $files);
-        $emitter = new PhpExecutableEmitter('Example\\FilePets', 'example/file-pets');
-        self::assertSame($emitter->emit($inline), $emitter->emit($files));
+        $compiler = new Compiler('Example\\FilePets', 'example/file-pets');
+        self::assertSame(iterator_to_array($compiler->files($inline)), iterator_to_array($compiler->files($files)));
     }
 
     public function testImplicitMultidocumentDiscriminatorsAreRejectedBeforeRenamingTags(): void

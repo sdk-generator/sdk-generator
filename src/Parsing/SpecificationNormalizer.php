@@ -20,15 +20,7 @@ use InvalidArgumentException;
 use JsonException;
 use Symfony\Component\Yaml\Exception\ParseException;
 
-/**
- * First, intentionally small cross-dialect normalization slice.
- *
- * Supported: JSON or YAML Swagger 2.0, OpenAPI 3.0.x and 3.1.x; local model
- * refs, named local HTTP parameter/body/response refs, primitive/object/array/enum
- * schemas, HTTP path/query/header parameters,
- * JSON bodies and status-based JSON responses. Anything beyond the
- * supported contract subset fails visibly rather than disappearing.
- */
+/** Normalize contract data independently of the generated PHP package. */
 final class SpecificationNormalizer
 {
     private bool $jsonSchema31 = false;
@@ -40,13 +32,21 @@ final class SpecificationNormalizer
     private const array NUMERIC_WIDTH_HINTS = ['int32', 'int64', 'float', 'double'];
 
     /** @param bool $validateFormats Emit a runtime `format` rule for string and integer schemas, so declared formats are asserted (they are annotations otherwise). */
-    public function __construct(private readonly bool $validateFormats = false, private readonly bool $skipUnsupported = false, private readonly ?string $origin = null, private readonly bool $repair = false) { $this->policy = new RepairPolicy($repair); }
+    public function __construct(
+        private readonly bool $validateFormats = false,
+        private readonly bool $skipUnsupported = false,
+        private readonly ?string $origin = null,
+        private readonly bool $repair = false,
+    ) { $this->policy = new RepairPolicy($repair); }
 
     /** @var array<string, true> References into the inside of a model being read in place, against loops. */
     private array $inlining = [];
 
     /** Defects of the document that are repaired instead of refused (only when asked to repair); see {@see RepairPolicy}. */
     private RepairPolicy $policy;
+
+    /** @var list<string> Media choices worth reporting even for valid contracts. */
+    public private(set) array $warnings = [];
 
     /**
      * What the last contract read changed to make a defective document executable, each with where and what was done.
@@ -100,13 +100,10 @@ final class SpecificationNormalizer
     public function fromYaml(string $source, bool $strict = false, string $sourceName = '<input>'): ApiContract
     {
         try {
-            $document = SpecificationData::yaml($source);
-            $json = json_encode($document, JSON_THROW_ON_ERROR);
-        } catch (ParseException|JsonException $exception) {
+            return $this->fromDocument(SpecificationData::yaml($source), $strict, $sourceName);
+        } catch (ParseException $exception) {
             throw new InvalidArgumentException('Invalid specification YAML.', 0, $exception);
         }
-
-        return $this->fromJson($json, $strict, $sourceName);
     }
 
     /** Explicit local file graph loading; string-based normalization stays in memory. */
@@ -120,28 +117,27 @@ final class SpecificationNormalizer
             }
             throw $exception;
         }
-        if ($strict) {
-            $errors = [];
-            foreach ((new \SDKGenerator\Generator\Diagnostics\ContractAuditor())->audit($bundle->document, $bundle->source) as $issue) {
-                if ($issue->severity === 'error') {
-                    $errors[] = $bundle->mapDiagnostic($issue);
-                }
-            }
-            if ($errors !== []) {
-                throw new \SDKGenerator\Generator\Diagnostics\CompatibilityException($errors);
-            }
+        try {
+            return $this->fromDocument($bundle->document, $strict, $bundle->source);
+        } catch (\SDKGenerator\Generator\Diagnostics\CompatibilityException $exception) {
+            throw new \SDKGenerator\Generator\Diagnostics\CompatibilityException(
+                array_map($bundle->mapDiagnostic(...), $exception->diagnostics),
+            );
         }
-        return $this->fromJson(json_encode($bundle->document, JSON_THROW_ON_ERROR), sourceName: $bundle->source);
     }
 
     public function fromJson(string $source, bool $strict = false, string $sourceName = '<input>'): ApiContract
     {
         try {
-            $document = SpecificationData::json($source);
+            return $this->fromDocument(SpecificationData::json($source), $strict, $sourceName);
         } catch (JsonException $exception) {
             throw new InvalidArgumentException('Invalid specification JSON.', 0, $exception);
         }
+    }
 
+    /** Normalize an already decoded contract without a second serialization pass. */
+    public function fromDocument(mixed $document, bool $strict = false, string $sourceName = '<input>'): ApiContract
+    {
         if (!is_array($document) || array_is_list($document)) {
             throw new InvalidArgumentException('API specification must be a JSON object.');
         }
@@ -161,6 +157,7 @@ final class SpecificationNormalizer
         $document = (new LocalObjectResolver($document))->expandOperations();
         $this->document = $document;
         $this->skipped = [];
+        $this->warnings = [];
         $this->policy = new RepairPolicy($this->repair);
         $info = $document['info'] ?? [];
         $title = $info['title'] ?? null;
@@ -271,6 +268,7 @@ final class SpecificationNormalizer
                     // mode that operation is left out like any other unsupported one (without the option the emitter still refuses).
                     if ($this->skipUnsupported && $requestBody !== null
                         && in_array($requestBody->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
+                        && !FormSupport::preEncoded($requestBody)
                         && FormSupport::formats($requestBody, $models) === null) {
                         throw new InvalidArgumentException("Unsupported form body schema or encoding at $id.");
                     }
@@ -306,16 +304,27 @@ final class SpecificationNormalizer
                 $this->checkReferences($parameter->schema, $knownModels, $operation->operationId . '.' . $parameter->wireName);
             }
             if ($operation->requestBody !== null) {
-                $this->checkReferences($operation->requestBody->schema, $knownModels, $operation->operationId . '.requestBody');
+                $this->checkContent($operation->requestBody, $knownModels, $operation->operationId . '.requestBody');
             }
             foreach ($operation->responses as $response) {
-                if ($response->schema !== null) {
-                    $this->checkReferences($response->schema, $knownModels, $operation->operationId . '.responses.' . $response->status);
-                }
+                $this->checkContent($response, $knownModels, $operation->operationId . '.responses.' . $response->status);
             }
         }
 
         return $contract;
+    }
+
+    /** @param array<string,true> $knownModels */
+    private function checkContent(RequestBodyDefinition|ResponseDefinition $body, array $knownModels, string $where): void
+    {
+        if ($body->schema !== null) {
+            $this->checkReferences($body->schema, $knownModels, $where);
+        }
+        foreach ($body->content as $media) {
+            if ($media->schema !== null && $media->schema !== $body->schema) {
+                $this->checkReferences($media->schema, $knownModels, "$where.content.$media->mediaType");
+            }
+        }
     }
 
     /** Generate a deterministic operation name without inventing route semantics. */
@@ -568,7 +577,7 @@ final class SpecificationNormalizer
                 if (!is_string($scheme) || !in_array($scheme, ['http', 'https'], true)) {
                     throw new InvalidArgumentException('Swagger transfer schemes currently support only http and https.');
                 }
-                $servers[] = \SDKGenerator\Runtime\ServerUrl::normalize($scheme . '://' . $host . $basePath);
+                $servers[] = ServerUrl::checked($scheme . '://' . $host . $basePath);
             }
         } else {
             $declared = array_key_exists('servers', $document) ? $document['servers'] : [];
@@ -659,21 +668,23 @@ final class SpecificationNormalizer
                 if ($requestBody !== null || !is_array($raw['schema'] ?? null)) {
                     throw new InvalidArgumentException("Invalid or duplicated body at $where.");
                 }
-                $mediaTypes = $this->collapseJsonMedia($operation['consumes'] ?? $document['consumes'] ?? ['application/json']);
+                $consumes = $operation['consumes'] ?? $document['consumes'] ?? ['application/json'];
+                $mediaTypes = $this->collapseJsonMedia($consumes);
                 // A Swagger `in: body` parameter with a model schema under a form `consumes` (Marketo's asset API) contradicts itself:
                 // a form has fields, not a model. When asked to repair, the body is the JSON model it describes.
                 if ($this->policy->enabled() && count($mediaTypes) === 1 && in_array($mediaTypes[0], [FormSupport::MEDIA, FormSupport::MULTIPART], true)) {
                     $this->policy->note($where, "A body model under consumes {$mediaTypes[0]} was read as application/json.");
-                    $mediaTypes = ['application/json'];
+                    $consumes = $mediaTypes = ['application/json'];
                 }
                 if (count($mediaTypes) !== 1 || !RawMediaSupport::supported(['schema' => $raw['schema']], $mediaTypes[0] ?? '', $document, true)) {
                     $this->requireJsonMedia($mediaTypes, "$where consumes");
                 }
+                $bodySchema = $this->schema($raw['schema'], $dialect, "$where.body");
                 $requestBody = new RequestBodyDefinition(
                     $mediaTypes[0],
-                    $this->schema($raw['schema'], $dialect, "$where.body"),
+                    $bodySchema,
                     (bool) ($raw['required'] ?? false),
-                    $this->swaggerContent($mediaTypes, $raw['schema'], $dialect, "$where.body"),
+                    $this->swaggerContent($consumes, $bodySchema),
                     $this->annotations($raw),
                 );
                 continue;
@@ -720,7 +731,8 @@ final class SpecificationNormalizer
                 new ParameterSerialization($raw['style'] ?? null, $raw['explode'] ?? null,
                     $raw['allowReserved'] ?? null, $raw['allowEmptyValue'] ?? null, $raw['collectionFormat'] ?? null,
                     $dialect === 'swagger2' && $arraySchema ? 'csv' : null),
-                $this->mediaContent($raw['content'] ?? [], $dialect, "$where.parameters." . $raw['name']),
+                $this->mediaContent($raw['content'] ?? [], $dialect, "$where.parameters." . $raw['name'],
+                    array_fill_keys(array_keys($raw['content'] ?? []), $normalizedSchema)),
                 $this->annotations($raw),
             );
         }
@@ -750,15 +762,17 @@ final class SpecificationNormalizer
             $formMedia = isset($content[FormSupport::MEDIA]['schema']) ? FormSupport::MEDIA : FormSupport::MULTIPART;
             $bodyContent = !$hasJson && isset($content[$formMedia]['schema'])
                 ? ['mediaType' => $formMedia, 'schema' => $content[$formMedia]['schema']]
-                : (RawMediaSupport::selected($content, $document, true) ?? $this->jsonContent($content, "$where.requestBody"));
+                : (RawMediaSupport::selected($content, $document, true)
+                    ?? $this->jsonContent($content, "$where.requestBody"));
             if ($bodyContent === null) {
                 throw new InvalidArgumentException("Missing supported request body at $where.");
             }
+            $bodySchema = $this->schema($bodyContent['schema'], $dialect, "$where.requestBody");
             $requestBody = new RequestBodyDefinition(
                 $bodyContent['mediaType'],
-                $this->schema($bodyContent['schema'], $dialect, "$where.requestBody"),
+                $bodySchema,
                 (bool) ($raw['required'] ?? false),
-                $this->mediaContent($raw['content'] ?? [], $dialect, "$where.requestBody"),
+                $this->mediaContent($content, $dialect, "$where.requestBody", [$bodyContent['mediaType'] => $bodySchema]),
                 $this->annotations($raw),
             );
         }
@@ -783,9 +797,9 @@ final class SpecificationNormalizer
             if (!is_array($raw) || isset($raw['$ref'])) {
                 throw new InvalidArgumentException("Unsupported response reference at $where.");
             }
-            $declared = null;
-            $bodyless = $head || $status === '1XX' || (ctype_digit($status)
-                && !\SDKGenerator\Runtime\Operation::allowsResponseBody('GET', (int) $status));
+            $location = "$where.responses.$status";
+            $representations = $raw['content'] ?? [];
+            $bodyless = $head || $status[0] === '1' || in_array($status, ['204', '205', '304'], true);
             if ($bodyless) {
                 $schema = null;
                 $mediaType = null;
@@ -812,47 +826,50 @@ final class SpecificationNormalizer
                 }
                 $mediaType = $schema === null ? null : $produces[0];
             } else {
-                $representations = $raw['content'] ?? [];
+                $representations = AlternativesSupport::select($representations, $location);
+                if (count($representations) < count($raw['content'] ?? [])) {
+                    $this->warnings[] = "$location: Media types match without parameters. Selected "
+                        . implode(', ', array_keys($representations)) . ' over '
+                        . implode(', ', array_keys(array_diff_key($raw['content'], $representations))) . '.';
+                }
                 // `application/octet-stream` means bytes, whatever schema is declared beside it (Infobip's recordings point at an object
                 // model): when asked to repair, the answer is read as binary.
-                if ($this->policy->enabled() && is_array($representations) && isset($representations['application/octet-stream']) && is_array($representations['application/octet-stream'])
+                if ($this->policy->enabled() && isset($representations['application/octet-stream']) && is_array($representations['application/octet-stream'])
                     && count($representations) === 1 && BinaryResponseSupport::media($representations, $document) === null) {
                     $this->policy->note("$where.responses.$status", 'An application/octet-stream answer with a model schema was read as binary.');
                     $representations['application/octet-stream']['schema'] = ['type' => 'string', 'format' => 'binary'];
                 }
-                $binary = BinaryResponseSupport::media($representations, $document);
-                $isSuccess = preg_match('/^2\d\d$/', $status) === 1 && is_array($representations);
-                $streamed = $isSuccess ? StreamingSupport::selected($representations) : null;
-                $declared = $isSuccess && $streamed === null ? AlternativesSupport::select($representations, $document) : null;
-                $content = $declared !== null
-                    ? ['mediaType' => $declared[0]['mediaType'], 'schema' => $declared[0]['schema']]
-                    : ($streamed ?? ($binary !== null
-                    ? ['mediaType' => $binary, 'schema' => BinaryResponseSupport::withSchema($representations[$binary])['schema']]
-                    : (RawMediaSupport::selected($representations, $document, false) ?? $this->jsonContent($representations, "$where.responses.$status"))));
+                $content = StreamingSupport::selected($representations);
+                if ($content === null) {
+                    $binary = BinaryResponseSupport::media($representations, $document);
+                    $content = $binary !== null
+                        ? ['mediaType' => $binary, 'schema' => BinaryResponseSupport::withSchema($representations[$binary])['schema']]
+                        : RawMediaSupport::selected($representations, $document, false) ?? $this->jsonContent($representations, $location);
+                }
                 $schema = $content['schema'] ?? null;
                 $mediaType = $content['mediaType'] ?? null;
             }
-            $schemaForContent = $bodyless && $dialect === 'swagger2' ? ($raw['schema'] ?? null) : $schema;
+            $selected = $schema === null ? null : $this->schema($schema, $dialect, $location);
+            if ($dialect === 'swagger2') {
+                $definition = $bodyless && isset($raw['schema']) ? $this->schema($raw['schema'], $dialect, $location) : $selected;
+                $formats = $definition === null ? [] : $this->swaggerContent($operation['produces'] ?? $document['produces'] ?? ['application/json'], $definition);
+            } else {
+                $formats = $this->mediaContent($representations, $dialect, $location, $selected === null ? [] : [$mediaType => $selected], response: true);
+            }
             $responses[] = new ResponseDefinition(
                 $status,
                 $mediaType,
-                $schema === null ? null : $this->schema($schema, $dialect, "$where.responses.$status"),
-                $dialect === 'swagger2'
-                    ? (!is_array($schemaForContent) ? [] : $this->swaggerContent($operation['produces'] ?? $document['produces'] ?? ['application/json'], $schemaForContent, $dialect, "$where.responses.$status"))
-                    : $this->mediaContent($raw['content'] ?? [], $dialect, "$where.responses.$status"),
+                $selected,
+                $formats,
                 $raw['headers'] ?? [], $raw['links'] ?? [], $this->annotations($raw) + ($bodyless ? ['bodySuppressedByHttp' => true] : []),
-                array_map(fn (array $alternative): array => [
-                    'mediaType' => $alternative['mediaType'], 'encoding' => $alternative['encoding'],
-                    'schema' => $alternative['schema'] === null ? null : $this->schema($alternative['schema'], $dialect, "$where.responses.$status.content.{$alternative['mediaType']}"),
-                ], $declared ?? []),
             );
         }
         // An operation that lists only failures (Petstore's `addPet` declares just a 405 for invalid input) succeeds
         // with any 2XX: the answer is not described, so it is returned as nothing rather than refused.
         $declaresSuccess = array_filter($responses, static fn (ResponseDefinition $response): bool => $response->status === 'default'
             || preg_match('/^2(?:[0-9]{2}|XX)$/', $response->status) === 1) !== [];
-        if ($responses !== [] && !$declaresSuccess && !$head) {
-            $responses[] = new ResponseDefinition('2XX', null, null, [], [], [], ['x-implicit-success' => true], []);
+        if (!$declaresSuccess && !$head) {
+            $responses[] = new ResponseDefinition('2XX', null, null, annotations: ['x-implicit-success' => true]);
         }
         return $responses;
     }
@@ -865,23 +882,30 @@ final class SpecificationNormalizer
             || str_starts_with((string) $key, 'x-'), ARRAY_FILTER_USE_KEY);
     }
 
-    /** @return list<MediaTypeDefinition> */
-    private function mediaContent(array $content, string $dialect, string $where): array
+    /**
+     * @param array<string, SchemaDefinition> $selected Already normalized primary representation.
+     * @return list<MediaTypeDefinition>
+     */
+    private function mediaContent(array $content, string $dialect, string $where, array $selected, bool $response = false): array
     {
         $representations = [];
         foreach ($content as $media => $raw) {
             if (!is_string($media) || !is_array($raw)) {
                 throw new InvalidArgumentException("Invalid content representation at $where.");
             }
-            $schema = null;
+            $schema = $selected[$media] ?? null;
             $unparsed = null;
-            if (array_key_exists('schema', $raw)) {
+            $stream = StreamingSupport::encoding($media) !== null;
+            if ($response && !$stream && $schema === null && RawMediaSupport::rawMedia($media, true)) {
+                $raw = BinaryResponseSupport::withSchema($raw);
+            }
+            $key = isset($raw['itemSchema']) && $stream ? 'itemSchema' : 'schema';
+            if ($schema === null && array_key_exists($key, $raw)) {
                 try {
-                    $schema = $this->schema($raw['schema'], $dialect, "$where.content.$media");
-                } catch (InvalidArgumentException) {
-                    // An unsupported, unselected alternative must remain visible.
-                    // The selected JSON schema is normalized separately and still fails.
-                    $unparsed = $raw['schema'];
+                    $schema = $this->schema($raw[$key], $dialect, "$where.content.$media");
+                } catch (InvalidArgumentException $error) {
+                    $unparsed = $raw[$key];
+                    $this->warnings[] = "$where.content.$media: Unsupported representation. " . $error->getMessage();
                 }
             }
             $representations[] = new MediaTypeDefinition($media, $schema, $raw['encoding'] ?? [], $this->annotations($raw), $unparsed);
@@ -890,30 +914,12 @@ final class SpecificationNormalizer
     }
 
     /** @return list<MediaTypeDefinition> */
-    private function swaggerContent(array $mediaTypes, array $schema, string $dialect, string $where): array
+    private function swaggerContent(array $mediaTypes, SchemaDefinition $schema): array
     {
-        $content = [];
-        foreach ($mediaTypes as $media) {
-            $content[$media] = ['schema' => $schema];
-        }
-        return $this->mediaContent($content, $dialect, $where);
+        return array_map(static fn (string $media): MediaTypeDefinition => new MediaTypeDefinition($media, $schema), $mediaTypes);
     }
 
-    /**
-     * Swagger 2 tools often list several names for the same JSON payload (`application/json` and `text/json`).
-     * When every declared media type is JSON (`text/json` is the legacy alias ASP.NET tooling adds), the first one
-     * stands for all of them.
-     *
-     * @param array<mixed> $mediaTypes
-     * @return array<mixed>
-     */
-    /**
-     * `consumes` / `produces` list alternatives for one schema, preferred first. When the first one is JSON, the SDK
-     * speaks JSON and the others (an XML twin of the same schema, say) are not emitted, as in OpenAPI 3.x.
-     *
-     * @param list<mixed> $mediaTypes
-     * @return list<mixed>
-     */
+    /** Select one default for validation. swaggerContent retains the full list for generation. */
     private function collapseJsonMedia(array $mediaTypes): array
     {
         if (count($mediaTypes) > 1 && is_string($mediaTypes[0] ?? null) && $this->isJsonMediaType($mediaTypes[0])
@@ -926,8 +932,8 @@ final class SpecificationNormalizer
     private function requireJsonMedia(array $mediaTypes, string $where): void
     {
         if (count($mediaTypes) !== 1 || !is_string($mediaTypes[0] ?? null)
-            || !$this->isJsonMediaType($mediaTypes[0])) {
-            throw new InvalidArgumentException("Unsupported media type at $where: only JSON media types are implemented.");
+            || (!$this->isJsonMediaType($mediaTypes[0]) && !RawMediaSupport::structured($mediaTypes[0]))) {
+            throw new InvalidArgumentException("Unsupported media type at $where.");
         }
     }
 
@@ -940,7 +946,7 @@ final class SpecificationNormalizer
         $json = [];
         foreach ($content as $mediaType => $definition) {
             if (!is_string($mediaType) || !$this->isJsonMediaType($mediaType)) {
-                continue; // XML/text alternatives are not emitted by a JSON SDK.
+                continue;
             }
             if (is_array($definition) && !array_key_exists('schema', $definition)) {
                 // A media type that declares no schema accepts any JSON value (OpenAPI: `schema` is optional).
@@ -953,32 +959,12 @@ final class SpecificationNormalizer
             $json[$mediaType] = $definition['schema'];
         }
         if ($json === []) {
-            throw new InvalidArgumentException("No supported JSON representation at $where.");
-        }
-        // Versions of one representation (`application/vnd.elife.search+json;version=1` and `;version=2`, chosen by the
-        // client's Accept): the newest one is the contract, as a client that names none receives it.
-        if (count($json) > 1) {
-            $versions = [];
-            foreach (array_keys($json) as $mediaType) {
-                if (preg_match('/^\s*([^;\s]+)\s*;(?:.*;)?\s*version\s*=\s*"?(\d+(?:\.\d+)*)"?\s*(?:;.*)?$/i', (string) $mediaType, $match) === 1) {
-                    $versions[strtolower($match[1])][(string) $mediaType] = $match[2];
+            foreach ($content as $media => $definition) {
+                if (is_string($media) && RawMediaSupport::structured($media) && isset($definition['schema'])) {
+                    return ['mediaType' => $media, 'schema' => $definition['schema']];
                 }
             }
-            if (count($versions) === 1 && count(reset($versions)) === count($json)) {
-                $byVersion = reset($versions);
-                uasort($byVersion, static fn (string $a, string $b): int => version_compare($b, $a));
-                $newest = (string) array_key_first($byVersion);
-                $json = [$newest => $json[$newest]];
-            }
-        }
-        // Do not silently choose between incompatible JSON contract variants.
-        $first = reset($json);
-        foreach ($json as $mediaType => $schema) {
-            if ($schema !== $first) {
-                throw new InvalidArgumentException(
-                    "Conflicting JSON schemas across media types at $where ($mediaType)."
-                );
-            }
+            throw new InvalidArgumentException("No supported representation at $where.");
         }
         uksort($json, static function (string $a, string $b): int {
             $rank = static function (string $media): int {
@@ -1163,10 +1149,11 @@ final class SpecificationNormalizer
         return array_values(array_unique($names));
     }
 
-    /** Whether every model the discriminator maps to extends this schema through its `allOf`. */
-    private function mappingExtends(array $raw): bool
+    /** A mapped subtype must inherit the base or preserve its declarations after flattening. */
+    private function supportsMapping(array $raw): bool
     {
-        foreach ($raw['discriminator']['mapping'] as $target) {
+        $alias = $flattened = false;
+        foreach ($raw['discriminator']['mapping'] as $tag => $target) {
             if (!is_string($target)) {
                 return false;
             }
@@ -1184,7 +1171,52 @@ final class SpecificationNormalizer
                     $extends = true;
                 }
             }
-            if (!$extends) {
+            if ($extends) {
+                continue;
+            }
+            if (!$this->preservesRecord($raw, $subtype, (string) $tag)) {
+                return false;
+            }
+            if ($subtype === $raw) {
+                $alias = true;
+            } else {
+                $flattened = true;
+            }
+        }
+        // A wrapper cannot also be its own leaf.
+        return !$alias || !$flattened;
+    }
+
+    private function preservesRecord(array $base, array $child, string $tag): bool
+    {
+        $selectorName = $base['discriminator']['propertyName'] ?? null;
+        if (!is_string($selectorName) || !isset($base['properties'][$selectorName])
+            || !is_array($child['properties'] ?? null) || !is_array($base['properties'])
+            || !is_array($base['required'] ?? []) || !is_array($child['required'] ?? [])
+            || array_diff($base['required'] ?? [], $child['required'] ?? [])
+            || array_diff(array_keys($base), ['type', 'properties', 'required', 'title', 'description', 'discriminator', 'example', 'examples'])) {
+            return false;
+        }
+        $annotations = ['title' => true, 'description' => true, 'example' => true, 'examples' => true, 'default' => true];
+        foreach ($base['properties'] as $field => $property) {
+            $other = $child['properties'][$field] ?? null;
+            if (!is_array($property) || !is_array($other)) {
+                return false;
+            }
+            if ($field === $selectorName) {
+                try { $selector = SchemaReferences::raw($other, $this->document); }
+                catch (InvalidArgumentException|\TypeError) { return false; }
+                if (($selector['type'] ?? null) !== 'string'
+                    || array_diff_key($selector, $annotations, ['type' => true, 'enum' => true, 'const' => true])
+                    || (isset($selector['enum']) && (!is_array($selector['enum']) || !in_array($tag, $selector['enum'], true)))
+                    || (array_key_exists('const', $selector) && $tag !== $selector['const'])) {
+                    return false;
+                }
+                if (array_diff_key($property, $annotations) === ['type' => 'string']) {
+                    unset($other['const'], $other['enum']);
+                }
+            }
+            if (array_diff_key($property, $annotations) !== array_diff_key($other, $annotations)) {
                 return false;
             }
         }
@@ -1436,12 +1468,11 @@ final class SpecificationNormalizer
             $raw['allOf'][] = $own;
         }
 
-        // A discriminator whose mapping points at models that do not extend this one (Infobip's `Component`, mapped to standalone
-        // `Box`, `Text`...) selects nothing this SDK can build by inheritance: repaired by dropping the discriminator.
-        if ($this->policy->enabled() && isset($raw['discriminator']['mapping'], $raw['properties']) && is_array($raw['discriminator']['mapping'])
+        if (isset($raw['discriminator']['mapping'], $raw['properties']) && is_array($raw['discriminator']['mapping'])
             && count(array_intersect(['allOf', 'oneOf', 'anyOf'], array_keys($raw))) === 0
-            && !$this->mappingExtends($raw)) {
-            $this->policy->mend($where, "The discriminator mapping targets models that do not extend this one at $where.", 'The discriminator maps to models that do not extend this one: it was dropped.');
+            && !$this->supportsMapping($raw)) {
+            $this->policy->mend($where, "Incompatible discriminator mapping at $where.",
+                'The discriminator cannot preserve the base record in every branch, so it was dropped.');
             unset($raw['discriminator']);
         }
 
@@ -1968,11 +1999,11 @@ final class SpecificationNormalizer
             }
         }
 
-        if ($kind === SchemaKind::Array && $items !== null && array_key_exists('schema', $items->validation)) {
+        if ($kind === SchemaKind::Array && array_key_exists('schema', $items->validation)) {
             $validation['schema'] = ['type' => $nullable ? ['array', 'null'] : 'array', 'items' => $items->validation['schema']];
         }
 
-        if ($kind === SchemaKind::Array && $items !== null && isset($items->validation['jsonSchema'])) {
+        if ($kind === SchemaKind::Array && isset($items->validation['jsonSchema'])) {
             $validation['jsonSchema'] = DeclarativeSchemaRules::conjoin($validation['jsonSchema'] ?? null, json_encode(['items' => json_decode($items->validation['jsonSchema'], false, 512, JSON_THROW_ON_ERROR)], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         }
 
@@ -2012,7 +2043,7 @@ final class SpecificationNormalizer
         if ($schema->kind === SchemaKind::Reference && !isset($knownModels[$schema->reference])) {
             throw new InvalidArgumentException("Unresolved schema reference '$schema->reference' at $where.");
         }
-        foreach ($schema->discriminator?->mapping ?? [] as $target) {
+        foreach ($schema->discriminator->mapping ?? [] as $target) {
             if (!isset($knownModels[$target])) {
                 throw new InvalidArgumentException("Unresolved discriminator mapping '$target' at $where.");
             }

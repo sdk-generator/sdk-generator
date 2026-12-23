@@ -3,178 +3,60 @@
 [![PHP package CI](https://github.com/sdk-generator/sdk-generator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sdk-generator/sdk-generator/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Turn an OpenAPI, Swagger or RAML file, a Postman or Insomnia export, or a browser's HAR capture into a typed PHP SDK you can install with Composer.
+Turn an API contract into a PHP package your team can install with Composer. Call a resource method, edit a typed DTO and let the SDK handle the wire format. When the contract changes, generate a fresh package and review the diff.
 
-```bash
-php bin/generate-sdk.php api.json build/acme-sdk 'Acme\Sdk' acme/sdk
+**Version 5** generates for [SDK Runtime 4](https://github.com/sdk-generator/sdk-runtime/tree/v4.0.0). If you maintain an existing client, read the [migration guide](docs/MIGRATING.md) or use the [4.0.0 documentation](https://github.com/sdk-generator/sdk-generator/tree/v4.0.0).
+
+## Build a package
+
+Use PHP 8.4+ with intl and cURL. Install the generator on your build machine.
+
+```sh
+composer require --dev sdk-generator/sdk-generator:^5.0
+php vendor/bin/generate-sdk.php --inspect api.yaml
+php vendor/bin/generate-sdk.php api.yaml build/accounts 'Example\Accounts' example/accounts
 ```
 
-You get a Composer package with typed models, backed enums, typed collections and one method per operation. Your application then calls the API like this:
+Choose a **new output directory**. The generator checks PHP syntax and filenames before making the package visible. Keep hand-written application code outside it.
+
+OpenAPI, Swagger, [RAML](docs/RAML.md), [Postman](docs/POSTMAN.md), [Insomnia](docs/INSOMNIA.md) and [HAR](docs/HAR.md) share the same PHP compiler. Start with [inspection](docs/CONTRACT_INSPECTION.md) to see assumptions and repairs.
+
+## Use the SDK
+
+The [Accounts example](tests/fixtures/accounts-openapi31.json) generates the following API. Run `composer install` inside the generated package to try it locally. Replace the example hostname with your own service.
 
 ```php
-$user = Users::getById(88);
+require __DIR__ . '/vendor/autoload.php';
+
+use Example\Accounts\AccountsSDK;
+use Example\Accounts\Api\UsersApi;
+use Example\Accounts\DTO\NewUser;
+use Example\Accounts\Query\GetUserQuery;
+use SDKRuntime\Connector;
+
+AccountsSDK::connect(new Connector('https://api.example.test/v1', http_errors: true));
+
+$query = new GetUserQuery();
+$query->verbose = false;
+$user = UsersApi::getById(7, query: $query);
 
 $body = new NewUser();
-$body->name = 'Grace';
-$created = Users::post($body);
+$body->name = 'Ana';
+$created = UsersApi::post($body);
 ```
 
-**[Everything it can do](docs/CAPABILITIES.md)** covers inputs, generated code, validation, HTTP, authentication, benchmarks and 25 generated SDKs.
+The application installs the SDK. Composer brings in **SDK Runtime 4** for hydration and validation, [**SDK Client 0.2**](https://github.com/sdk-generator/sdk-client) for HTTP, authentication and message formats, and [**Typed Array 2**](https://github.com/sdk-generator/typed-array) for typed lists and maps. All three are independently usable libraries. The generator stays on the build machine.
 
-## Who it is for
+## What changes at scale
 
-PHP developers who consume a REST API and want a client that is typed, validated and cheap to maintain: when the contract changes, you regenerate. The API may publish an OpenAPI, Swagger or RAML contract, share a Postman collection, or publish nothing at all: then you record its traffic as a HAR in the browser and generate from that, or write the client by hand on the [runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/writing-an-sdk-by-hand.md).
+We regenerated 25 packages twice. The output was reproducible and covered all 3,984 existing method and path pairs plus five commercetools POST operations. [Measurements and limits](docs/COMPARISON.md) distinguish generation, installed dependencies and the cost of a call.
 
-The goal is **full OpenAPI coverage**, and it is not there yet: today it covers the subset described in [supported scope](docs/SUPPORTED_SCOPE.md), and what is still missing is listed in the [roadmap](pendientes.md). What it does not support is rejected with a clear message instead of being silently ignored.
+## Guides
 
-## How it fits together
+- [Build from a checkout, inspect inputs and use the PHP compiler](docs/COMPILER.md)
+- [Connections, accounts, authentication, parameters and errors](docs/RUN_GENERATED_SDK.md)
+- [Models, wire names, validation and collections](docs/COLLECTIONS.md)
+- [Capabilities and contract catalog](docs/CAPABILITIES.md) · [Coverage limits](docs/SUPPORTED_SCOPE.md)
+- [Tests](tests/README.md) · [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [Roadmap](pendientes.md)
 
-| Piece | Role |
-| --- | --- |
-| **sdk-generator** (this repository) | Build tool that reads the contract and writes a Composer package. |
-| **Generated SDK** | Installable Composer package with API-specific models and operations. Its manifest declares direct dependencies on `sdk-runtime` and `typed-array`. |
-| [**sdk-runtime**](https://github.com/sdk-generator/sdk-runtime) | Independently released PHP library for HTTP, authentication, JSON hydration, validation, errors and retries. Hand-written clients can use it directly. |
-| [**typed-array**](https://github.com/sdk-generator/typed-array) | Independently released PHP library for typed collections, used directly by the generated SDK and by the runtime. |
-
-An application consuming a generated SDK installs that SDK and Composer resolves its dependencies. Use `sdk-generator` when you generate or regenerate the package.
-
-The 25 generated SDKs released on GitHub include Frankfurter (5 operations), Stripe (612) and Infobip (1,004). [SDK list and source contracts](docs/CAPABILITIES.md#9-proven-on-real-apis)
-
-## Requirements
-
-The generator requires PHP 8.4 or newer, the `intl` extension and Composer 2.2 or newer. Its [Composer manifest](composer.json) declares runtime `^3.0.0`. SDKs generated by 4.x separately declare `sdk-generator/sdk-runtime` `^3.0` and `sdk-generator/typed-array` `^1.5`. SDKs generated by 3.0.0 in separate-input mode require runtime `^2.1`.
-
-Namespaces since 2.0.0: the generator is `SDKGenerator\Generator` and the code it writes extends `SDKGenerator\Runtime`. Versions 1.x used `Dmorenof\SdkGenerator` and `Dmorenof\SdkRuntime`; to upgrade, regenerate your SDKs (see the [CHANGELOG](CHANGELOG.md) and the runtime's [migration guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/MIGRATING.md)).
-
-```bash
-composer require --dev "sdk-generator/sdk-generator:^4.0"
-```
-
-## Quick start
-
-Run this example from the generator repository at the release you want to use. If you installed the generator with Composer, invoke `php vendor/bin/generate-sdk.php` with the same four arguments and the path to your spec. For a local checkout before its dependencies have been published, use the [local installation instructions](docs/RUN_GENERATED_SDK.md#2-install-the-generated-package-independently).
-
-```bash
-composer install
-php bin/generate-sdk.php \
-    tests/fixtures/accounts-openapi31.json \
-    build/accounts-sdk \
-    'Example\AccountsSdk' \
-    example/accounts-sdk
-cd build/accounts-sdk && composer install
-```
-
-Arguments: the specification (JSON or YAML, RAML 1.0/0.8, a Postman collection, an Insomnia v5 export, or an HTTP Archive `.har`), an output directory (empty or absent), the PHP root namespace and the Composer package name.
-
-Using the generated SDK:
-
-```php
-use Example\AccountsSdk\{Configuration, ExampleAccountsSDK, Users};
-use Example\AccountsSdk\DTOs\NewUser;
-
-$config = new Configuration();
-$config->baseUrl = 'https://api.example.test/v1';
-ExampleAccountsSDK::configure($config);
-
-$user = Users::getById(88);
-$body = new NewUser();
-$body->name = 'Grace';
-$body->validateForRequest();
-$created = Users::post($body);
-```
-
-Static route classes (`Users::...`) mirror the URL structure and share one configuration. For independent connections use `Client::connect($config)` and `$client->resource(Resources\Users::class)` with the generated namespace. The Accounts specification is synthetic. Use the base URL and resource names from your contract for a real call.
-
-Body, query, header and cookie arguments are [separate in 4.x](docs/SEPARATE_INPUTS.md). Referenced schemas keep their DTO path across operations. `Users::post($body)` sends the DTO as the body. Query and header objects can be omitted when their contract parameters are optional. See [where each object is generated](docs/SEPARATE_INPUTS.md#where-generated-objects-live) and [when query and headers are required](docs/SEPARATE_INPUTS.md#when-query-and-headers-can-be-omitted).
-
-## Options
-
-| Option | Effect |
-| --- | --- |
-| `--strict` | Refuse anything the generator cannot execute, **and every defect it would otherwise repair** (see below). |
-| `--skip-unsupported` | Leave out, and list, the operations the generator cannot execute (for example a response that is an image), instead of refusing the whole API. |
-| `--server=https://host` | The server of a document that does not name one (Swagger without `host`, OpenAPI without `servers`). |
-| `--postman-environment=env.json` | Resolve the variables of a Postman collection (or a HAR) with an exported Postman environment. |
-| `--validate-formats` | Assert declared formats (`date-time`, `uuid`, …). |
-| `--inspect` / `--dry-run` | Report what would be generated without writing files. See [contract inspection](docs/CONTRACT_INSPECTION.md). |
-
-| `--resolve-local-references`, `--reference-root=DIR` | Follow `$ref` to local files. See [file references](docs/FILE_REFERENCES.md). |
-
-## Defective documents
-
-Published contracts often break the specification in ways that have one obvious reading: a path placeholder with no declared parameter, a `type: string` beside a `oneOf` of objects, a multipart body that is a single binary string. Without `--strict` the generator mends what it can **without guessing**, generates the SDK and reports each repair as a `repaired_defect` diagnostic (printed on generation, listed by `--inspect`). With `--strict` the same document is refused. The repairs are listed in the [CHANGELOG](CHANGELOG.md) (1.15.0). A defect with no obvious reading is still an error.
-
-## Validation, in short
-
-A generated PHP 8.4 setter checks the value you assign. A typed list checks its own rules when you add an item. Call `$dto->validateForRequest()` after building a DTO in steps or editing a nested value to check the whole request.
-
-When a list is the request body, the operation checks its own limits and any item rules the list cannot enforce. The SDK checks `int32` ranges automatically. Enable `--validate-formats` for other formats. [Where each rule is checked](docs/COLLECTIONS.md#where-each-rule-is-checked)
-
-Responses are hydrated when values fit the declared PHP types. Use `validateForResponse()` on a DTO or `validateContents()` on a typed root list to check its rules explicitly. [Runtime validation guide](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/validation.md)
-
-## What is supported
-
-- Swagger 2.0, OpenAPI 3.0.x, 3.1.x and 3.2.x (read as 3.1), in JSON or YAML.
-- Postman collections v2.1 (and v2.0): read as the OpenAPI document they describe, with schemas inferred from the saved examples; `--postman-environment=env.json` resolves its variables with an exported environment. See [Postman collections](docs/POSTMAN.md).
-- Insomnia v5 exports: use the OpenAPI document from an API design or infer a contract from an HTTP collection and its saved examples. [Insomnia exports](docs/INSOMNIA.md)
-- RAML 1.0 and 0.8, with `!include`, libraries, traits and resource types: read as the OpenAPI document they describe. See [RAML](docs/RAML.md).
-- HTTP Archives (HAR), as the browser's developer tools or a proxy save them, for an API with no specification: the API calls are read as examples, like a Postman collection. See [HTTP Archives](docs/HAR.md).
-- Models, enums, typed collections, maps, discriminators, `allOf`/`oneOf`/`anyOf` within limits.
-- Path, query, header and cookie parameters; JSON, forms, multipart, text and binary bodies; exact/range/default response selection.
-- Security: API key, HTTP basic/bearer, OAuth2 and OpenID Connect (a token you supply, or a token provider such as `OAuth2ClientCredentials`) an OpenID Connect scheme's `openIdConnectUrl` (the generated client offers `Client::openIdDiscovery()`, which fetches the provider's endpoints) and, in OpenAPI 3.1, `mutualTLS` (a `ClientCertificate` the default Guzzle transport presents in the TLS handshake of the operations that require it), selected per operation. OAuth2 endpoints and scopes are not generated into the SDK.
-
-Not supported (rejected, not ignored): remote `$ref`, structured XML/CSV models and the more exotic schema compositions. The exact list is in [SUPPORTED_SCOPE.md](docs/SUPPORTED_SCOPE.md).
-
-## Performance on the same API contracts
-
-The corrected local candidate and OpenAPI Generator 7.26.0 (PHP, Guzzle, modern templates) generated SDKs from the same five contracts. The 2026-12-11 follow-up used PHP 8.4.28 and a simulated HTTP transport. The warm figures are medians across 32 paired runs. The Stripe first-call figures use 24 paired runs. Size counts actual bytes, in decimal MB.
-
-| SDK and scenario | Generated PHP, candidate / OAG | Installed, candidate / OAG | Latency, candidate / OAG |
-| --- | ---: | ---: | ---: |
-| PokeAPI, one Pokémon | 0.95 / 5.15 MB | 3.74 / 6.68 MB | 2.48 / 6.45 ms warm |
-| Casafari, types | 0.96 / 4.74 MB | 3.75 / 6.28 MB | 105.7 / 133.8 µs warm |
-| Wikimedia, top articles | 0.24 / 1.82 MB | 3.03 / 3.34 MB | 0.86 / 1.56 ms warm |
-| met.no, compact forecast | 0.06 / 0.39 MB | 2.85 / 1.88 MB | 0.61 / 1.63 ms warm |
-| Stripe, client + first call | 11.03 / 66.84 MB | 13.82 / 68.83 MB | 4.18 / 89.63 ms without OPcache |
-
-The candidate generated all 807 operations across the five contracts. With a warmed OPcache file cache, Stripe client setup plus first call took 1.65 ms versus 15.17 ms. Casafari's location lookup took 48.8 µs warm versus 44.4 µs. A single small SDK such as met.no can install more bytes because it includes the shared runtime. The earlier accounts and orders runs cover the first-call cost of small responses. [Follow-up and raw data](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md) · [Earlier startup measurements](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#small-api-startup)
-
-Against the previously published packages, warm calls took 24.7% less time for one Pokémon and returned to the published level for Casafari types. Wikimedia's native-constructor control found no repeatable slowdown. Stripe's warm list of 50 customers took 8.8–9.0% less time. A later PokeAPI list replay measured client creation, query creation and the first call in a fresh PHP process. The median fell from 3.845 to 3.799 ms without OPcache and from 1.587 to 1.551 ms with a warmed OPcache file cache, over 324 paired blocks in each mode. [Warm-call regression measurements](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md#integrated-replay) · [PokeAPI list startup](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-pokeapi-list-cold/REPORT.md#final-repeat)
-
-The generated resource uses named arguments for the query and exposes the response as typed properties.
-
-```php
-$client = \PokeApiSDK\Client::connect(new \PokeApiSDK\Configuration());
-$pokemon = $client->resource(\PokeApiSDK\Resources\Api\V2\Pokemon::class);
-echo $pokemon->getById('25')->name;
-
-$query = new \PokeApiSDK\Params\Query\Api\V2\Pokemon\Get(limit: 20);
-$page = $pokemon->get($query);
-```
-
-- **A model is plain typed properties**. PHP 8.4 property hooks enforce the declared constraints on assignment.
-- **Authentication works from the contract**. For OAuth2 client credentials, give the SDK a client ID and secret. It fetches and refreshes the token and retries after a 401.
-- **Errors are typed**. An error body described by the contract arrives as a typed ApiException error, with one shared type for identical bodies.
-- **Policies live in one Configuration**. Configure retries, redirects, timeouts, middleware, proxies and servers there.
-- **Unsupported operations are reported**. Use the inspect option to see required features and skip-unsupported to generate the executable operations.
-
-See the [commercial generator comparison](docs/COMPARISON.md) for additional measurements.
-## Documentation
-
-**[Everything it can do](docs/CAPABILITIES.md)** · [Supported scope](docs/SUPPORTED_SCOPE.md) · [Postman collections](docs/POSTMAN.md) · [RAML](docs/RAML.md) · [HTTP Archives](docs/HAR.md) · [Design and naming](docs/SDK_DESIGN.md) · [Public API](docs/PUBLIC_API.md) · [Ready-to-use client](docs/READY_TO_USE_CLIENT.md) · [Try without local PHP](docs/TRY_WITHOUT_LOCAL_PHP.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md) · [Roadmap](pendientes.md)
-
-One document per feature area lives in [docs/](docs/): forms, query arrays and objects, path styles, cookies, responses, error payloads, schema rules and more.
-
-## Development
-
-```bash
-composer install
-composer validate --strict --no-check-lock
-bash ci/run-tests.sh --coverage
-```
-
-CI runs PHPUnit on PHP 8.4 and 8.5, minimum compatible dependencies, an advisory audit, and installs and smoke-tests generated SDKs.
-
-## License
-
-MIT — [LICENSE](LICENSE).
+Released under the [MIT license](LICENSE).

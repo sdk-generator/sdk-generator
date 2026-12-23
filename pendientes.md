@@ -1,44 +1,23 @@
-# Pendientes — sdk-generator
+# SDK Generator roadmap
 
-**Estado al 2026-12-11.** El generador 4.0.0 y los 25 SDK generados están disponibles en Packagist. Cada SDK generado declara `sdk-runtime:^3.0` y `typed-array:^1.5`. Casafari 0.11.0 completó esta tanda de actualizaciones. [Generador](https://packagist.org/packages/sdk-generator/sdk-generator#v4.0.0) · [Casafari](https://packagist.org/packages/sdk-generator/casafari-sdk#v0.11.0) · [Catálogo](docs/CAPABILITIES.md) · [Notas de publicación](CHANGELOG.md)
+## Generated packages
 
-## Compatibilidad y cobertura OpenAPI
+- Review repairs and omissions for each contract before changing published SDKs. Compare consumer behavior as well as the method and path inventory. Start with the [migration guide](docs/MIGRATING.md).
+- Check unrepresentable discriminator branches in commercetools and ambiguous alternatives in other contracts. Preserve field data when a base record is insufficient.
+- Extend regeneration tests for additional collisions between inline enums, shared query groups and names derived from operation IDs.
+- Complete outgoing checks for constrained scalar collection elements, root schema assertions, nullable response roots and overlapping numeric unions. Verify cases with both scalar and object alternatives.
+- Exercise complex response headers, multipart part metadata, mixed encodings and paths where a variable is embedded in literal text. Complete named server selection for OpenAPI 3.2.
+- Preserve the procedure for rebuilding the merged SendGrid document. Track the source of each correction in the SDK that owns its contract.
 
-- [ ] **Compatibilidad antes de publicar.** El runtime 3.0.0 rechaza `[null]` al comprobar `items` con reglas de formato aunque se permita `null` por elemento. Probar los SDK generados con una versión que admita `items.nullable` y ajustar la dependencia mínima. La rama del runtime que lo admite usa `SDKRuntime` y requiere migrar las importaciones y los formularios. Validar la instalación sin alias y repetir la CI de los SDK. [Reglas de las listas](docs/COLLECTIONS.md#where-each-rule-is-checked)
-- [ ] **Publicar la corrección del formateador en Windows.** La 4.0.0 falla al procesar `--rules`. La corrección de esta rama se verificó con PHP 8.4.28 nativo y en Docker. [Changelog](CHANGELOG.md#unreleased)
-- [ ] **Referencias y esquemas.** Completar referencias remotas y dinámicas, ámbitos con `$id` y `$anchor`, ubicaciones arbitrarias de esquemas y hermanos de validación de `$ref`. Priorizar con casos mínimos las uniones nativas de objeto y lista, `allOf` general, `not` y condicionales generales y `const` complejo. [Alcance](docs/SUPPORTED_SCOPE.md#remaining-boundaries)
-- [ ] **Parámetros, formularios y medios.** Ampliar la lectura y emisión de esquemas de parámetros anidados, las reglas de propiedades adicionales en formularios y la metadata de `encoding` multipart. Emitir y probar las alternativas de representación a medida que el runtime pueda ejecutarlas. [Formularios](docs/FORMS.md) · [Medios](docs/MIME_MEDIA.md) · [Pendientes del runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/pendientes.md)
-- [ ] **Cabeceras de respuesta.** Completar esquemas con objetos, arrays anidados, uniones o `content`. Los escalares, sus listas y los enums ya se leen tipados con `lastResponse()->headers->get()`. [Changelog de cabeceras tipadas](CHANGELOG.md) · [Respuestas del runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/responses.md)
-- [x] **Alinear la documentación de servidores.** [Alcance](docs/SUPPORTED_SCOPE.md#server-selection-and-url-resolution) explica los servidores relativos, la precedencia, la selección por índice y los cambios de URL por configuración.
-- [ ] **Servidores por nombre de OpenAPI 3.2.** Propagar `servers[].name` para usar la selección existente del runtime. Definir qué selección debe aplicarse cuando un ámbito declara un solo servidor fijo con nombre y el cliente tiene otro `baseUrl` configurado. [Configuración en el runtime](https://github.com/sdk-generator/sdk-runtime/blob/main/docs/transport.md#servers)
-- [ ] **Reglas de las listas nativas de parámetros.** Decidir cómo cubrir `minItems` y otras reglas cuando el usuario modifica la lista en sitio. Los hooks impiden mutaciones como `$query->tags[] = $tag`. Hoy se comprueba la lista al construir el objeto y se puede llamar a `validate()` explícitamente después de una mutación. [Entradas separadas](docs/SEPARATE_INPUTS.md)
-- [ ] **Construcción cómoda de DTOs JSON.** Evaluar argumentos con nombre mediante una API aditiva como `User::of(name: 'Ana')`, con pruebas de validación y PHPStan al máximo. Se conserva `__construct(?object $json = null)` para la hidratación. Las clases de parámetros y formularios inline ya admiten argumentos con nombre. [Entradas separadas](docs/SEPARATE_INPUTS.md)
-- [ ] **Porción de ruta pegada a texto.** Decidir cómo debe serializarse `asset{url_path}` cuando el valor contiene barras. El segmento completo `{url_path}` de uDA ya las conserva. [SDK de uDA](https://github.com/sdk-generator/uda-sdk)
+## Readers
 
-## Validación contra APIs reales
+- Extend coverage for remote and dynamic references, anchors, nested schema resources and conditional JSON Schema assertions.
+- WSDL and XSD need request, response and SOAP Fault examples against a local service.
+- GraphQL needs a schema plus operation documents, independent variables for operations on the same path and preservation of partial data together with errors.
+- Assess API Blueprint, AsyncAPI, gRPC, Insomnia v4 and Bruno against concrete inputs before committing to additional readers.
 
-- [ ] **Aislar fallos externos en `Live public APIs`.** El 2026-12-07 Petstore v3 devolvió HTTP 500 en `GET /store/inventory`. Petstore v2, Frankfurter y httpbin pasaron. Decidir si distinguir un fallo conocido de disponibilidad, sustituir el endpoint o retirar esa prueba. Mantener el fallo de CI cuando la especificación, la generación o el cliente tengan una regresión. [Workflow](.github/workflows/live-apis.yml) · [Ejecución del 7 de diciembre](https://github.com/sdk-generator/sdk-generator/actions/runs/47875803360)
-- [ ] **Probar con credenciales autorizadas.** Ejecutar pruebas de integración de [Casafari 0.11.0](https://github.com/sdk-generator/casafari-sdk/releases/tag/v0.11.0), [Mollie](https://github.com/sdk-generator/mollie-sdk) y [Stripe](https://github.com/sdk-generator/stripe-sdk) en sus entornos de prueba o con cuentas de prueba. Hacer lo mismo con Mailjet, GoCardless, NeutrinoAPI, Marketo, Infobip y Floorfy cuando haya cuentas autorizadas. La publicación de Casafari 0.11.0 se verificó con una instalación limpia y respuestas simuladas.
-- [ ] **Completar contratos con evidencia del proveedor.** Revisar las respuestas abiertas de checkout y campañas en [Aplazame](https://github.com/sdk-generator/aplazame-sdk), los modelos y respuestas de [Restb.ai](https://github.com/sdk-generator/restb-sdk) y las respuestas sin tipo de [Catastro](https://github.com/sdk-generator/catastro-sdk). Contrastar el contrato de [Trustpilot](https://github.com/sdk-generator/trustpilot-sdk), transcrito por un tercero, y verificarlo con una cuenta autorizada.
-- [ ] **Reproducir la actualización del contrato de SendGrid.** Se conserva el contrato unificado de los 46 productos en [sendgrid-sdk](https://github.com/sdk-generator/sendgrid-sdk/blob/master/contract/sendgrid.json). Falta documentar o compartir el procedimiento para reconstruirlo desde los documentos originales cuando vuelvan a cambiar.
+## Evidence
 
-## Formatos de entrada
+Keep recipes, samples and reproduction details in [SDK Benchmark](https://github.com/sdk-generator/sdk-benchmark). Expand the [measured cases](docs/COMPARISON.md) to additional generated calls and revisit comparative PHPStan coverage for OpenAPI Generator and Fern.
 
-- [x] **Insomnia v5.** Los diseños con OpenAPI inline y las colecciones HTTP usan la vía de generación existente. [Guía de importación](docs/INSOMNIA.md)
-- [ ] **WSDL/SOAP y GraphQL.** Resolver la representación de envelopes, XML y faults en SOAP. Para GraphQL, decidir cómo identificar varias operaciones tipadas que envían `POST` a la misma ruta y cómo exponer `data` y `errors` cuando llegan juntos en la respuesta.
-- [ ] **Otros formatos.** Evaluar API Blueprint, AsyncAPI para HTTP, gRPC/protobuf con transcodificación HTTP e importación de Insomnia v4 y Bruno.
-- [ ] **Postman.** Probar más colecciones reales contra su servidor y decidir la cobertura de `oauth1`, `digest`, `hawk`, `awsv4`, `ntlm`, `akamai` y `edgegrid`. El generador emite un aviso y la operación queda sin esa autenticación. [Postman](docs/POSTMAN.md)
-- [x] **RAML 1.0.** Repetido el TCK con una selección reproducible. Los resultados coinciden con la 4.0.0. Quedan los casos con cuerpo tipado únicamente en XML o `text/plain` y un enum duplicado que se rechaza en modo estricto. [Prueba del TCK](docs/RAML.md#raml-10-compatibility-kit)
-- [ ] **HAR.** Ampliar la validación con capturas autorizadas de aplicaciones reales y decidir cómo reconocer identificadores de ruta con forma de palabra, como `/users/ana`. [HAR](docs/HAR.md)
-
-## Benchmarks
-
-Las muestras, los métodos y los resultados se conservan en [sdk-benchmark](https://github.com/sdk-generator/sdk-benchmark). El 2026-12-11 se repitieron la [comparación de generación](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11/REPORT.md#generation), la [de Fern en PokeAPI](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-regression-followup/REPORT.md#fern-replay) y el [arranque en frío de PokeAPI con las versiones de publicación](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/commercial/results/2026-12-11-release-build/REPORT.md). La comparación de generación con OpenAPI Generator tiene un [workflow manual](https://github.com/sdk-generator/sdk-benchmark/actions/workflows/compare-openapi-generator.yml).
-
-- [ ] **Fern.** Decidir si compensa automatizar la comparación en CI. La repetición documentada usa su CLI y Docker.
-- [ ] **Análisis estático de competidores.** Repetir PHPStan al máximo con los SDK actuales de Fern y OpenAPI Generator. La última comparación específica registrada es del 2026-12-03. [Método y resultados](docs/COMPARISON.md#5-static-analysis-measured)
-
-## Referencias históricas
-
-- La regeneración con el generador 4.0.0 cierra la migración general. Las fuentes publicadas de [eLife 0.4.0](https://github.com/sdk-generator/elife-sdk/tree/v0.4.0/src), [commercetools 0.5.0](https://github.com/sdk-generator/commercetools-sdk/tree/v0.5.0/src) y [Rick and Morty 0.4.0](https://github.com/sdk-generator/rick-and-morty-sdk/tree/v0.4.0/src) ya están libres de `BRANCH_SCHEMAS`.
-- La [auditoría de contratos de noviembre](https://github.com/sdk-generator/sdk-generator/blob/v2.0.0/pendientes.md#cobertura-medida-con-especificaciones-oficiales) conserva los resultados de `--inspect` y la procedencia de los contratos. El [CHANGELOG](CHANGELOG.md) recoge los cambios publicados. El [proceso de publicación](RELEASING.md) recoge las comprobaciones para cada versión.
+[Supported scope](docs/SUPPORTED_SCOPE.md) · [Change log](CHANGELOG.md) · [Release process](RELEASING.md)

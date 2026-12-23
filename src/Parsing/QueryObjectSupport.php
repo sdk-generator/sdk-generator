@@ -84,7 +84,7 @@ final class QueryObjectSupport
         }
         try { $schema = SchemaReferences::resolve($parameter->schema, $models); }
         catch (\InvalidArgumentException) { return false; }
-        if ($schema === null || $schema->kind !== SchemaKind::Object || $schema->discriminator !== null
+        if ($schema->kind !== SchemaKind::Object || $schema->discriminator !== null
             || ($parameter->location !== 'query' && $schema->nullable) || $schema->enumValues !== []
             || ($schema->additionalProperties !== false && !($schema->additionalProperties instanceof SchemaDefinition))) {
             return false;

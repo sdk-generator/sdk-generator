@@ -23,15 +23,12 @@ final class ParameterContentSupport
         $definition = reset($content);
         if (!in_array($media, ['application/json', 'text/plain'], true) || !is_array($definition)
             || !is_array($definition['schema'] ?? null) || !empty($definition['encoding'])
-            || (($parameter['in'] ?? '') === 'cookie' && $media !== 'text/plain')) {
+            || ($parameter['in'] === 'cookie' && $media !== 'text/plain')) {
             return null;
         }
-        if (($parameter['in'] ?? '') === 'cookie') {
-            try {
-                \SDKGenerator\Runtime\CookieHeader::pair($parameter['name'] ?? '', '');
-            } catch (\UnexpectedValueException|\TypeError) {
-                return null;
-            }
+        if ($parameter['in'] === 'cookie' && (!is_string($parameter['name'] ?? null)
+            || !preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/D', $parameter['name']))) {
+            return null;
         }
         return ['mediaType' => $media, 'schema' => $definition['schema']];
     }

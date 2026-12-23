@@ -105,21 +105,19 @@ final class HarArchive
             [$template, $variables] = $this->template($call['segments'], $call['origin'] === $origin ? count($base) : 0, $call);
             $key = $call['method'] . ' ' . $call['origin'] . $template;
             if (!isset($operations[$key])) {
-                $operations[$key] = ['call' => $call, 'template' => $template, 'variables' => $variables, 'query' => [], 'responses' => [], 'body' => null];
+                $operations[$key] = ['call' => $call, 'template' => $template, 'variables' => $variables, 'query' => [], 'responses' => []];
             }
-            $operation = &$operations[$key];
             // A key repeated in one call (`tag=a&tag=b`) stays repeated, so it is read as a list; keys of other calls are added.
             $counts = array_count_values(array_column($call['query'], 'key'));
-            $known = array_count_values(array_column($operation['query'], 'key'));
+            $known = array_count_values(array_column($operations[$key]['query'], 'key'));
             foreach ($call['query'] as $pair) {
                 if (($known[$pair['key']] ?? 0) < ($counts[$pair['key']] ?? 0)) {
-                    $operation['query'][] = $pair;
+                    $operations[$key]['query'][] = $pair;
                     $known[$pair['key']] = ($known[$pair['key']] ?? 0) + 1;
                 }
             }
-            $operation['body'] ??= $call['body'];
-            $operation['responses'][] = $call['response'];
-            unset($operation);
+            $operations[$key]['body'] ??= $call['body'];
+            $operations[$key]['responses'][] = $call['response'];
         }
 
         $items = [];
@@ -144,7 +142,7 @@ final class HarArchive
             if ($call['auth'] !== null) {
                 $request['auth'] = $call['auth'];
             }
-            if ($operation['body'] !== null) {
+            if (isset($operation['body'])) {
                 $request['body'] = $operation['body'];
             }
             $items[] = ['name' => $call['method'] . ' ' . preg_replace('/:([A-Za-z0-9_]+)/', '{$1}', $path), 'request' => $request, 'response' => $operation['responses']];

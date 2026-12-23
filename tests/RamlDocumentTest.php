@@ -4,18 +4,16 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler\Source;
 use SDKGenerator\Generator\Parsing\ForeignSpecification;
 use SDKGenerator\Generator\Parsing\RamlDocument;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
-use SDKGenerator\Generator\Tests\Support\Cfg;
-use SDKGenerator\Runtime\Security\SecurityCredentials;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKRuntime\Connector;
 use GuzzleHttp\Psr7\Response;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
-use Psr\Http\Message\ResponseInterface;
+use SDKClient\Authentication\{ApiKey, Security};
 
 final class RamlDocumentTest extends TestCase
 {
@@ -27,23 +25,6 @@ final class RamlDocumentTest extends TestCase
     {
         $document = ($raml ?? new RamlDocument())->toOpenApi((string) file_get_contents($path), $path);
         return json_decode(json_encode($document, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-    }
-
-    public static function setUpBeforeClass(): void
-    {
-        $source = json_encode((new RamlDocument())->toOpenApi((string) file_get_contents(self::API), self::API), JSON_THROW_ON_ERROR);
-        $files = (new PhpExecutableEmitter('Example\\RamlLibrary', 'example/raml-library'))
-            ->emit((new SpecificationNormalizer())->fromJson($source, strict: true));
-        // Parents before the classes that extend them.
-        foreach (['src/Client.php', 'src/Configuration.php', 'src/LibraryAPISDK.php', 'src/DTOs/Item.php'] as $path) {
-            eval(substr($files[$path], strlen('<?php')));
-            unset($files[$path]);
-        }
-        foreach ($files as $path => $source) {
-            if (str_ends_with($path, '.php')) {
-                eval(substr($source, strlen('<?php')));
-            }
-        }
     }
 
     public function testRecognisesRamlByItsFirstLine(): void
@@ -222,24 +203,23 @@ final class RamlDocumentTest extends TestCase
 
     public function testTheGeneratedSdkSendsAndReadsWhatTheContractSays(): void
     {
-        $http = new class implements ClientInterface {
-            /** @var list<RequestInterface> */
-            public array $calls = [];
-            public function sendRequest(RequestInterface $request): ResponseInterface
-            {
-                $this->calls[] = $request;
-                return new Response(200, ['Content-Type' => 'application/json'],
-                    '[{"stars": 5, "text": "Great", "reviewer": {"name": "Ana"}}]');
-            }
-        };
-        $client = \Example\RamlLibrary\Client::connect(Cfg::make('https://eu.library.example.com/v2', $http, [],
-            new SecurityCredentials(['key' => 'secret-key'])));
-        $reviews = $client->resource(\Example\RamlLibrary\Resources\Books\ByBookId\Reviews::class)->get(42);
+        FixtureClient::load((new Source())->read(self::API, strict: true), 'Example\\RamlLibrary');
+        $http = new FixtureClient(new Response(200, ['Content-Type' => 'application/json'],
+            '[{"stars": 5, "text": "Great", "reviewer": {"name": "Ana"}}]'));
+        \Example\RamlLibrary\RamlLibrarySDK::connect(new Connector(
+            'https://eu.library.example.com/v2',
+            http_errors: true,
+            transport: $http,
+            security: new Security(['key' => ApiKey::header('X-Api-Key', 'secret-key')]),
+        ));
+        $method = new \ReflectionMethod(\Example\RamlLibrary\Api\BooksReviewsApi::class, 'getByBookId');
+        $path = (string) $method->getParameters()[0]->getType();
+        $reviews = \Example\RamlLibrary\Api\BooksReviewsApi::getByBookId(new $path(['bookId' => 42]));
 
         self::assertSame('Ana', $reviews[0]->reviewer->name);
         self::assertSame(5, $reviews[0]->stars);
-        self::assertSame('https://eu.library.example.com/v2/books/42/reviews', (string) $http->calls[0]->getUri());
-        self::assertSame('secret-key', $http->calls[0]->getHeaderLine('X-Api-Key'));
-        self::assertTrue(is_subclass_of(\Example\RamlLibrary\DTOs\Book::class, \Example\RamlLibrary\DTOs\Item::class));
+        self::assertSame('https://eu.library.example.com/v2/books/42/reviews', (string) $http->requests[0]->getUri());
+        self::assertSame('secret-key', $http->requests[0]->getHeaderLine('X-Api-Key'));
+        self::assertTrue(property_exists(\Example\RamlLibrary\DTO\Book::class, 'id'));
     }
 }

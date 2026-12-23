@@ -33,11 +33,20 @@ final class ForeignSpecification
             str_contains($trimmed, 'insomnia.rest/5.0') => SpecificationData::yaml($trimmed),
             default => null,
         };
+        if (is_array($decoded) && ($decoded['type'] ?? null) === self::INSOMNIA_DESIGN_TYPE && str_starts_with($trimmed, '{')) {
+            // Keep literal identity inside schema keywords such as an enum containing an empty object.
+            $decoded = SpecificationData::json($trimmed);
+        }
+        return self::fromDocument($decoded, $postmanEnvironment);
+    }
+
+    /**
+     * @param array<string,mixed>|null $postmanEnvironment
+     * @return array{format:string,code:string,document:array<string,mixed>,notes:list<string>}|null
+     */
+    public static function fromDocument(mixed $decoded, ?array $postmanEnvironment = null): ?array
+    {
         if (is_array($decoded) && ($decoded['type'] ?? null) === self::INSOMNIA_DESIGN_TYPE) {
-            if (str_starts_with($trimmed, '{')) {
-                // Keep literal identity inside schema keywords such as an enum containing an empty object.
-                $decoded = SpecificationData::json($trimmed);
-            }
             $document = $decoded['spec']['contents'] ?? null;
             if (is_string($document)) {
                 $document = SpecificationData::yaml($document);

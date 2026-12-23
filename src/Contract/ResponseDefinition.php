@@ -9,15 +9,13 @@ final readonly class ResponseDefinition
         public string $status,
         public ?string $mediaType,
         public ?SchemaDefinition $schema,
-        /** @var list<MediaTypeDefinition> All declared representations. */
+        /** @var list<MediaTypeDefinition> Representations after version selection. */
         public array $content = [],
-        /** @var array<string, array<string, mixed>> Preserved until header normalization/execution is implemented. */
+        /** @var array<array-key, mixed> Raw header definitions for this HTTP status. */
         public array $headers = [],
         /** @var array<string, mixed> */
         public array $links = [],
         /** @var array<string, mixed> */
         public array $annotations = [],
-        /** @var list<array{mediaType: string, encoding: string, schema: ?SchemaDefinition}> Decodable representations of one status, when it has several. */
-        public array $alternatives = [],
     ) {}
 }

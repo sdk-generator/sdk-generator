@@ -88,7 +88,7 @@ final class OpenApiAcceptanceAnalyzerTest extends TestCase
             static fn (array $operation): bool => $operation['status'] === 'generation_failed',
         ));
         self::assertCount(1, $bad);
-        self::assertStringContainsString('Conflicting allOf property', $bad[0]['error']['message']);
+        self::assertStringContainsString('Conflicting allOf field', $bad[0]['error']['message']);
     }
 
     public function testUnusedUnsupportedSchemaDoesNotHideIndividualOperationSuccess(): void
@@ -105,7 +105,7 @@ final class OpenApiAcceptanceAnalyzerTest extends TestCase
         self::assertSame('generation_failed', $report['full']['status']);
         self::assertSame(2, $report['summary']['generated']);
         self::assertSame(0, $report['summary']['normalization_failed']);
-        self::assertStringContainsString('Conflicting allOf property', $report['full']['error']['message']);
+        self::assertStringContainsString('Conflicting allOf field', $report['full']['error']['message']);
     }
 
     public function testIgnoredHttpSemanticsCannotProduceAFalseAcceptance(): void

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Tests;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Parsing\PostmanCollection;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
@@ -107,8 +107,8 @@ final class PostmanEnvironmentAndEnvelopesTest extends TestCase
         ]);
         $document = self::document($collection);
         self::assertSame(['/status/404', '/status/200', '/years'], array_keys($document['paths']));
-        $files = (new PhpExecutableEmitter('Example\\Numeric', 'example/numeric'))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
+        $files = iterator_to_array((new Compiler('Example\\Numeric', 'example/numeric'))
+            ->files((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true)));
         self::assertNotSame([], $files);
         foreach ($files as $path => $source) {
             self::assertDoesNotMatchRegularExpression('#/[0-9]#', $path, "Generated path starts a PHP name with a digit: $path");

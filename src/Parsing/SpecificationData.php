@@ -18,11 +18,13 @@ final class SpecificationData
         return self::maps($value);
     }
 
-    private static function maps(mixed $value, string $context = 'object'): mixed
+    /** Normalize native arrays and empty schema objects produced by format adapters. */
+    public static function maps(mixed $value, string $context = 'object'): mixed
     {
-        if ($value instanceof \stdClass) {
+        if ($value instanceof \stdClass || (is_array($value) && !array_is_list($value))) {
             $result = [];
-            foreach (get_object_vars($value) as $key => $child) {
+            foreach ((array) $value as $key => $child) {
+                $key = (string) $key;
                 if (str_starts_with($context, 'map:')) {
                     $result[$key] = self::maps($child, substr($context, 4));
                     continue;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
@@ -83,8 +82,7 @@ final class HttpContractMetadataTest extends TestCase
         $contract = self::normalize($document);
         self::assertSame('operation', $contract->operations[1]->serverSource);
         self::assertSame(['https://operation.example.test'], $contract->operations[1]->servers);
-        $files = (new PhpExecutableEmitter('Example\\ServerPreference', 'example/server-preference'))->emit($contract);
-        self::assertStringContainsString('https://z.example.test', $files['src/Configuration.php']);
+        self::assertSame('https://z.example.test', $contract->serverDefinitions[0]['url']);
     }
 
     public function testAllMediaHeadersLinksAndEncodingSurviveNormalization(): void

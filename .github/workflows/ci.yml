@@ -2,9 +2,9 @@ name: PHP package CI
 
 on:
   pull_request:
-    branches: [main, 'release/0.2.0']
+    branches: [main, 'release/**']
   push:
-    branches: [main, 'release/**', 'feature/unified-dto-psr12-public-api']
+    branches: [main, 'release/**', 'feature/clean-design']
     tags: ['v*']
   workflow_dispatch:
 
@@ -26,6 +26,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: curl, intl, mbstring
           tools: composer:v2
           coverage: none
       - name: Validate Composer library metadata
@@ -35,8 +36,6 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           composer dump-autoload --optimize --strict-psr --strict-ambiguous
 
-  # Reserved job name for mandatory testing once source classes are added.
-  # Empty scaffolds run strict quality checks and explicitly report zero behavior tests.
   test:
     name: test
     runs-on: ubuntu-latest
@@ -46,18 +45,21 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: curl, intl, mbstring
           tools: composer:v2
           coverage: pcov
       - uses: actions/cache@v6
         with:
           path: ~/.cache/composer/files
-          key: composer-php83-${{ runner.os }}-${{ hashFiles('composer.json') }}
+          key: composer-php84-${{ runner.os }}-${{ hashFiles('composer.json') }}
       - name: Install generator dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Lint PHP, validate autoloading and run real tests if source exists
+      - name: Lint PHP, check autoloading and run PHPUnit
         run: bash ci/run-tests.sh --coverage
-      - name: Generate SDKs from all fixture sources, install, analyse and run their smoke consumers
-        run: bash ci/analyse-generated.sh build/analysis
+      - name: Analyse the compiler
+        run: vendor/bin/phpstan analyse --level=max --no-progress --memory-limit=1G src/Compiler.php src/Compiler
+      - name: Analyse all generated SDKs and run installed consumers
+        run: bash ci/analyse-generated.sh
       - name: Preserve code coverage, when available
         if: always()
         uses: actions/upload-artifact@v7
@@ -74,12 +76,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5', '8.6']
+        php: ['8.5', '8.6']
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: curl, intl, mbstring
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
@@ -94,6 +97,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: curl, intl, mbstring
           tools: composer:v2
           coverage: none
       - run: composer update --prefer-lowest --prefer-stable --no-interaction --prefer-dist --no-progress
@@ -108,29 +112,8 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          extensions: curl, intl, mbstring
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer audit --no-interaction --format=plain
-
-  separate-inputs:
-    name: Separate inputs / stable runtime
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
-      - name: Install the stable runtime
-        run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Test generated separate inputs
-        run: vendor/bin/phpunit -c phpunit.xml --filter SeparateInputsTest
-      - name: Generate, install and analyse the separate-inputs SDK
-        run: |
-          php bin/generate-sdk.php tests/fixtures/separate-inputs-openapi31.json build/separate-inputs Example\\SeparateSdk example/separate-sdk
-          composer install --working-dir=build/separate-inputs --no-interaction --prefer-dist --no-progress
-          vendor/bin/phpstan analyse build/separate-inputs/src --level=max --autoload-file=build/separate-inputs/vendor/autoload.php --no-progress --memory-limit=1G
-          php tests/default-inputs-smoke.php build/separate-inputs

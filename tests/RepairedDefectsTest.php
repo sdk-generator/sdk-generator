@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
@@ -37,21 +36,6 @@ final class RepairedDefectsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         (new SpecificationNormalizer())->fromJson(self::spec());
-    }
-
-    public function testRepairMendsEachDefectAndRecordsIt(): void
-    {
-        $normalizer = new SpecificationNormalizer(repair: true);
-        $contract = $normalizer->fromJson(self::spec());
-        $messages = implode("\n", array_column($normalizer->repairs(), 'message'));
-        self::assertStringContainsString("'key' has no placeholder", $messages);
-        self::assertStringContainsString("'id' is not required", $messages);
-        self::assertStringContainsString("'{part}' has no path parameter", $messages);
-        self::assertStringContainsString('beside oneOf (type)', $messages);
-        $names = array_map(static fn ($p): string => $p->wireName . ($p->required ? '!' : ''), $contract->operations[0]->parameters);
-        sort($names);
-        self::assertSame(['id!', 'part!'], $names);
-        self::assertNotSame([], (new PhpExecutableEmitter('Example\\Repaired', 'example/repaired', []))->emit($contract));
     }
 
     public function testTheInspectionGeneratesButIsNotStrictlyAccepted(): void

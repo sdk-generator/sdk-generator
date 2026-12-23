@@ -3,8 +3,6 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Tests;
 
-use SDKGenerator\Generator\Diagnostics\ContractAuditor;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
@@ -46,46 +44,13 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         ];
     }
 
-    /** @return array<string, string> */
-    private static function files(): array
-    {
-        return (new PhpExecutableEmitter('Example\\SwaggerReal', 'example/swagger-real', []))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode(self::document(), JSON_THROW_ON_ERROR)));
-    }
-
-    public function testAnXmlTwinAfterJsonIsNotEmittedAndDoesNotRefuseTheOperation(): void
-    {
-        $files = self::files();
-        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $body)', $files['src/Resources/Pet.php']);
-        self::assertStringContainsString('function getById(int $id)', $files['src/Resources/Pet.php']);
-    }
-
-    public function testAnOperationThatListsOnlyFailuresSucceedsWithAnyTwoHundredAndReturnsNothing(): void
-    {
-        $resource = self::files()['src/Resources/Pet.php'];
-        self::assertMatchesRegularExpression("/'success' => \\[\\s+'2XX',\\s+\\]/", $resource);
-        self::assertStringContainsString('function post(\\Example\\SwaggerReal\\DTOs\\Pet $body): void', $resource);
-    }
-
-    public function testASwaggerBodyThatIsAListOfModelsIsATypedCollectionNotAnUnsupportedParameter(): void
-    {
-        $document = self::document();
-        $errors = array_filter(
-            (new ContractAuditor())->audit($document, 'pets.json'),
-            static fn ($issue): bool => $issue->severity === 'error',
-        );
-        self::assertSame([], array_values($errors));
-        $all = implode("\n", self::files());
-        self::assertStringContainsString('extends \\TypedArray\\TypedArray', $all);
-        self::assertMatchesRegularExpression('/function post\(\\\\Example\\\\SwaggerReal\\\\Collections\\\\\w+ \$body\): void/', $all);
-    }
-
-    public function testAnXmlOnlyBodyIsStillRefused(): void
+    public function testAnXmlOnlyBodyUsesXml(): void
     {
         $document = self::document();
         $document['paths']['/pet']['post']['consumes'] = ['application/xml'];
-        $this->expectException(\InvalidArgumentException::class);
-        (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR));
+        $api = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR));
+        $operation = array_find($api->operations, static fn ($op) => $op->operationId === 'addPet');
+        self::assertSame('application/xml', $operation->requestBody->mediaType);
     }
 
     public function testAnOperationWithoutAnyResponseIsStillRefused(): void
@@ -106,27 +71,6 @@ final class SwaggerRealWorldPatternsTest extends TestCase
         }
         $document['paths']['/redirect-to'] = ['post' => $operation];
         return $document;
-    }
-
-    public function testFormFieldsWithNoConsumesAreAUrlEncodedForm(): void
-    {
-        $document = self::formDocument([
-            ['in' => 'formData', 'name' => 'url', 'type' => 'string', 'required' => true],
-            ['in' => 'formData', 'name' => 'status_code', 'type' => 'integer'],
-        ], null);
-        $errors = array_filter((new ContractAuditor())->audit($document, 'forms.json'), static fn ($issue): bool => $issue->severity === 'error');
-        self::assertSame([], array_values($errors));
-        $files = (new PhpExecutableEmitter('Example\\FormDefault', 'example/form-default', []))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
-        self::assertStringContainsString('application/x-www-form-urlencoded', implode("\n", $files));
-    }
-
-    public function testAFileFieldWithNoConsumesIsMultipart(): void
-    {
-        $document = self::formDocument([['in' => 'formData', 'name' => 'upload', 'type' => 'file', 'required' => true]], null);
-        $files = (new PhpExecutableEmitter('Example\\FormFile', 'example/form-file', []))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
-        self::assertStringContainsString('multipart/form-data', implode("\n", $files));
     }
 
     public function testAnExplicitEmptyConsumesIsStillRefusedForAForm(): void

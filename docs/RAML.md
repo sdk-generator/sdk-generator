@@ -1,15 +1,13 @@
 # RAML
 
-The generator also reads a **RAML** document, version 1.0 or 0.8. Pass the root file where an OpenAPI document would go:
+SDK Generator 5 reads RAML 1.0 and 0.8. Pass the root file to the generator. The reader accepts a RAML 1.0 **Extension** or **Overlay** and applies its nodes to the API it `extends`.
 
-```bash
-php bin/generate-sdk.php api.raml build/my-sdk 'Acme\MySdk' acme/my-sdk
-php bin/generate-sdk.php --inspect api.raml
+```sh
+php bin/generate-sdk.php --inspect tests/fixtures/raml-library/api.raml
+php bin/generate-sdk.php --strict tests/fixtures/raml-library/api.raml build/library 'Example\Library' example/library
 ```
 
-The file is recognised by its first line (`#%RAML 1.0` or `#%RAML 0.8`), whatever its extension. It is read as the OpenAPI 3.1 document it describes (`SDKGenerator\Generator\Parsing\RamlDocument::toOpenApi()`), and from there the generator works exactly as with any contract: the same audit, repairs, `--strict`, `--skip-unsupported` and emitted SDK. A RAML 1.0 **Extension** or **Overlay** can be passed too: it is read as the API it `extends`, with its own nodes on top.
-
-RAML is a contract, like OpenAPI, so almost everything maps one to one. What has no equivalent, or had to be read in a particular way, is printed as a `raml_conversion` warning (and listed by `--inspect`). A warning does not make `--strict` refuse the document.
+The first line identifies the dialect, for example `#%RAML 1.0`. `RamlDocument::toOpenApi()` converts the input to an OpenAPI 3.1 document in memory. The [inspection report](CONTRACT_INSPECTION.md) lists assumptions as `raml_conversion` warnings. Check these before using the package. An unsupported authentication scheme can produce a warning even when strict generation succeeds.
 
 ## Files
 
@@ -52,7 +50,7 @@ RAML is a contract, like OpenAPI, so almost everything maps one to one. What has
 | `Book[]`, `(Cat \| Dog)[]` | An array of it |
 | `string \| nil`, `string?`, `Book \| nil` | Nullable |
 | `Cat \| Dog` | `anyOf`; scalars of different types are one schema with several types |
-| `type: Parent` with `properties` | `allOf` of the parent and the new properties: the SDK's class extends the parent's. If it redeclares a property of the parent (RAML lets a subtype narrow one), it is one flat object instead, where its own declaration wins |
+| `type: Parent` with `properties` | The reader combines parent and child schemas. The generated DTO includes the inherited fields. A narrowed property uses the subtype declaration |
 | `type: [Number1, Number2]` of scalars | One scalar with the facets of both |
 | `properties` | A property is **required** unless its name ends in `?` or it says `required: false` (RAML 1.0). A `/regex/` property is any other key |
 | Facets (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `enum`, `default`, `minItems`, `maxItems`, `uniqueItems`, `minProperties`, `maxProperties`, `additionalProperties: false`) | The same keywords |
@@ -60,8 +58,8 @@ RAML is a contract, like OpenAPI, so almost everything maps one to one. What has
 | `$ref` to a place inside a JSON schema (`#/definitions/person`, `#/properties/content/items`, eLife's `#/allOf/1/properties/content/items`), also of another included schema | That schema as a component, named after its `title`, else its definition or property (`content` is `Content`); one schema reached from several files is one component |
 | draft-04 `dependencies` (`{"card": ["cvc"]}`), tuple `items` of one schema | `dependentRequired`; a list of that schema |
 | `discriminator: kind` on a type, `discriminatorValue: cat` on the types that inherit from it | An OpenAPI `discriminator` on the parent with a mapping to every descendant (its `discriminatorValue`, else its type name), so the SDK reads each object as its subtype. A subtype that redeclares a parent's property identically (commercetools) keeps inheriting |
-| Several versions of one vendor media type (`application/vnd.elife.collection+json; version=1` and `version=2`) | The newest one is the contract, as a client that names none receives it |
-| An XML schema | A string body: the SDK does not read XML into objects |
+| Several versions of one vendor media type (`application/vnd.elife.collection+json; version=1` and `version=2`) | The reader selects the latest response version and reports the choice. The generated operation can send the selected version in `Accept` |
+| An XML schema | An XSD is treated as text. A RAML object explicitly declared under `application/xml` can produce a typed DTO |
 
 ## RAML 0.8
 
@@ -70,13 +68,12 @@ RAML is a contract, like OpenAPI, so almost everything maps one to one. What has
 
 ## Limits
 
-- An XML body is a string, and the generator does not accept a structured XML response or request (`application/xml` with a type): it needs a JSON (or binary) representation beside it.
-- `!include` of a URL is not read (warning): save the file next to the document.
-- Proven on two published APIs: [eLife](https://github.com/elifesciences/api-raml) (its `dist/api.raml`, 48 operations; an SDK generated from it made 125 real calls, 123 answered as the contract says and the other 2 found eLife's own contract out of date) and [commercetools](https://github.com/commercetools/commercetools-api-reference) (generated; its multi-file binary uploads are left out).
-- All 30 documents tested from [raml-org/raml-examples](https://github.com/raml-org/raml-examples) passed strict inspection.
+- An XSD does not supply PHP classes. Declare a RAML object for structured XML. SDK Runtime 4 uses the same DTO type for XML and JSON when they reference that object.
+- A remote `!include` produces a warning. Save the file under the root document directory and use a local relative path.
+- Review multiple versions and incompatible declarations in the inspection report. Reused schemas retain their references. Two different shapes with the same proposed component name receive distinct names.
 
-## RAML 1.0 compatibility kit
+## Historical RAML 1.0 compatibility run with Generator 4
 
 On 2026-12-11, both generator 4.0.0 and commit `db2d645` passed strict inspection for **387 of 392** API documents, with identical outcomes per file. Three accepted documents had a partial support status. The replay used PHP 8.4.28 and local copies of the [pinned TCK manifest](https://github.com/raml-org/raml-tck/blob/8ec776d0c9c8afeaa1293807de390e32ad6e909f/manifest.json) and fixtures. It selected entries under `tests/raml-1.0/` with filenames starting with `valid`, a `.raml` extension and the `#%RAML 1.0` document header. The earlier changelog records a 532-document run without a saved selection.
 
-Four documents declare typed success bodies only in XML or `text/plain`. The fifth, `Types/complex-example-02/valid.raml`, repeats `PATCH` in an enum. Regular generation can repair the duplicate, and strict inspection reports it as a contract defect.
+In that run, four documents declared typed success bodies only in XML or `text/plain`. The fifth, `Types/complex-example-02/valid.raml`, repeated `PATCH` in an enum. These figures describe the older compiler.

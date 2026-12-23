@@ -5,7 +5,7 @@ namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Acceptance\OpenApiAcceptanceAnalyzer;
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Parsing\LocalObjectResolver;
 use SDKGenerator\Generator\Parsing\LocalReferenceException;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
@@ -36,8 +36,8 @@ final class PathItemHeaderReferencesTest extends TestCase
         $inline = $normalizer->fromJson(self::source(self::document('accounts-openapi31.json')), strict: true);
         $references = $normalizer->fromJson(self::source(self::document()), strict: true);
         self::assertEquals($inline, $references);
-        $emitter = new PhpExecutableEmitter('Example\\PathReferences', 'example/path-references');
-        self::assertSame($emitter->emit($inline), $emitter->emit($references));
+        $compiler = new Compiler('Example\\PathReferences', 'example/path-references');
+        self::assertSame(iterator_to_array($compiler->files($inline)), iterator_to_array($compiler->files($references)));
         self::assertEquals($references, $normalizer->fromYaml(Yaml::dump(self::document(), 40), strict: true));
         $report = (new OpenApiAcceptanceAnalyzer())->analyze(self::source(self::document()));
         self::assertTrue($report['accepted']);
@@ -58,8 +58,8 @@ final class PathItemHeaderReferencesTest extends TestCase
         $inline = $normalizer->fromJson(self::source(self::document('operation-servers-openapi30.json')), strict: true);
         $referenced = $normalizer->fromJson(self::source(self::document('operation-servers-path-items-openapi31.json')), strict: true);
         self::assertEquals($inline, $referenced);
-        $emitter = new PhpExecutableEmitter('Example\\PathServers', 'example/path-servers');
-        self::assertSame($emitter->emit($inline), $emitter->emit($referenced));
+        $compiler = new Compiler('Example\\PathServers', 'example/path-servers');
+        self::assertSame(iterator_to_array($compiler->files($inline)), iterator_to_array($compiler->files($referenced)));
     }
 
     public function testIndependentSiblingsMergeButOverlappingFieldsAreRejected(): void

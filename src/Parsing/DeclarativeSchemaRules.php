@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Parsing;
 
+use Opis\JsonSchema\SchemaLoader;
+
 /** JSON Schema assertions which refine a PHP type without introducing a wrapper. */
 final class DeclarativeSchemaRules
 {
@@ -73,10 +75,7 @@ final class DeclarativeSchemaRules
                 $guard[$keyword] = self::schema($value, "$where.$keyword", $resolve);
             }
         }
-        $json = json_encode((object) $guard, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
-        try { \SDKGenerator\Runtime\Constraints::compileSchema($json); }
-        catch (\Throwable $error) { throw new \InvalidArgumentException("Invalid declarative schema assertion at $where: " . $error->getMessage(), 0, $error); }
-        return [$structural, $json];
+        return [$structural, self::compile((object) $guard, $where)];
     }
 
     /** PHP describes the possible JSON kinds; Opis retains the entire composition. */
@@ -145,10 +144,19 @@ final class DeclarativeSchemaRules
     /** Encode schema-position maps as JSON objects, delegating semantics to Opis. */
     public static function encode(array $raw, string $where, ?\Closure $resolve = null): string
     {
-        $json = json_encode(self::schema($raw, $where, $resolve), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
-        try { \SDKGenerator\Runtime\Constraints::compileSchema($json); }
-        catch (\Throwable $error) { throw new \InvalidArgumentException("Invalid schema at $where: " . $error->getMessage(), 0, $error); }
-        return $json;
+        return self::compile(self::schema($raw, $where, $resolve), $where);
+    }
+
+    private static function compile(bool|\stdClass $schema, string $where): string
+    {
+        if (is_object($schema)) {
+            try {
+                (new SchemaLoader())->loadObjectSchema($schema, draft: '2020-12');
+            } catch (\Throwable $error) {
+                throw new \InvalidArgumentException("Invalid schema at $where: " . $error->getMessage(), 0, $error);
+            }
+        }
+        return json_encode($schema, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
     }
 
     /**

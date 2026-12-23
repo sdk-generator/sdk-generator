@@ -4,12 +4,12 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "composer-runtime-api": "^2.2",
-        "sdk-generator/sdk-runtime": "^3.0.0",
-        "ext-intl": "*",
-        "friendsofphp/php-cs-fixer": "^3.95",
         "php": "^8.4",
-        "symfony/yaml": "^7.2"
+        "ext-intl": "*",
+        "guzzlehttp/psr7": "^2.13.8",
+        "opis/json-schema": "^2.6.1",
+        "sdk-generator/sdk-client": "^0.2.0",
+        "symfony/yaml": "^7.2 || ^8.0"
     },
     "replace": {
         "dmorenof/sdk-generator": "self.version"
@@ -49,10 +49,10 @@
         "source": "https://github.com/sdk-generator/sdk-generator"
     },
     "require-dev": {
-        "guzzlehttp/guzzle": "^7.9",
         "phpstan/phpstan": "^2",
         "phpunit/phpunit": "^11.5",
-        "psr/http-client": "^1.0"
+        "sdk-generator/sdk-runtime": "^4.0",
+        "sdk-generator/typed-array": "^2.0"
     },
     "bin": [
         "bin/generate-sdk.php"

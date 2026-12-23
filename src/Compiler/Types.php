@@ -1,0 +1,357 @@
+<?php
+declare(strict_types=1);
+
+namespace SDKGenerator\Generator\Compiler;
+
+use InvalidArgumentException;
+use SDKGenerator\Generator\Contract\ApiContract;
+use SDKGenerator\Generator\Contract\OperationDefinition;
+use SDKGenerator\Generator\Contract\ParameterDefinition;
+use SDKGenerator\Generator\Contract\PropertyDefinition;
+use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
+use SDKGenerator\Generator\Contract\SchemaKind as Kind;
+use SDKGenerator\Generator\Generation\PhpLiteral;
+use SDKGenerator\Generator\Parsing\QueryArraySupport;
+
+/** One symbol table per package. Nested declarations are emitted lazily. */
+final class Types
+{
+    private readonly SchemaIndex $index;
+    private readonly Variants $variants;
+    private readonly ParameterGroups $groups;
+    /** @var array<string, string> */
+    private array $parameters = [];
+    /** @var array<string, string> */
+    private array $collections = [];
+    /** @var array<int, string> */
+    private array $registered = [];
+    /** @var array<string, true> */
+    private array $used = [];
+    /** @var array<int, string> */
+    private array $extraMaps = [];
+    /** @var array<int, string> Separate shape for bracket-indexed form and query lists. */
+    private array $indexed = [];
+    /** @var list<array{string, Schema, list<string>, true|list<array-key>, string}> */
+    private array $queue = [];
+    /** @var array<string, string> */
+    private array $enums = [];
+
+    public function __construct(ApiContract $contract, private readonly string $namespace)
+    {
+        $this->index = new SchemaIndex($contract);
+        $this->groups = new ParameterGroups($contract);
+        $this->variants = new Variants($this, $this->index);
+        // Reserve component names before inline fields can request the same name.
+        foreach ($contract->models as $model) {
+            $schema = $this->resolve($model->schema);
+            if ($model->schema->kind !== Kind::Reference && !$this->variants->isUnion($schema)) {
+                $this->type($schema, $model->name);
+            }
+        }
+    }
+
+    public function resolve(Schema $schema): Schema
+    {
+        return $this->index->resolve($schema);
+    }
+
+    public function nullable(Schema $schema): bool
+    {
+        $schema = $this->index->resolve($schema, $nullable);
+        if (!$nullable && in_array($schema->kind, [Kind::AnyOf, Kind::OneOf], true)) {
+            $matches = 0;
+            foreach ($schema->branches as $branch) {
+                $this->index->resolve($branch, $allowsNull);
+                $matches += (int) $allowsNull;
+            }
+            return $schema->kind === Kind::OneOf ? $matches === 1 : $matches > 0;
+        }
+        return $nullable;
+    }
+
+    public static function scalar(Kind $kind): ?string
+    {
+        return match ($kind) {
+            Kind::String => 'string',
+            Kind::Integer => 'int',
+            Kind::Number => 'float',
+            Kind::Boolean => 'bool',
+            Kind::Null => 'null',
+            Kind::Mixed => 'mixed',
+            default => null,
+        };
+    }
+
+    /** Single-valued boolean enums are normalized to a JSON Schema assertion by the reader. */
+    public static function fixedValue(Schema $schema): string|bool|int|null
+    {
+        $value = $schema->validation['const'] ?? (count($schema->enumValues) === 1 ? $schema->enumValues[0] : null);
+        if ($schema->kind === Kind::Boolean && is_string($schema->validation['jsonSchema'] ?? null)) {
+            $constraint = json_decode($schema->validation['jsonSchema'], true, flags: JSON_THROW_ON_ERROR);
+            $enum = is_array($constraint) ? $constraint['enum'] ?? [] : [];
+            if (is_array($enum) && count($enum) === 1) {
+                $value = $enum[0];
+            }
+        }
+        return is_bool($value) || is_int($value) || is_string($value) ? $value : null;
+    }
+
+    /** Return the non-null PHP type used in an operation signature. */
+    public function type(Schema $schema, string $hint): string
+    {
+        $schema = $this->resolve($schema);
+        $id = spl_object_id($schema);
+        if (isset($this->registered[$id])) {
+            return $this->registered[$id];
+        }
+        if ($schema->enumValues && in_array($schema->kind, [Kind::String, Kind::Integer], true)) {
+            $values = $schema->enumValues;
+            sort($values, SORT_STRING);
+            $key = serialize([$schema->kind, $values]);
+            return $this->enums[$key] ??= $this->register($schema, $hint, 'Enums');
+        }
+        if ($schema->kind === Kind::Boolean && is_bool($fixed = self::fixedValue($schema))) {
+            return $this->registered[$id] = $fixed ? 'true' : 'false';
+        }
+        if (($builtin = self::scalar($schema->kind)) !== null) {
+            return $builtin;
+        }
+        if ($this->variants->isUnion($schema)) {
+            return $this->registered[$id] = $this->variants->compile($schema, $hint);
+        }
+        if ($schema->kind === Kind::Object && !$schema->properties
+            && $schema->additionalProperties === null && !$schema->validation) {
+            return '\stdClass';
+        }
+        $collection = $schema->kind === Kind::Array || (!$schema->properties && $schema->additionalProperties);
+        return $this->registered[$id] = $this->register($schema, $hint, $collection ? 'Collections' : 'DTO');
+    }
+
+    /** A property can be absent without accepting an explicit null. Do not initialize optional fields. */
+    public function property(Schema $schema, string $hint, bool $indexed = false): string
+    {
+        $resolved = $this->resolve($schema);
+        if ($indexed && ($resolved->kind === Kind::Array || ($resolved->properties && !$resolved->discriminator))) {
+            $folder = $resolved->kind === Kind::Array ? 'Collections' : 'DTO';
+            $type = $this->indexed[spl_object_id($resolved)] ??= $this->register($resolved, $hint, $folder, indexed: true);
+        } elseif ($indexed && in_array($resolved->kind, [Kind::AnyOf, Kind::OneOf], true)
+            && array_any($resolved->branches, fn (Schema $branch) => $this->resolve($branch)->kind === Kind::Array)) {
+            // A form can accept either a bracket-indexed list or a scalar such as the empty string.
+            $parts = [];
+            foreach ($resolved->branches as $branch) {
+                $part = $this->resolve($branch);
+                if ($part->kind !== Kind::Null) {
+                    $parts[] = self::scalar($part->kind) ?? ($part->kind === Kind::Array
+                        ? $this->property($part, $hint, true)
+                        : $this->type($part, $hint));
+                }
+            }
+            $type = $parts && !in_array('mixed', $parts, true) ? implode('|', array_unique($parts)) : 'mixed';
+        } else {
+            $type = $this->type($schema, $hint);
+        }
+        if ($type === 'string' && $resolved->format === 'binary') {
+            $type .= '|\Psr\Http\Message\UploadedFileInterface';
+        }
+        if ($type !== 'mixed' && $type !== 'null' && $this->nullable($schema)) {
+            return str_contains($type, '|') ? "$type|null" : "?$type";
+        }
+        return $type;
+    }
+
+    /** Call type() before asking for the selector. */
+    public function discriminator(Schema $schema): ?string
+    {
+        return $this->variants->selector($this->resolve($schema));
+    }
+
+    /**
+     * PHP expression for ApiClient::call() and its corresponding return type.
+     * @param-out string $returnType
+     */
+    public function response(Schema $schema, string $hint, ?string &$returnType = null): string
+    {
+        $returnType = $this->type($schema, $hint);
+        $resolved = $this->resolve($schema);
+        if ($this->variants->isUnion($resolved)) {
+            return $this->variants->response($resolved, $returnType);
+        }
+        return self::target($returnType);
+    }
+
+    /** PHPStan requires an item type for untagged lists in heterogeneous unions. */
+    public static function arrayDoc(string $type): string
+    {
+        $parts = explode('|', $type);
+        $index = array_search('array', $parts, true);
+        if ($index === false) {
+            return '';
+        }
+        $parts[$index] = 'array<array-key, mixed>';
+        return '    /** @var ' . implode('|', $parts) . " */\n";
+    }
+
+    public static function target(string $type): string
+    {
+        if ($type === 'true' || $type === 'false') {
+            return "'bool'";
+        }
+        return str_starts_with($type, '\\') ? "$type::class" : PhpLiteral::export($type);
+    }
+
+    public function extraMap(Schema $schema, string $hint): string
+    {
+        return $this->extraMaps[spl_object_id($schema)] ??= $this->register($schema, $hint, 'Collections');
+    }
+
+    /** @param array<array-key,string> $formats */
+    public function form(Schema $schema, string $hint, array $formats): string
+    {
+        $indexed = array_keys($formats, 'nested', true);
+        return $indexed ? $this->register($this->resolve($schema), $hint, 'DTO', indexed: $indexed)
+            : $this->type($schema, $hint);
+    }
+
+    /** @return array<string,list<ParameterDefinition>> */
+    public function groups(OperationDefinition $operation): array
+    {
+        return $this->groups->of($operation);
+    }
+
+    /** @param list<ParameterDefinition> $parameters */
+    public function parameterGroup(string $location, string $hint, array $parameters): string
+    {
+        $folder = match ($location) {
+            'path' => 'Path', 'query' => 'Query', 'header' => 'Headers', 'cookie' => 'Cookies',
+            default => throw new InvalidArgumentException("Invalid parameter location $location."),
+        };
+        $shared = $this->groups->sharedName($parameters);
+        if ($shared !== null && isset($this->parameters[$shared])) {
+            return $this->parameters[$shared];
+        }
+        $properties = $csv = $indexed = [];
+        foreach ($parameters as $parameter) {
+            $properties[] = new PropertyDefinition($parameter->wireName, $parameter->schema, $parameter->required);
+            if ($parameter->serialization->style === 'deepObject') {
+                $indexed[] = $parameter->wireName;
+            } elseif (($location === 'path' || $location === 'query')
+                && $this->resolve($parameter->schema)->kind === Kind::Array
+                && QueryArraySupport::format($parameter->serialization, $location) === 'csv') {
+                $csv[] = $parameter->wireName;
+            }
+        }
+        $record = new Schema(Kind::Object, properties: $properties);
+        $write = ParameterEncoding::method($location, $parameters, $this);
+        $type = $this->register($record, $shared ?? $hint, $folder, $csv, $indexed, $write);
+        if ($shared !== null) {
+            $this->parameters[$shared] = $type;
+        }
+        return $type;
+    }
+
+    /**
+     * @param list<string> $csv
+     * @param true|list<array-key> $indexed Bracket-indexed fields, or every nested field in this record.
+     */
+    private function register(
+        Schema $schema,
+        string $hint,
+        string $folder,
+        array $csv = [],
+        true|array $indexed = [],
+        string $write = '',
+    ): string {
+        if ($folder === 'Collections' && ($name = $this->commonCollection($schema, $indexed === true))) {
+            if (isset($this->collections[$name])) {
+                return $this->collections[$name];
+            }
+            $common = $hint = $name;
+        }
+        $base = $folder . '\\' . Names::type($hint);
+        $name = $base;
+        for ($i = 2; isset($this->used[strtolower($name)]); ++$i) {
+            $name = $base . $i;
+        }
+        $this->used[strtolower($name)] = true;
+        $this->queue[] = [$name, $schema, $csv, $indexed, $write];
+        $type = '\\' . $this->namespace . '\\' . $name;
+        if (isset($common)) {
+            $this->collections[$common] = $type;
+        }
+        return $type;
+    }
+
+    /** Pure scalar collections have no per-operation behavior. Named components keep their identity. */
+    private function commonCollection(Schema $schema, bool $indexed): ?string
+    {
+        if ($this->index->nameOf($schema) !== null && !$schema->properties) {
+            return null;
+        }
+        $list = $schema->kind === Kind::Array;
+        $item = $list ? $schema->items : $schema->additionalProperties;
+        $name = 'Value';
+        if ($item instanceof Schema) {
+            $resolved = $this->resolve($item);
+            if ($resolved->enumValues || $resolved->format === 'binary' || self::fixedValue($resolved) !== null
+                || self::scalar($resolved->kind) === null) {
+                return null;
+            }
+            $name = ($this->nullable($item) ? 'Nullable' : '') . ucfirst($resolved->kind->value);
+        }
+        return $name . ($list && !$indexed ? 's' : 'Map');
+    }
+
+    /** @return iterable<string, string> */
+    public function files(): iterable
+    {
+        $records = new Record($this);
+        // A rendered record can enqueue further declarations, including recursive references.
+        for ($i = 0; isset($this->queue[$i]); ++$i) {
+            [$name, $schema, $csv, $indexed, $write] = $this->queue[$i];
+            [$folder, $class] = explode('\\', $name);
+            $body = match ($folder) {
+                'Enums' => self::enumeration($class, $schema),
+                'Collections' => $this->collection($class, $schema, $indexed === true),
+                default => $records->emit($class, $schema, $folder, $csv, $indexed, $write),
+            };
+            yield "src/$folder/$class.php" => "<?php\ndeclare(strict_types=1);\n\nnamespace {$this->namespace}\\$folder;\n\n$body\n";
+        }
+    }
+
+    private static function enumeration(string $class, Schema $schema): string
+    {
+        $cases = [];
+        $backing = self::scalar($schema->kind);
+        foreach ($schema->enumValues as $value) {
+            if ((!is_string($value) && !is_int($value)) || get_debug_type($value) !== $backing || isset($values[$value])) {
+                throw new InvalidArgumentException("Duplicate or incompatible enum value in $class.");
+            }
+            $values[$value] = true;
+            $name = $base = Names::type((string) $value);
+            for ($i = 2; isset($cases[strtolower($name)]); ++$i) {
+                $name = $base . $i;
+            }
+            $cases[strtolower($name)] = "    case $name = " . PhpLiteral::export($value) . ';';
+        }
+        return "enum $class: $backing\n{\n" . implode("\n", $cases) . "\n}";
+    }
+
+    private function collection(string $class, Schema $schema, bool $indexed): string
+    {
+        $list = $schema->kind === Kind::Array;
+        $item = $list ? $schema->items : $schema->additionalProperties;
+        // FormSerializer already indexes nested records. Force keys only for scalar items.
+        $scalarItems = !$item instanceof Schema || self::scalar($this->resolve($item)->kind) !== null;
+        $base = $list && !($indexed && $scalarItems) ? 'TypedCollection' : 'TypedMap';
+        $element = '';
+        if ($item instanceof Schema) {
+            $type = $this->property($item, $class . 'Item', $indexed);
+            $element = self::arrayDoc($type);
+            if ($selector = $this->discriminator($item)) {
+                $element .= "    #[$selector]\n";
+            }
+            $element .= "    protected $type \$type;\n";
+        }
+        return "final class $class extends \\TypedArray\\$base\n{\n$element}";
+    }
+}

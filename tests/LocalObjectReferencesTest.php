@@ -6,7 +6,7 @@ namespace SDKGenerator\Generator\Tests;
 use SDKGenerator\Generator\Acceptance\OpenApiAcceptanceAnalyzer;
 use SDKGenerator\Generator\Diagnostics\CompatibilityException;
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Parsing\LocalObjectResolver;
 use SDKGenerator\Generator\Parsing\LocalReferenceException;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
@@ -31,8 +31,8 @@ final class LocalObjectReferencesTest extends TestCase
         $inline = $normalizer->fromJson(self::source(self::document('accounts-openapi31.json')), strict: true);
         $references = $normalizer->fromJson(self::source(self::document()), strict: true);
         self::assertEquals($inline, $references);
-        $emitter = new PhpExecutableEmitter('Example\\ReferencedAccounts', 'example/referenced-accounts');
-        self::assertSame($emitter->emit($inline), $emitter->emit($references));
+        $compiler = new Compiler('Example\\ReferencedAccounts', 'example/referenced-accounts');
+        self::assertSame(iterator_to_array($compiler->files($inline)), iterator_to_array($compiler->files($references)));
         self::assertEquals($references, $normalizer->fromYaml(Yaml::dump(self::document(), 30), strict: true));
     }
 

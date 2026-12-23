@@ -1,0 +1,216 @@
+<?php
+declare(strict_types=1);
+
+namespace SDKGenerator\Generator\Tests;
+
+use PHPUnit\Framework\TestCase;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKClient\Serializers\FormSerializer;
+use SDKGenerator\Generator\Compiler\Source;
+use SDKGenerator\Generator\Compiler\Types;
+use SDKGenerator\Generator\Contract\ApiContract;
+use SDKGenerator\Generator\Contract\ModelDefinition;
+use SDKGenerator\Generator\Contract\OperationDefinition;
+use SDKGenerator\Generator\Contract\ParameterDefinition;
+use SDKGenerator\Generator\Contract\PropertyDefinition;
+use SDKGenerator\Generator\Contract\ParameterSerialization;
+use SDKGenerator\Generator\Contract\ResponseDefinition;
+use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
+use SDKGenerator\Generator\Contract\SchemaKind as Kind;
+use SDKRuntime\Models\ValidationException;
+use TypedArray\{TypedCollection, TypedMap};
+
+final class GeneratedModelsTest extends TestCase
+{
+    /** @param array<string, Schema> $schemas */
+    private static function contract(array $schemas): ApiContract
+    {
+        $models = [];
+        foreach ($schemas as $name => $schema) {
+            $models[] = new ModelDefinition($name, $schema);
+        }
+        return new ApiContract('Test', [], $models, []);
+    }
+
+    private static function ref(string $name): Schema
+    {
+        return new Schema(Kind::Reference, reference: $name);
+    }
+
+    public function testNestedListsMapsAliasesAndEnumCollisionsRoundTrip(): void
+    {
+        $status = new Schema(Kind::String, enumValues: ['', '+', '-', 'a-b', 'a_b', 'class', "'"]);
+        $node = new Schema(Kind::Object, properties: [
+            new PropertyDefinition('status', self::ref('Status'), true),
+            new PropertyDefinition('display-name', new Schema(Kind::String), false),
+            new PropertyDefinition('displayName', new Schema(Kind::Integer), false),
+            new PropertyDefinition('next', new Schema(Kind::AnyOf, branches: [self::ref('Node'), new Schema(Kind::Null)]), false),
+            new PropertyDefinition('children', new Schema(Kind::Array, items: self::ref('Node')), false),
+            new PropertyDefinition('codes', new Schema(Kind::Array, items: new Schema(Kind::Reference, nullable: true, reference: 'Status')), false),
+            new PropertyDefinition('by-id', new Schema(Kind::Object, additionalProperties: self::ref('Node')), false),
+        ], additionalProperties: new Schema(Kind::Integer));
+        $contract = self::contract(['Node' => $node, 'Status' => $status, 'NodeAlias' => self::ref('Node')]);
+        $types = new Types($contract, 'Graph');
+        self::assertSame('\Graph\DTO\Node', $types->type(self::ref('NodeAlias'), 'Other'));
+        $files = iterator_to_array($types->files());
+        self::assertSame($files, iterator_to_array($types->files()));
+        self::assertArrayNotHasKey('src/DTO/NodeAlias.php', $files);
+        FixtureClient::loadFiles('Graph', $files);
+        $json = '{"status":"a_b","display-name":"Hi","displayName":3,"children":[{"status":"class"}],'
+            . '"codes":["+",null],"next":null,"by-id":{"k":{"status":"-"}},"extra":42}';
+        $record = \Graph\DTO\Node::hydrate(json_decode($json, flags: JSON_THROW_ON_ERROR));
+        self::assertCount(7, \Graph\Enums\Status::cases());
+        self::assertInstanceOf(TypedCollection::class, $record->children);
+        self::assertInstanceOf(TypedMap::class, $record->byId);
+        self::assertSame(3, $record->displayName);
+        self::assertSame('Hi', $record->displayName2);
+        self::assertSame('-', $record->byId['k']->status->value);
+        self::assertEquals(json_decode($json), $record->payload());
+    }
+
+    public function testTaggedObjectsHydrateInPropertiesListsAndMaps(): void
+    {
+        $contract = (new Source())->read(__DIR__ . '/fixtures/pets-discriminator-openapi30.json');
+        $types = new Types($contract, 'Pets');
+        FixtureClient::loadFiles('Pets', iterator_to_array($types->files()));
+        $dog = (object) ['pet_type' => 'canine', 'bark' => true];
+        $cat = (object) ['pet_type' => 'feline', 'hunts' => true];
+        $data = (object) ['pet' => $dog, 'choice' => $cat, 'pets' => [$dog, $cat], 'byName' => (object) ['Ada' => $dog]];
+        $house = \Pets\DTO\Household::hydrate($data);
+        self::assertInstanceOf(\Pets\DTO\Dog::class, $house->pet);
+        self::assertInstanceOf(\Pets\DTO\Cat::class, $house->choice);
+        self::assertEquals($house->pet, $house->pets[0]);
+        self::assertEquals($house->choice, $house->pets[1]);
+        self::assertEquals($house->pet, $house->byName['Ada']);
+        self::assertEquals($data, $house->payload());
+        $house->pet->name = 'A';
+        $this->expectException(ValidationException::class);
+        $house->payload();
+    }
+
+    public function testTagsAreInferredIncludingMissingBooleanAndExpandableReferences(): void
+    {
+        $branch = static fn (string $tag, bool $old = false) => new Schema(Kind::Object, properties: [
+            new PropertyDefinition('source-kind', new Schema(Kind::String, enumValues: [$tag]), true),
+            ...($old ? [new PropertyDefinition('archived', new Schema(Kind::Boolean, validation: ['jsonSchema' => '{"enum":[true]}']), true)] : []),
+        ]);
+        $choice = new Schema(Kind::OneOf, branches: [
+            new Schema(Kind::String), self::ref('Card'), self::ref('OldCard'), self::ref('Bank'),
+        ]);
+        $contract = self::contract([
+            'Card' => $branch('card'), 'Bank' => $branch('bank'), 'OldCard' => $branch('card', true),
+            'Order' => new Schema(Kind::Object, properties: [new PropertyDefinition('source', $choice, true)]),
+        ]);
+        $types = new Types($contract, 'Billing');
+        FixtureClient::loadFiles('Billing', iterator_to_array($types->files()));
+        $order = static fn (mixed $source) => \Billing\DTO\Order::hydrate((object) ['source' => $source]);
+        self::assertSame('a', $order('a')->source);
+        self::assertInstanceOf(\Billing\DTO\Bank::class, $order((object) ['source-kind' => 'bank'])->source);
+        $card = (object) ['source-kind' => 'card'];
+        self::assertInstanceOf(\Billing\DTO\Card::class, $order($card)->source);
+        $card->archived = true;
+        self::assertInstanceOf(\Billing\DTO\OldCard::class, $order($card)->source);
+        $card->archived = null;
+        $this->expectException(\UnexpectedValueException::class);
+        $order($card);
+    }
+
+    public function testAnUntaggedAnyOfPreservesOverlappingNestedFields(): void
+    {
+        $branch = static fn (string $name) => new Schema(Kind::Object, properties: [
+            new PropertyDefinition('shared', new Schema(Kind::Object, properties: [
+                new PropertyDefinition($name, new Schema(Kind::String), true),
+            ]), true),
+        ]);
+        $choice = new Schema(Kind::AnyOf, branches: [$branch('id'), $branch('name')]);
+        $contract = self::contract(['Envelope' => new Schema(Kind::Object, properties: [
+            new PropertyDefinition('choice', $choice, true),
+        ])]);
+        $types = new Types($contract, 'Overlap');
+        FixtureClient::loadFiles('Overlap', iterator_to_array($types->files()));
+        $data = (object) ['choice' => (object) ['shared' => (object) ['id' => '42', 'name' => 'Ana']]];
+        self::assertEquals($data, \Overlap\DTO\Envelope::hydrate($data)->payload());
+    }
+
+    public function testIndexedParametersAndFormsPreserveJsonListShape(): void
+    {
+        $list = new Schema(Kind::Array, items: new Schema(Kind::String));
+        $item = new Schema(Kind::Object, properties: [
+            new PropertyDefinition('codes', new Schema(Kind::AnyOf, branches: [$list, new Schema(Kind::String)]), true),
+        ]);
+        $data = new Schema(Kind::Object, properties: [
+            new PropertyDefinition('items', new Schema(Kind::Array, items: $item), true),
+        ]);
+        $types = new Types(self::contract(['Body' => $data]), 'Catalog');
+        $types->form($data, 'CreateBody', ['items' => 'nested']);
+        $types->parameterGroup('query', 'GetProductsQuery', [
+            new ParameterDefinition('ids', 'query', $list, true, new ParameterSerialization('form', false)),
+            new ParameterDefinition('fields', 'query', $list, true, new ParameterSerialization('deepObject', true)),
+        ]);
+        FixtureClient::loadFiles('Catalog', iterator_to_array($types->files()));
+        $query = new \Catalog\Query\GetProductsQuery();
+        $query->ids = new \Catalog\Collections\Strings(['a,b', 'x y']);
+        $query->fields = new \Catalog\Collections\StringMap(['name', 'type']);
+        self::assertSame('ids=a%2Cb,x%20y&fields%5B0%5D=name&fields%5B1%5D=type', (string) $query);
+        $body = new \Catalog\DTO\CreateBody();
+        $item = new \Catalog\DTO\CreateBodyItemsItem();
+        $item->codes = new \Catalog\Collections\StringMap(['a', 'b']);
+        $body->items = new \Catalog\Collections\CreateBodyItems([$item]);
+        self::assertSame('items[0][codes][0]=a&items[0][codes][1]=b', urldecode(FormSerializer::serialize($body->payload())));
+        $data = (object) ['items' => [(object) ['codes' => ['a', 'b']]]];
+        self::assertEquals($data, \Catalog\DTO\Body::hydrate($data)->payload());
+    }
+
+    public function testParameterGroupsWithMatchingConstraintsReuseTheirType(): void
+    {
+        $make = static fn (string $id, int $min) => new OperationDefinition($id, 'GET', "/$id", [
+            new ParameterDefinition('X-Code', 'header', new Schema(Kind::String, validation: ['minLength' => $min]), true),
+        ], null, [new ResponseDefinition('200', null, null)]);
+        $contract = new ApiContract('Shop', [], [], [$make('list', 3), $make('read', 3), $make('query', 4)]);
+        $types = new Types($contract, 'Shop');
+        foreach ($contract->operations as $operation) {
+            $groups[] = $types->parameterGroup('header', ucfirst($operation->operationId) . 'Headers', $types->groups($operation)['header']);
+        }
+        self::assertSame($groups[0], $groups[1]);
+        self::assertNotSame($groups[0], $groups[2]);
+        FixtureClient::loadFiles('Shop', iterator_to_array($types->files()));
+        $class = $groups[0];
+        $headers = new $class(['X-Code' => 'abc']);
+        self::assertSame(['X-Code' => 'abc'], $headers->toArray());
+        $headers->XCode = 'X';
+        $this->expectException(ValidationException::class);
+        $headers->toArray();
+    }
+
+    public function testRecursiveObjectIntersectionTerminates(): void
+    {
+        $node = static fn (string $name) => new Schema(Kind::Object, properties: [
+            new PropertyDefinition('next', self::ref($name), false),
+        ]);
+        $contract = self::contract([
+            'Left' => $node('Left'), 'Right' => $node('Right'),
+            'Both' => new Schema(Kind::AllOf, branches: [self::ref('Left'), self::ref('Right')]),
+        ]);
+        $i = 0;
+        foreach ((new Types($contract, 'Recursive'))->files() as $_) {
+            self::assertLessThanOrEqual(4, ++$i);
+        }
+    }
+
+    public function testAUnionCannotPointStraightBackToItself(): void
+    {
+        $contract = self::contract([
+            'Loop' => new Schema(Kind::AnyOf, branches: [self::ref('Loop'), new Schema(Kind::Integer)]),
+        ]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Recursive union');
+        (new Types($contract, 'Cycle'))->type(self::ref('Loop'), 'Loop');
+    }
+
+    public function testAReferenceCycleWithoutAnObjectFailsAtCompileTime(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('cyclic schema alias');
+        new Types(self::contract(['A' => self::ref('B'), 'B' => self::ref('A')]), 'Cycle');
+    }
+}

@@ -14,6 +14,14 @@ final class FormSupport
     public const MEDIA = 'application/x-www-form-urlencoded';
     public const MULTIPART = 'multipart/form-data';
 
+    /** A single string denotes an already encoded form, not a record of fields. */
+    public static function preEncoded(RequestBodyDefinition $body): bool
+    {
+        return $body->mediaType === self::MEDIA && $body->required && count($body->content) === 1
+            && !$body->content[0]->encoding && $body->schema->kind === SchemaKind::String
+            && !$body->schema->nullable && $body->schema->format === null && !$body->schema->enumValues;
+    }
+
     /** A single explicit media type, without silently selecting between alternatives. */
     /**
      * The one form media an operation consumes. `false` means `consumes` is declared nowhere (httpbin's `formData`
@@ -122,11 +130,11 @@ final class FormSupport
                 || ($array && !in_array($fieldEncoding['style'] ?? 'form', ['form', 'spaceDelimited', 'pipeDelimited'], true))
                 || ($swaggerFormat !== null && !in_array($swaggerFormat, ['csv', 'multi', 'ssv', 'tsv', 'pipes'], true))) { return null; }
             if (($array && ($field->enumValues !== [] || $field->items === null || $field->items->nullable || !self::scalar($field->items)))
-                || (!$array && !self::scalar($field)) || !self::encoding($fieldEncoding, $multipart)) {
+                || (!$array && !self::scalar($field))) {
                 return null;
             }
             if ($multipart && (!self::name($property->wireName)
-                || ($array && $field->items?->format === 'binary' && $binary === null)
+                || ($array && $field->items->format === 'binary' && $binary === null)
                 || ($binary === null && isset($encoding[$property->wireName]['contentType'])
                     && $encoding[$property->wireName]['contentType'] !== 'text/plain')
                 || ($binary !== null && ($binary->enumValues !== [] || $binary->validation !== [] || $binary->pattern !== null)))) {
@@ -222,7 +230,6 @@ final class FormSupport
             try { $schema = SchemaReferences::raw($schema, $document); }
             catch (\InvalidArgumentException|\TypeError) { return false; }
         }
-        if (!is_array($schema)) { return false; }
         $type = $schema['type'] ?? '';
         $array = $type === 'array' || (is_array($type) && in_array('array', $type, true));
         $item = $array ? ($schema['items'] ?? []) : $schema;

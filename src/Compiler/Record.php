@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+namespace SDKGenerator\Generator\Compiler;
+
+use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
+use SDKGenerator\Generator\Generation\PhpLiteral;
+
+/** DTOs and parameter groups are plain public properties. The runtime owns their behavior. */
+final readonly class Record
+{
+    public function __construct(private Types $types) {}
+
+    /**
+     * @param list<string> $csv
+     * @param true|list<array-key> $indexed
+     */
+    public function emit(
+        string $class,
+        Schema $schema,
+        string $folder,
+        array $csv,
+        true|array $indexed,
+        string $write,
+    ): string {
+        $base = match ($folder) {
+            'DTO' => '\SDKRuntime\Models\DTO',
+            'Path' => '\SDKRuntime\Request\UriParams',
+            'Query' => '\SDKRuntime\Request\QueryParams',
+            'Headers' => '\SDKRuntime\Request\Headers',
+            'Cookies' => '\SDKRuntime\Request\Cookies',
+            default => throw new \InvalidArgumentException("Unknown record group: $folder."),
+        };
+        $members = [];
+        if ($csv) {
+            $members[] = '    protected const array CSV = ' . PhpLiteral::export($csv, 1) . ';';
+        }
+        $names = Names::fields(array_column($schema->properties, 'wireName'));
+        $attributes = new Attributes($this->types, $schema);
+        foreach ($schema->properties as $field) {
+            $name = $names[$field->wireName];
+            $hint = $this->types->resolve($field->schema)->enumValues ? ucfirst($name) : $class . ucfirst($name);
+            $type = $this->types->property($field->schema, $hint, $indexed === true || in_array($field->wireName, $indexed, true));
+            $prefix = $attributes->field($field, $name);
+            $members[] = Types::arrayDoc($type) . $prefix . "    public $type \$$name;";
+        }
+
+        $extra = $schema->additionalProperties;
+        if ($folder === 'DTO' && ($extra === true || $extra instanceof Schema)) {
+            $name = 'additionalProperties';
+            while (in_array($name, $names, true)) {
+                $name .= '_';
+            }
+            $type = $this->types->extraMap($schema, $class . 'AdditionalProperties');
+            $members[] = "    #[\SDKRuntime\Attributes\AdditionalProperties]\n    public $type \$$name;";
+        }
+        if ($write !== '') {
+            $members[] = $write;
+        }
+        $prefix = $folder === 'DTO' ? $attributes->record() : '';
+        return "{$prefix}final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
+    }
+}

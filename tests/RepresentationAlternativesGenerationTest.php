@@ -3,20 +3,16 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Tests;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
-use SDKGenerator\Generator\Parsing\AlternativesSupport;
-use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKRuntime\Connector;
 
 /** One status that offers JSON, text and binary is decoded by the media type the server answers with. */
 final class RepresentationAlternativesGenerationTest extends TestCase
 {
-    private static int $loaded = 0;
-
     /** @return array<string, mixed> */
     private static function document(?array $content = null): array
     {
@@ -29,96 +25,76 @@ final class RepresentationAlternativesGenerationTest extends TestCase
         return $document;
     }
 
-    /** @return array<string, string> */
-    private static function emit(array $document): array
+    public static function setUpBeforeClass(): void
     {
-        $number = ++self::$loaded;
-        return (new PhpExecutableEmitter("Example\\AltSdk$number", "example/alt-$number"))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR)));
-    }
-
-    /** @return array{object, \ArrayObject<int, string>} */
-    private static function load(array $document, string $body, string $contentType): array
-    {
-        $files = self::emit($document);
-        $namespace = 'Example\\AltSdk' . self::$loaded;
-        spl_autoload_register(static function (string $class) use ($files, $namespace): void {
-            if (str_starts_with($class, $namespace . '\\')) {
-                $path = 'src/' . str_replace('\\', '/', substr($class, strlen($namespace) + 1)) . '.php';
-                if (isset($files[$path])) {
-                    eval(substr($files[$path], strlen('<?php')));
-                }
-            }
-        });
-        $accept = new \ArrayObject();
-        $http = new class ($accept, $body, $contentType) implements ClientInterface {
-            /** @param \ArrayObject<int, string> $accept */
-            public function __construct(private readonly \ArrayObject $accept, private readonly string $body, private readonly string $type) {}
-
-            public function sendRequest(RequestInterface $request): ResponseInterface
-            {
-                $this->accept[] = $request->getHeaderLine('Accept');
-                return new Response(200, ['Content-Type' => $this->type], $this->body);
-            }
-        };
-        $client = $namespace . '\\Client';
-        return [$client::connect(\SDKGenerator\Generator\Tests\Support\Cfg::make('https://api.example.test/v1', $http))->resource($namespace . '\\Resources\\Users'), $accept];
+        $contract = (new SpecificationNormalizer())->fromDocument(self::document());
+        FixtureClient::load($contract, 'Example\\Alternatives');
     }
 
     public function testTheContentTypePicksTheCodec(): void
     {
-        [$users, $accept] = self::load(self::document(), '{"id":1,"name":"Ada"}', 'application/json');
-        self::assertSame('Ada', $users->getById(1)->name);
-        self::assertSame('application/json, text/csv, image/*', $accept[0]);
-
-        [$users] = self::load(self::document(), "id,name\n1,Ada\n", 'text/csv; charset=utf-8');
-        self::assertSame("id,name\n1,Ada\n", $users->getById(1));
-
-        [$users] = self::load(self::document(), 'PNG', 'image/png');
-        $response = $users->getById(1);
+        $http = new FixtureClient(
+            new Response(200, ['Content-Type' => 'application/json'], '{"id":1,"name":"Ada"}'),
+            new Response(200, ['Content-Type' => 'text/csv; charset=utf-8'], "id,name\n1,Ada\n"),
+            new Response(200, ['Content-Type' => 'image/png'], 'PNG'),
+        );
+        \Example\Alternatives\AlternativesSDK::connect(new Connector('https://api.example.test/v1', http_errors: true, transport: $http));
+        self::assertSame('Ada', \Example\Alternatives\Api\UsersApi::getById(1)->name);
+        self::assertSame("id,name\n1,Ada\n", \Example\Alternatives\Api\UsersApi::getById(1));
+        $response = \Example\Alternatives\Api\UsersApi::getById(1);
         self::assertInstanceOf(ResponseInterface::class, $response);
         self::assertSame('PNG', (string) $response->getBody());
+        self::assertSame('application/json, text/csv, image/*', $http->requests[0]->getHeaderLine('Accept'));
     }
 
     public function testAnUndeclaredMediaTypeIsRejected(): void
     {
-        [$users] = self::load(self::document(), '<a/>', 'application/xml');
-
+        $http = new FixtureClient(new Response(200, ['Content-Type' => 'application/xml'], '<a/>'));
         $this->expectException(\UnexpectedValueException::class);
-        $users->getById(1);
+        \Example\Alternatives\Api\UsersApi::getById(1, connector: new Connector('https://api.example.test/v1', http_errors: true, transport: $http));
     }
 
     public function testTheReturnTypeIsTheUnionOfTheRepresentations(): void
     {
-        $source = self::emit(self::document())['src/Resources/Users.php'];
-
-        self::assertMatchesRegularExpression('/function getById\([^)]*\): [^\n{]*string[^\n{]*/', $source);
-        self::assertStringContainsString("'alternatives' =>", $source);
+        $method = new \ReflectionMethod(\Example\Alternatives\Api\UsersApi::class, 'getById');
+        self::assertEqualsCanonicalizing(
+            [\Example\Alternatives\DTO\User::class, 'string', ResponseInterface::class],
+            explode('|', (string) $method->getReturnType()),
+        );
     }
 
     public function testASingleRepresentationKeepsItsShape(): void
     {
-        $source = self::emit(self::document(['application/json' => ['schema' => ['$ref' => '#/components/schemas/User']]]))['src/Resources/Users.php'];
-
-        self::assertStringNotContainsString('alternatives', $source);
+        $document = self::document(['application/json' => ['schema' => ['$ref' => '#/components/schemas/User']]]);
+        FixtureClient::load((new SpecificationNormalizer())->fromDocument($document), 'Example\\SingleFormat');
+        $method = new \ReflectionMethod(\Example\SingleFormat\Api\UsersApi::class, 'getById');
+        self::assertSame(\Example\SingleFormat\DTO\User::class, (string) $method->getReturnType());
     }
 
-    public function testAnUndecodableMediaTypeKeepsTheLegacyChoice(): void
+    public function testXmlAndJsonCanDeliverTheSameDto(): void
     {
-        $source = self::emit(self::document([
-            'application/json' => ['schema' => ['$ref' => '#/components/schemas/User']],
-            'application/xml' => ['schema' => ['$ref' => '#/components/schemas/User']],
-        ]))['src/Resources/Users.php'];
-
-        self::assertStringNotContainsString('alternatives', $source);
+        $user = ['schema' => ['$ref' => '#/components/schemas/User']];
+        $document = self::document(['application/json' => $user, 'application/xml' => $user]);
+        FixtureClient::load((new SpecificationNormalizer())->fromDocument($document), 'Example\\DualFormat');
+        $http = new FixtureClient(
+            new Response(200, ['Content-Type' => 'application/xml'], '<user><id>1</id><name>Ada</name></user>'),
+            new Response(200, ['Content-Type' => 'application/json'], '{"id":1,"name":"Ada"}'),
+        );
+        \Example\DualFormat\DualFormatSDK::connect(new Connector('https://api.example.test/v1', http_errors: true, transport: $http));
+        $user = \Example\DualFormat\Api\UsersApi::getById(1);
+        self::assertInstanceOf(\Example\DualFormat\DTO\User::class, $user);
+        self::assertSame('Ada', $user->name);
+        self::assertEquals($user, \Example\DualFormat\Api\UsersApi::getById(1));
     }
 
-    public function testSelectionRules(): void
+    public function testAStreamAndAStringCanShareAStatus(): void
     {
         $string = ['schema' => ['type' => 'string']];
-        self::assertNull(AlternativesSupport::select(['text/csv' => $string], []));
-        self::assertNull(AlternativesSupport::select(['text/csv' => $string, 'application/jsonl' => $string], []), 'streams are not alternatives');
-        self::assertNull(AlternativesSupport::select(['text/csv' => $string, 'text/x' => ['schema' => ['type' => 'object']]], []));
-        self::assertCount(2, AlternativesSupport::select(['text/csv' => $string, 'text/plain' => $string], []));
+        $document = self::document(['text/csv' => $string, 'application/jsonl' => $string]);
+        FixtureClient::load((new SpecificationNormalizer())->fromDocument($document), 'Example\\Events');
+        $http = new FixtureClient(new Response(200, ['Content-Type' => 'application/jsonl'], "\"one\"\n\"two\"\n"));
+        $connector = new Connector('https://api.example.test/v1', http_errors: true, transport: $http);
+        $result = \Example\Events\Api\UsersApi::getById(1, connector: $connector);
+        self::assertSame(['one', 'two'], iterator_to_array($result, false));
     }
 }

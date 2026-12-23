@@ -3,8 +3,7 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Tests;
 
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
-use SDKGenerator\Generator\Generation\PhpResourceNameResolver;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
 use SDKGenerator\Generator\Parsing\AlternativesSupport;
 use SDKGenerator\Generator\Parsing\HarArchive;
 use SDKGenerator\Generator\Parsing\PostmanCollection;
@@ -60,12 +59,13 @@ final class RealApiInputsTest extends TestCase
         self::assertNull(AlternativesSupport::version('application/json'));
 
         $contract = (new SpecificationNormalizer())->fromJson(json_encode(self::journal(), JSON_THROW_ON_ERROR), strict: true);
-        $files = (new PhpExecutableEmitter('Example\\Journal', 'example/journal'))->emit($contract);
-        self::assertArrayHasKey('src/DTOs/Collection.php', $files);
-        self::assertArrayHasKey('src/DTOs/Dog.php', $files);
-        $route = implode("\n", array_filter($files, static fn (string $path): bool => str_contains($path, 'Collections'), ARRAY_FILTER_USE_KEY));
-        self::assertStringContainsString('version=2', $route);
-        self::assertStringNotContainsString('version=1', $route, 'an older version of the same media type is left out');
+        $files = FixtureClient::load($contract, 'Example\\Journal');
+        self::assertArrayHasKey('src/DTO/Collection.php', $files);
+        self::assertArrayHasKey('src/DTO/Dog.php', $files);
+        $http = new FixtureClient(new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/vnd.journal.collection+json; version=2'], '{}'));
+        $connector = new \SDKRuntime\Connector('https://api.journal.test', http_errors: true, transport: $http);
+        \Example\Journal\Api\CollectionsApi::getById('issue', connector: $connector);
+        self::assertSame('application/vnd.journal.collection+json; version=2', $http->requests[0]->getHeaderLine('Accept'));
     }
 
     public function testRulesBesideObjectsAndUnionsInsideAllOf(): void
@@ -95,12 +95,13 @@ final class RealApiInputsTest extends TestCase
                 ]),
             ]]];
 
-        $files = (new PhpExecutableEmitter('Example\\Shapes', 'example/shapes'))
-            ->emit((new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR), strict: true));
-
-        foreach (['Card', 'Item', 'Section', 'Image', 'Table', 'OneOfFigure', 'FigureVariant1DTO', 'FigureVariant2DTO', 'Page'] as $class) {
-            self::assertArrayHasKey("src/DTOs/$class.php", $files);
+        $contract = (new SpecificationNormalizer())->fromDocument($document, strict: true);
+        $files = FixtureClient::load($contract, 'Example\\Shapes');
+        foreach (['Card', 'Item', 'Section', 'Image', 'Table', 'Page'] as $class) {
+            self::assertArrayHasKey("src/DTO/$class.php", $files);
         }
+        self::assertTrue(property_exists(\Example\Shapes\DTO\Item::class, 'title'));
+        self::assertTrue(property_exists(\Example\Shapes\DTO\Page::class, 'figure'));
     }
 
     /** @return array<string, mixed> */
@@ -147,13 +148,18 @@ final class RealApiInputsTest extends TestCase
         $paths = self::postman([
             self::request('Get payment', 'GET', 'https://shop.test/v2/payments/tr_8bVBhk2qs4'),
             self::request('Get refund', 'GET', 'https://shop.test/v2/payments/*paymentId*/refunds/*id*'),
-            self::request('Search', 'GET', 'https://shop.test/api/search.php?s=x'),
+            self::request('Search', 'GET', 'https://shop.test/search.php?s=x'),
         ])['paths'];
 
         self::assertArrayHasKey('/v2/payments/{paymentId}', $paths, '`tr_8bVBhk2qs4` after `payments` is a payment id');
         self::assertArrayHasKey('/v2/payments/{paymentId}/refunds/{id}', $paths, '`*id*` marks a value to fill in');
-        self::assertSame('Search', PhpResourceNameResolver::pascal('search.php'), 'a script extension is not part of the name');
-        self::assertSame('Lookup', PhpResourceNameResolver::pascal('lookup.aspx'));
+        $document = self::postman([
+            self::request('Search', 'GET', 'https://shop.test/search.php?s=x'),
+            self::request('Lookup', 'GET', 'https://shop.test/lookup.aspx'),
+        ]);
+        $files = FixtureClient::load((new SpecificationNormalizer())->fromDocument($document), 'Example\\Scripts');
+        self::assertArrayHasKey('src/Api/SearchApi.php', $files);
+        self::assertArrayHasKey('src/Api/LookupApi.php', $files);
     }
 
     public function testHalListsAreNamedAfterWhatTheyEmbed(): void

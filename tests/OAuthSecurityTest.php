@@ -4,16 +4,14 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
+use SDKGenerator\Generator\Generation\PhpLiteral;
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
-use SDKGenerator\Runtime\Security\SecurityCredentials;
-use SDKGenerator\Runtime\Security\TokenProviderInterface;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
+use SDKClient\Authentication\{Bearer, Security};
+use SDKClient\Authentication\OAuth2\ScopeAwareTokenProvider;
+use SDKGenerator\Generator\Tests\Support\FixtureClient;
+use SDKRuntime\Connector;
 
 final class OAuthSecurityTest extends TestCase
 {
@@ -104,48 +102,57 @@ final class OAuthSecurityTest extends TestCase
         self::assertContains('unsupported_security_scheme', $codes($broken));
     }
 
-    public function testGeneratedSdkSendsTheBearerTokenOfAProviderForOAuth2AndOpenIdConnect(): void
+    public function testOperationScopesUseTheOriginalArgumentsOnEachCall(): void
     {
-        $directory = sys_get_temp_dir() . '/oauth-sdk-' . bin2hex(random_bytes(6));
-        foreach ((new PhpExecutableEmitter('Example\\OAuthSdk', 'example/oauth-sdk'))->emit(self::normalize(self::document())) as $path => $content) {
-            @mkdir(dirname("$directory/$path"), 0777, true);
-            file_put_contents("$directory/$path", $content);
-        }
-        spl_autoload_register($loader = static function (string $class) use ($directory): void {
-            $prefix = 'Example\\OAuthSdk\\';
-            if (str_starts_with($class, $prefix) && is_file($file = "$directory/src/" . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php')) {
-                require $file;
-            }
-        });
-        try {
-            $provider = new class implements TokenProviderInterface {
-                public int $invalidated = 0;
-                public function accessToken(): string { return 'issued-token'; }
-                public function invalidate(): void { $this->invalidated++; }
-            };
-            $history = [];
-            $stack = HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'application/json'], '{"id":1}'), new Response(200, ['Content-Type' => 'application/json'], '{"id":2}')]));
-            $stack->push(Middleware::history($history));
-            $configuration = new \SDKGenerator\Runtime\Configuration();
-            $configuration->baseUrl = 'https://api.example.test';
-            $configuration->httpClient = new Client(['handler' => $stack]);
-            $configuration->securityCredentials = new SecurityCredentials(['OAuth2' => $provider, 'Oidc' => $provider]);
-            $client = \Example\OAuthSdk\Client::connect($configuration);
-            $api = $client->resource(\Example\OAuthSdk\Resources\Items::class);
-            self::assertSame(1, $api->get()->id);
-            $me = $client->resource(\Example\OAuthSdk\Resources\Me::class);
-            self::assertSame(2, $me->get()->id);
-            self::assertSame('Bearer issued-token', $history[0]['request']->getHeaderLine('Authorization'));
-            self::assertSame('Bearer issued-token', $history[1]['request']->getHeaderLine('Authorization'));
-        } finally {
-            spl_autoload_unregister($loader);
-        }
+        $requirements = [
+            ['oauth' => ['read:{team-key}:{region}', 'fixed%20scope'], 'key' => []],
+            ['oauth' => ["write:'{team-key}", 'subject:{id}']],
+        ];
+        $source = PhpLiteral::export($requirements, bindings: ['team-key' => 'team', 'region' => 'path->region']);
+        $build = eval('return static fn (string $team, object $path) => ' . $source . ';');
+        $path = (object) ['region' => 'west%2F'];
+        self::assertSame([
+            ['oauth' => ['read:shop/eu:west%2F', 'fixed%20scope'], 'key' => []],
+            ['oauth' => ["write:'shop/eu", 'subject:{id}']],
+        ], $build('shop/eu', $path));
+        self::assertSame('read:{region}:west%2F', $build('{region}', $path)[0]['oauth'][0]);
+        self::assertSame($requirements, eval('return ' . PhpLiteral::export($requirements) . ';'));
     }
 
-    public function testTheGeneratedClientDeclaresTheSchemeTypes(): void
+    public function testScopeBindingsOnlyAcceptGeneratedNames(): void
     {
-        $files = (new PhpExecutableEmitter('Example\\OAuthTypes', 'example/oauth-sdk'))->emit(self::normalize(self::document()));
-        self::assertStringContainsString("'type' => 'oauth2'", $files['src/Client.php']);
-        self::assertStringContainsString("'type' => 'openIdConnect'", $files['src/Client.php']);
+        $this->expectException(\InvalidArgumentException::class);
+        PhpLiteral::export('read:{team}', bindings: ['team' => 'path->team()']);
+    }
+
+    public function testScopesUsePathAndAccountValuesBeforeUriEncoding(): void
+    {
+        $document = self::document();
+        $document['components']['securitySchemes']['OAuth2']['flows']['clientCredentials']['scopes']['read:{team}:{subject}'] = 'Team member';
+        $document['paths'] = ['/items/{team}' => ['get' => [
+            'operationId' => 'readTeam',
+            'security' => [['OAuth2' => ['read:{team}:{subject}']]],
+            'parameters' => [['in' => 'path', 'name' => 'team', 'required' => true, 'schema' => ['type' => 'string']]],
+            'responses' => [204 => ['description' => 'ok']],
+        ]]];
+        FixtureClient::load(self::normalize($document), 'Example\Scopes');
+        $provider = new class implements ScopeAwareTokenProvider {
+            public function accessToken(): string { return 'sample'; }
+            public function grantedScopes(): array { return ['read:eu/shop:ana']; }
+            public function invalidate(?string $rejected = null): bool { return false; }
+        };
+        $http = new FixtureClient(new Response(204));
+        $connector = new Connector('https://api.example.test', http_errors: true, transport: $http,
+            security: new Security(['OAuth2' => new Bearer($provider)]));
+        \Example\Scopes\ScopesSDK::connect($connector);
+        \Example\Scopes\Api\ItemsApi::getByTeam('eu/shop', scopeSubject: 'ana');
+        self::assertSame('/items/eu%2Fshop', $http->requests[0]->getUri()->getPath());
+        self::assertSame('Bearer sample', $http->requests[0]->getHeaderLine('Authorization'));
+        $this->expectException(\InvalidArgumentException::class);
+        try {
+            \Example\Scopes\Api\ItemsApi::getByTeam('eu/shop', scopeSubject: 'bob');
+        } finally {
+            self::assertCount(1, $http->requests);
+        }
     }
 }

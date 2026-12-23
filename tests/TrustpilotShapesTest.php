@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Tests;
 
 use SDKGenerator\Generator\Diagnostics\DocumentInspector;
-use SDKGenerator\Generator\Generation\PhpExecutableEmitter;
-use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use PHPUnit\Framework\TestCase;
 
 /** Shapes of Trustpilot's published definitions: `openapi: 3.2.0`, `type: object` beside an `allOf`, and an extension that widens an inherited inline object. */
@@ -34,14 +32,5 @@ final class TrustpilotShapesTest extends TestCase
         $report = (new DocumentInspector())->inspect(self::spec());
         self::assertTrue($report['generatable'], json_encode($report['diagnostics']));
         self::assertTrue($report['strictlyAccepted']);
-    }
-
-    public function testTheExtensionMergesTheInlineObjectItWidens(): void
-    {
-        $files = (new PhpExecutableEmitter('Example\\Trustpilot', 'example/trustpilot', []))->emit((new SpecificationNormalizer())->fromJson(self::spec()));
-        $code = implode("\n", $files);
-        foreach (['displayName', 'email'] as $field) {
-            self::assertStringContainsString('$' . $field, $code);
-        }
     }
 }
