@@ -61,4 +61,6 @@ Most inputs live in the SDK's `contract/` directory. Prepare the following three
 - [Mollie](https://github.com/sdk-generator/mollie-sdk/blob/master/contract/SOURCE.md) uses the prepared collection at `mollie-sdk/mollie.json`.
 - [Rick and Morty](https://github.com/sdk-generator/rick-and-morty-sdk/blob/master/contract/SOURCE.md) uses `rick-and-morty-sdk/rick.postman_collection.json`.
 
-Compare changes against the last reviewed Git revision of each SDK. Keep handwritten files outside `src/`, including extra PSR-4 mappings, examples and tests. Verify behavior separately with the matching runtime before publishing.
+Compare changes against the last reviewed Git revision of each SDK. Keep handwritten files outside `src/`, including extra PSR-4 mappings, examples and tests. Run each SDK's PHPUnit suite with the matching runtime before publishing. Exercise the generated calls with a simulated transport, including authentication, request bodies and typed failures. A matching source tree alone cannot verify the HTTP exchange.
+
+When a contract contradicts its own examples, keep the smallest documented correction in the SDK that owns the input. For example, Infobip's working hours example uses weekday keys containing daily schedules. Its local contract declares the same week for requests and responses, and the SDK tests all three writes against the example.
