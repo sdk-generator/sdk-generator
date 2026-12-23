@@ -56,7 +56,7 @@ final class Variants
         return $this->inferred[$id] ?? $this->selectors[$id] ?? null;
     }
 
-    public function compile(Schema $schema, string $hint): string
+    public function compile(Schema $schema, string $hint, string $path): string
     {
         $objects = $lists = $types = [];
         $id = spl_object_id($schema);
@@ -89,8 +89,8 @@ final class Variants
                     $entries = [];
                     break;
                 }
-                $name = $branch->reference ?? $hint . 'Option' . (count($entries) + 1);
-                $entries[$this->types->type($value, $name)] = $value;
+                $option = 'Option' . (count($entries) + 1);
+                $entries[$this->types->type($value, $branch->reference ?? $hint . $option, $path . '\\' . $option)] = $value;
             }
             if (count($entries) > 1 || $union->discriminator) {
                 $selector = $this->choose($entries, $union, $id);
@@ -108,7 +108,7 @@ final class Variants
         }
         if ($lists) {
             if (count($lists) === 1) {
-                $list = $this->types->type(reset($lists), $hint . 'List');
+                $list = $this->types->type(reset($lists), $hint . 'List', $path);
                 $this->lists[$id] = $list;
                 if (!$types) {
                     return $list;

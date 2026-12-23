@@ -17,6 +17,29 @@ final class Names
         return trim($title ?? '') ?: $match[1];
     }
 
+    /** Keep the component hierarchy. A trailing number identifies a variant, not a namespace. */
+    public static function schema(string $name): string
+    {
+        $parts = preg_split('~__|[./]~', $name, flags: PREG_SPLIT_NO_EMPTY) ?: [$name];
+        if (count($parts) > 1 && ctype_digit(end($parts))) {
+            $number = array_pop($parts);
+            $parts[array_key_last($parts)] .= $number;
+        }
+        // Some merged contracts glue the source root to the provider (ProviderApiapi__schema).
+        if (in_array(strtolower($parts[1] ?? ''), ['structures', 'schema', 'schemas'], true)) {
+            $parts[0] = (string) preg_replace('/(?:api|src)$/D', '', $parts[0]);
+        }
+        $class = array_pop($parts);
+        $path = [];
+        foreach ($parts as $part) {
+            if ($part !== '' && !in_array(strtolower($part), ['src', 'structures', 'schema', 'schemas'], true)) {
+                $path[] = self::type($part);
+            }
+        }
+        $path[] = self::type($class);
+        return implode('\\', $path);
+    }
+
     public static function type(string $raw): string
     {
         try {

@@ -22,10 +22,71 @@ final class StableNamesTest extends TestCase
         self::assertArrayHasKey('src/Api/RecommendationsApi.php', $before);
         self::assertArrayNotHasKey('src/Api/RecommendationsApi.php', $after);
         self::assertArrayHasKey('src/Api/PreprintsApi.php', $after);
-        self::assertCount(2, preg_grep('~^src/DTO/Snippet~', array_keys($after)));
+        self::assertCount(2, preg_grep('~^src/DTOs/Snippet~', array_keys($after)));
         foreach ($after as $file => $source) {
             self::assertSame($before[$file] ?? null, $source, $file);
         }
+    }
+
+    public function testNamedSchemasKeepTheirHierarchyAndInlineRecordsFollowTheRoute(): void
+    {
+        $content = static fn (array $schema): array => ['content' => ['application/json' => ['schema' => $schema]]];
+        $order = $content(['$ref' => '#/components/schemas/shop.sales__Order']);
+        $item = ['type' => 'object', 'properties' => ['sku' => ['type' => 'string']]];
+        $write = [
+            'requestBody' => $content(['type' => 'object', 'properties' => ['item' => $item]]),
+            'responses' => [200 => ['description' => 'ok'] + $content($item)],
+        ];
+        $contract = (new SpecificationNormalizer())->fromDocument([
+            'openapi' => '3.1.0', 'info' => ['title' => 'Shop', 'version' => '1'],
+            'components' => ['schemas' => ['shop.sales__Order' => $item]],
+            'paths' => [
+                '/orders' => ['get' => ['responses' => [200 => ['description' => 'ok'] + $order]]],
+                '/archive' => ['post' => ['requestBody' => $order, 'responses' => [204 => ['description' => 'ok']]]],
+                '/v1/orders/{id}' => [
+                    'parameters' => [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'string']]],
+                    'put' => $write,
+                    'patch' => $write,
+                ],
+            ],
+        ]);
+        $files = iterator_to_array((new Compiler('Example\Shop', 'example/shop'))->files($contract));
+        $dtos = preg_grep('~^src/DTOs/~', array_keys($files));
+        self::assertEqualsCanonicalizing([
+            'src/DTOs/Shop/Sales/Order.php',
+            'src/DTOs/V1/Orders/ById/Put.php',
+            'src/DTOs/V1/Orders/ById/Put/Item.php',
+            'src/DTOs/V1/Orders/ById/Put/Response200.php',
+            'src/DTOs/V1/Orders/ById/Patch.php',
+            'src/DTOs/V1/Orders/ById/Patch/Item.php',
+            'src/DTOs/V1/Orders/ById/Patch/Response200.php',
+        ], $dtos);
+        foreach (['Orders', 'Archive'] as $resource) {
+            self::assertStringContainsString('use \Example\Shop\DTOs\Shop\Sales\Order;', $files["src/Api/{$resource}Api.php"]);
+        }
+    }
+
+    public function testSchemaSegmentsSurvivePointerDecodingAndMergedContractPrefixes(): void
+    {
+        $item = ['type' => 'object', 'properties' => ['id' => ['type' => 'string']]];
+        $contract = (new SpecificationNormalizer())->fromDocument([
+            'openapi' => '3.1.0', 'info' => ['title' => 'Example', 'version' => '1'],
+            'components' => ['schemas' => [
+                'lo/que/sea/SetupIntents' => $item,
+                'MarketAnalyticsApiapi__schema__ranges__DateRangeSchema__1' => $item,
+                'ApiTypesV1' => $item,
+            ]],
+            'paths' => ['/intents' => ['get' => ['responses' => [
+                200 => ['description' => 'ok', 'content' => ['application/json' => [
+                    'schema' => ['$ref' => '#/components/schemas/lo~1que~1sea~1SetupIntents'],
+                ]]],
+            ]]]],
+        ]);
+        $files = iterator_to_array((new Compiler('Example\Shop', 'example/shop'))->files($contract));
+        self::assertArrayHasKey('src/DTOs/ApiTypesV1.php', $files);
+        self::assertArrayHasKey('src/DTOs/MarketAnalyticsApi/Ranges/DateRangeSchema1.php', $files);
+        self::assertArrayHasKey('src/DTOs/Lo/Que/Sea/SetupIntents.php', $files);
+        self::assertStringContainsString('use \Example\Shop\DTOs\Lo\Que\Sea\SetupIntents;', $files['src/Api/IntentsApi.php']);
     }
 
     public function testRemovingAnUnrelatedEnumOrAQueryOwnerKeepsTheFieldType(): void

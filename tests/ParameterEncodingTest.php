@@ -26,7 +26,7 @@ final class ParameterEncodingTest extends TestCase
     public function testLabelAndExplodedMatrixEncodeItemsBeforeJoining(): void
     {
         $http = self::connect('path-styles-openapi31', 'Styles');
-        $selector = new Styles\DTO\Selector();
+        $selector = new Styles\DTOs\Selector();
         $selector->active = false;
         $selector->code = 'a/b';
         $selector->count = 0;
@@ -72,7 +72,7 @@ final class ParameterEncodingTest extends TestCase
     public function testOnlyDeclaredQueryValuesPreserveReservedCharacters(): void
     {
         $http = self::connect('reserved-query-openapi31', 'Reserved', new Security(['Key' => ApiKey::query('k', '%2F')]));
-        $filter = new Reserved\DTO\BodyFilterKLabelsPlainQQueryFilter();
+        $filter = new Reserved\DTOs\Filter();
         $filter->code = 'x/y';
         Reserved\Api\ItemsApi::get(new Reserved\Query\BodyFilterKLabelsPlainQQuery([
             'q' => 'a/b%26c?x', 'body' => 'query/body', 'labels' => new Reserved\Collections\Strings(['a/b', 'c?d']),
@@ -87,7 +87,7 @@ final class ParameterEncodingTest extends TestCase
     public function testDeepObjectsUseWireNamesAndKeepMapKeys(): void
     {
         $http = self::connect('query-objects-openapi31', 'Deep');
-        $filter = new Deep\DTO\BodyFilterOptionsQueryBody();
+        $filter = new Deep\DTOs\Filter();
         $filter->active = false;
         $filter->cityName = 'ñ &+';
         $filter->secret = 'yes';
@@ -101,7 +101,7 @@ final class ParameterEncodingTest extends TestCase
     public function testObjectEncodingDependsOnLocationAndExplode(): void
     {
         $http = self::connect('object-parameters-openapi31', 'Objects');
-        $selector = new Objects\DTO\Selector();
+        $selector = new Objects\DTOs\Selector();
         $selector->active = false;
         $selector->code = 'safe';
         $selector->count = 0;

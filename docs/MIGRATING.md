@@ -11,7 +11,7 @@ Generator 5 changes the public PHP API. The existing [4.0.0 guide](https://githu
 | Instance client and resource lookup | Connect the SDK root once. Call static methods in `Api`. |
 | `SDKGenerator\Runtime` configuration | `SDKRuntime\Connector`, including `http_errors: true`, plus SDK Client credentials. |
 | Generated parameter constructors | Create the generated parameter class and set its public properties. Pass a plain path ID directly. |
-| JSON DTO and form hierarchies | Mutable DTOs with attributes. The operation declares the format. |
+| JSON DTO and form hierarchies | Mutable DTOs with attributes under [`DTOs`](COMPILER.md#dto-namespaces). The operation declares the format. |
 | Response metadata stored on the client | Pass `onResponse:` on operations declaring supported response headers. |
 | Separate preview targets and `--union-schemas` | One `generate-sdk.php` command. Union handling follows the contract. |
 | Formatter and in-place output assumptions | Direct PHP emission into a new directory, with syntax checks before the rename. |

@@ -54,7 +54,7 @@ final class GeneratedPackageIntegrationTest extends TestCase
         self::assertSame(0, $exit, implode("\n", $output));
         self::assertFileExists($dest . '/src/PublicSDK.php');
         self::assertFileExists($dest . '/src/Api/UsersApi.php');
-        self::assertFileExists($dest . '/src/DTO/User.php');
+        self::assertFileExists($dest . '/src/DTOs/User.php');
         self::assertFileExists($dest . '/composer.json');
 
         $composer = json_decode(file_get_contents($dest . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -82,7 +82,7 @@ $http = new \SDKGenerator\Generator\Tests\Support\FixtureClient(
 );
 \Acme\PublicSdk\PublicSDK::connect(new \SDKRuntime\Connector('https://api.example.test/v1', http_errors: true, transport: $http));
 $user = \Acme\PublicSdk\Api\UsersApi::getById(7);
-if (!$user instanceof \Acme\PublicSdk\DTO\User || $user->name !== 'Ada' || $http->requests[0]->getUri()->getPath() !== '/v1/users/7') {
+if (!$user instanceof \Acme\PublicSdk\DTOs\User || $user->name !== 'Ada' || $http->requests[0]->getUri()->getPath() !== '/v1/users/7') {
     throw new \RuntimeException('Unexpected generated client behavior');
 }
 echo "GENERATED_CONSUMER_OK\n";
@@ -161,7 +161,7 @@ PHP);
         exec($command . ' 2>&1', $output, $exit);
         self::assertSame(0, $exit, implode("\n", $output));
         self::assertDirectoryDoesNotExist($this->directory . '/installed-package/vendor');
-        self::assertFileExists($dest . '/src/DTO/Dog.php');
+        self::assertFileExists($dest . '/src/DTOs/Dog.php');
         self::assertFileExists($dest . '/composer.json');
     }
 
@@ -186,7 +186,7 @@ PHP);
         );
         // "Example Accounts" comes from the OpenAPI info.title, not a model name.
         self::assertSame('src/', $manifest['autoload']['psr-4']['ExampleAccounts\\']);
-        self::assertFileExists($dest . '/src/DTO/User.php');
+        self::assertFileExists($dest . '/src/DTOs/User.php');
         self::assertFileExists($dest . '/src/Api/UsersApi.php');
     }
 

@@ -23,14 +23,14 @@ OpenAPI, Swagger, [RAML](docs/RAML.md), [Postman](docs/POSTMAN.md), [Insomnia](d
 
 ## Use the SDK
 
-The [Accounts example](tests/fixtures/accounts-openapi31.json) generates the following API. Run `composer install` inside the generated package to try it locally. Replace the example hostname with your own service.
+Run `composer install` in the package generated from the [Accounts contract](tests/fixtures/accounts-openapi31.json). This example uses the unreleased [DTO namespaces](docs/COMPILER.md#dto-namespaces). With Generator 5.0.0, import `Example\Accounts\DTO\NewUser`.
 
 ```php
 require __DIR__ . '/vendor/autoload.php';
 
 use Example\Accounts\AccountsSDK;
 use Example\Accounts\Api\UsersApi;
-use Example\Accounts\DTO\NewUser;
+use Example\Accounts\DTOs\NewUser;
 use Example\Accounts\Query\GetUserQuery;
 use SDKRuntime\Connector;
 

@@ -22,9 +22,11 @@ final readonly class Record
         array $csv,
         true|array $indexed,
         string $write,
+        string $flat,
+        string $path,
     ): string {
         $base = match ($folder) {
-            'DTO' => '\SDKRuntime\Models\DTO',
+            'DTOs' => '\SDKRuntime\Models\DTO',
             'Path' => '\SDKRuntime\Request\UriParams',
             'Query' => '\SDKRuntime\Request\QueryParams',
             'Headers' => '\SDKRuntime\Request\Headers',
@@ -41,7 +43,7 @@ final readonly class Record
         foreach ($schema->properties as $field) {
             $name = $names[$field->wireName];
             $literal = $this->types->fixedField($field, $asConstant);
-            if ($folder === 'DTO' && $asConstant) {
+            if ($folder === 'DTOs' && $asConstant) {
                 $constant = strtoupper($name);
                 while (isset($constants[$constant]) || in_array($constant, ['CLASS', 'OMIT_NULL', 'SCALARS'], true)) {
                     $constant = 'FIELD_' . $constant;
@@ -53,24 +55,24 @@ final readonly class Record
                 continue;
             }
             $useIndex = $indexed === true || in_array($field->wireName, $indexed, true);
-            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $class);
+            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $flat, $path);
             $prefix = $attributes->field($field, $name);
             $members[] = Types::arrayDoc($type) . $prefix . "    public $type \$$name;";
         }
 
         $extra = $schema->additionalProperties;
-        if ($folder === 'DTO' && ($extra === true || $extra instanceof Schema)) {
+        if ($folder === 'DTOs' && ($extra === true || $extra instanceof Schema)) {
             $name = 'additionalProperties';
             while (in_array($name, $names, true)) {
                 $name .= '_';
             }
-            $type = $this->types->extraMap($schema, $class . 'AdditionalProperties');
+            $type = $this->types->extraMap($schema, $flat . 'AdditionalProperties', $path . '\\AdditionalProperties');
             $members[] = "    #[\SDKRuntime\Attributes\AdditionalProperties]\n    public $type \$$name;";
         }
         if ($write !== '') {
             $members[] = $write;
         }
-        $prefix = $folder === 'DTO' ? $attributes->record() : '';
+        $prefix = $folder === 'DTOs' ? $attributes->record() : '';
         return "{$prefix}final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
     }
 }

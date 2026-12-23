@@ -220,6 +220,6 @@ final class RamlDocumentTest extends TestCase
         self::assertSame(5, $reviews[0]->stars);
         self::assertSame('https://eu.library.example.com/v2/books/42/reviews', (string) $http->requests[0]->getUri());
         self::assertSame('secret-key', $http->requests[0]->getHeaderLine('X-Api-Key'));
-        self::assertTrue(property_exists(\Example\RamlLibrary\DTO\Book::class, 'id'));
+        self::assertTrue(property_exists(\Example\RamlLibrary\DTOs\Book::class, 'id'));
     }
 }

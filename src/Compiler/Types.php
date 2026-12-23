@@ -31,7 +31,7 @@ final class Types
     private array $extraMaps = [];
     /** @var array<int, string> Separate shape for bracket-indexed form and query lists. */
     private array $indexed = [];
-    /** @var list<array{string, Schema, list<string>, true|list<array-key>, string}> */
+    /** @var list<array{string, Schema, list<string>, true|list<array-key>, string, string, string}> */
     private array $queue = [];
     /** @var array<string, string> */
     private array $enums = [];
@@ -187,7 +187,7 @@ final class Types
     }
 
     /** Return the non-null PHP type used in an operation signature. */
-    public function type(Schema $schema, string $hint): string
+    public function type(Schema $schema, string $hint, string $path = ''): string
     {
         $schema = $this->resolve($schema);
         $id = spl_object_id($schema);
@@ -207,17 +207,21 @@ final class Types
             return $builtin;
         }
         if ($this->variants->isUnion($schema)) {
-            return $this->registered[$id] = $this->variants->compile($schema, $hint);
+            // A named union can be reached from several routes before its branches are emitted.
+            if (($name = $this->index->nameOf($schema)) !== null) {
+                $path = Names::schema(Names::componentTitle($name, $schema->title) ?? $name);
+            }
+            return $this->registered[$id] = $this->variants->compile($schema, $hint, $path ?: Names::schema($hint));
         }
         if (self::objectRules($schema) !== null) {
             return '\stdClass';
         }
         $collection = $schema->kind === Kind::Array || (!$schema->properties && $schema->additionalProperties);
-        return $this->registered[$id] = $this->register($schema, $hint, $collection ? 'Collections' : 'DTO');
+        return $this->registered[$id] = $this->register($schema, $hint, $collection ? 'Collections' : 'DTOs', path: $path);
     }
 
     /** A property can be absent without accepting an explicit null. Do not initialize optional fields. */
-    public function property(Schema $schema, string $hint, bool $indexed = false, string $owner = ''): string
+    public function property(Schema $schema, string $hint, bool $indexed = false, string $owner = '', string $path = ''): string
     {
         $resolved = $this->resolve($schema);
         if ($owner !== '' && !$resolved->enumValues) {
@@ -226,11 +230,16 @@ final class Types
             if ($item?->enumValues && $this->index->nameOf($resolved) === null) {
                 $this->registered[spl_object_id($item)] ??= $this->type($item, $hint);
             }
+            $path .= '\\' . Names::type($hint);
             $hint = $owner . $hint;
         }
+        // A flat named filter needs no second DTO for deepObject encoding.
+        if ($indexed && $resolved->properties && $this->index->nameOf($resolved) !== null) {
+            $indexed = array_any($resolved->properties, fn ($field) => self::scalar($this->resolve($field->schema)->kind) === null);
+        }
         if ($indexed && ($resolved->kind === Kind::Array || ($resolved->properties && !$resolved->discriminator))) {
-            $folder = $resolved->kind === Kind::Array ? 'Collections' : 'DTO';
-            $type = $this->indexed[spl_object_id($resolved)] ??= $this->register($resolved, $hint, $folder, indexed: true);
+            $folder = $resolved->kind === Kind::Array ? 'Collections' : 'DTOs';
+            $type = $this->indexed[spl_object_id($resolved)] ??= $this->register($resolved, $hint, $folder, indexed: true, path: $path);
         } elseif ($indexed && in_array($resolved->kind, [Kind::AnyOf, Kind::OneOf], true)
             && array_any($resolved->branches, fn (Schema $branch) => $this->resolve($branch)->kind === Kind::Array)) {
             // A form can accept either a bracket-indexed list or a scalar such as the empty string.
@@ -239,13 +248,13 @@ final class Types
                 $part = $this->resolve($branch);
                 if ($part->kind !== Kind::Null) {
                     $parts[] = self::scalar($part->kind) ?? ($part->kind === Kind::Array
-                        ? $this->property($part, $hint, true)
-                        : $this->type($part, $hint));
+                        ? $this->property($part, $hint, true, path: $path)
+                        : $this->type($part, $hint, $path));
                 }
             }
             $type = $parts && !in_array('mixed', $parts, true) ? implode('|', array_unique($parts)) : 'mixed';
         } else {
-            $type = $this->type($schema, $hint);
+            $type = $this->type($schema, $hint, $path);
         }
         if ($type === 'string' && $resolved->format === 'binary') {
             $type .= '|\Psr\Http\Message\UploadedFileInterface';
@@ -266,9 +275,9 @@ final class Types
      * PHP expression for ApiClient::call() and its corresponding return type.
      * @param-out string $returnType
      */
-    public function response(Schema $schema, string $hint, ?string &$returnType = null): string
+    public function response(Schema $schema, string $hint, ?string &$returnType = null, string $path = ''): string
     {
-        $returnType = $this->type($schema, $hint);
+        $returnType = $this->type($schema, $hint, $path);
         $resolved = $this->resolve($schema);
         if ($this->variants->isUnion($resolved)) {
             return $this->variants->response($resolved, $returnType);
@@ -296,17 +305,17 @@ final class Types
         return str_starts_with($type, '\\') ? "$type::class" : PhpLiteral::export($type);
     }
 
-    public function extraMap(Schema $schema, string $hint): string
+    public function extraMap(Schema $schema, string $hint, string $path): string
     {
-        return $this->extraMaps[spl_object_id($schema)] ??= $this->register($schema, $hint, 'Collections');
+        return $this->extraMaps[spl_object_id($schema)] ??= $this->register($schema, $hint, 'Collections', path: $path);
     }
 
     /** @param array<array-key,string> $formats */
-    public function form(Schema $schema, string $hint, array $formats): string
+    public function form(Schema $schema, string $hint, array $formats, string $path = ''): string
     {
         $indexed = array_keys($formats, 'nested', true);
-        return $indexed ? $this->register($this->resolve($schema), $hint, 'DTO', indexed: $indexed)
-            : $this->type($schema, $hint);
+        return $indexed ? $this->register($this->resolve($schema), $hint, 'DTOs', indexed: $indexed, path: $path)
+            : $this->type($schema, $hint, $path);
     }
 
     /** @return array<string,list<ParameterDefinition>> */
@@ -316,7 +325,7 @@ final class Types
     }
 
     /** @param list<ParameterDefinition> $parameters */
-    public function parameterGroup(string $location, string $hint, array $parameters): string
+    public function parameterGroup(string $location, string $hint, array $parameters, string $route = ''): string
     {
         $folder = match ($location) {
             'path' => 'Path', 'query' => 'Query', 'header' => 'Headers', 'cookie' => 'Cookies',
@@ -339,7 +348,8 @@ final class Types
         }
         $record = new Schema(Kind::Object, properties: $properties);
         $write = ParameterEncoding::method($location, $parameters, $this);
-        $type = $this->register($record, $shared ?? $hint, $folder, $csv, $indexed, $write);
+        $path = $shared ?? ($route ? $route . '\\' . $folder : $hint);
+        $type = $this->register($record, $shared ?? $hint, $folder, $csv, $indexed, $write, $path);
         if ($shared !== null) {
             $this->parameters[$shared] = $type;
         }
@@ -357,6 +367,7 @@ final class Types
         array $csv = [],
         true|array $indexed = [],
         string $write = '',
+        string $path = '',
     ): string {
         if ($folder === 'Collections' && ($name = $this->commonCollection($schema, $indexed === true))) {
             if (isset($this->collections[$name])) {
@@ -364,13 +375,19 @@ final class Types
             }
             $common = $hint = $name;
         }
-        $base = $folder . '\\' . Names::type($hint);
+        $flat = Names::type($hint);
+        if ($path === '') {
+            $path = $folder === 'Enums' ? $flat : Names::schema($hint);
+        }
+        $base = $folder . '\\' . ($folder === 'DTOs' ? $path : $flat);
         $name = $base;
         for ($i = 2; isset($this->used[strtolower($name)]); ++$i) {
             $name = $base . $i;
         }
         $this->used[strtolower($name)] = true;
-        $this->queue[] = [$name, $schema, $csv, $indexed, $write];
+        // A disambiguated parent owns its nested records and its collection names.
+        $suffix = substr($name, strlen($base));
+        $this->queue[] = [$name, $schema, $csv, $indexed, $write, $flat . $suffix, $path . $suffix];
         $type = '\\' . $this->namespace . '\\' . $name;
         if (isset($common)) {
             $this->collections[$common] = $type;
@@ -404,14 +421,17 @@ final class Types
         $records = new Record($this);
         // A rendered record can enqueue further declarations, including recursive references.
         for ($i = 0; isset($this->queue[$i]); ++$i) {
-            [$name, $schema, $csv, $indexed, $write] = $this->queue[$i];
-            [$folder, $class] = explode('\\', $name);
+            [$name, $schema, $csv, $indexed, $write, $flat, $path] = $this->queue[$i];
+            $parts = explode('\\', $name);
+            $class = array_pop($parts);
+            $folder = $parts[0];
             $body = match ($folder) {
                 'Enums' => self::enumeration($class, $schema),
-                'Collections' => $this->collection($class, $schema, $indexed === true),
-                default => $records->emit($class, $schema, $folder, $csv, $indexed, $write),
+                'Collections' => $this->collection($class, $schema, $indexed === true, $path),
+                default => $records->emit($class, $schema, $folder, $csv, $indexed, $write, $flat, $path),
             };
-            yield "src/$folder/$class.php" => PhpFile::render("{$this->namespace}\\$folder", $class, $body);
+            $namespace = $this->namespace . '\\' . implode('\\', $parts);
+            yield 'src/' . str_replace('\\', '/', $name) . '.php' => PhpFile::render($namespace, $class, $body);
         }
     }
 
@@ -433,7 +453,7 @@ final class Types
         return "enum $class: $backing\n{\n" . implode("\n", $cases) . "\n}";
     }
 
-    private function collection(string $class, Schema $schema, bool $indexed): string
+    private function collection(string $class, Schema $schema, bool $indexed, string $path): string
     {
         $list = $schema->kind === Kind::Array;
         $item = $list ? $schema->items : $schema->additionalProperties;
@@ -442,7 +462,7 @@ final class Types
         $base = $list && !($indexed && $scalarItems) ? 'TypedCollection' : 'TypedMap';
         $element = '';
         if ($item instanceof Schema) {
-            $type = $this->property($item, $class . 'Item', $indexed);
+            $type = $this->property($item, $class . 'Item', $indexed, path: $path . '\\Item');
             $element = self::arrayDoc($type);
             if ($selector = $this->discriminator($item)) {
                 $element .= "    #[$selector]\n";

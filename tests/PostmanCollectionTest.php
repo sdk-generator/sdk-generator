@@ -160,7 +160,7 @@ final class PostmanCollectionTest extends TestCase
         ));
         $book = \Example\PostmanLibrary\Api\BooksApi::getByBookId(1);
 
-        self::assertInstanceOf(\Example\PostmanLibrary\DTO\Book::class, $book);
+        self::assertInstanceOf(\Example\PostmanLibrary\DTOs\Book::class, $book);
         self::assertSame('Frank Herbert', $book->author->name);
         self::assertNull($book->isbn);
         self::assertSame('https://library.example.com/v2/books/1', (string) $http->requests[0]->getUri());

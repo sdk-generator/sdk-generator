@@ -5,7 +5,7 @@ namespace SDKGenerator\Generator\Tests;
 
 use Example\{Aliases, Inputs, Status};
 use Example\Objects\Api\MetadataApi;
-use Example\Objects\DTO\Envelope;
+use Example\Objects\DTOs\Envelope;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -74,7 +74,7 @@ final class CompiledOperationsTest extends TestCase
             ]],
         ]);
         $files = FixtureClient::load($contract, 'Example\Objects');
-        self::assertSame(['src/DTO/Envelope.php'], array_values(preg_grep('~^src/DTO/~', array_keys($files))));
+        self::assertSame(['src/DTOs/Envelope.php'], array_values(preg_grep('~^src/DTOs/~', array_keys($files))));
         $source = $files['src/Api/MetadataApi.php'];
         self::assertStringContainsString('use \stdClass;', $source);
         self::assertStringContainsString('stdClass $body', $source);
@@ -125,7 +125,7 @@ final class CompiledOperationsTest extends TestCase
         $cookies = new Inputs\Cookies\SessionCookies(['session' => 'sid']);
         Inputs\Api\ThingsApi::postByQuery('a/b', query: $query, cookies: $cookies);
         Inputs\Api\ThingsApi::postByQuery('a/b', body: null);
-        $customer = new Inputs\DTO\CreateCustomerBody();
+        $customer = new Inputs\DTOs\V1\Customers\Post();
         $customer->name = 'A & B';
         Inputs\Api\V1CustomersApi::post($customer);
 
@@ -152,8 +152,8 @@ final class CompiledOperationsTest extends TestCase
 
     public function testExactRangeAndDefaultStatusDispatch(): void
     {
-        foreach ([200 => Status\DTO\Exact::class, 201 => ResponseInterface::class, 299 => Status\DTO\Range::class,
-            204 => null, 400 => null, 404 => Status\DTO\Problem::class, 500 => Status\DTO\Fallback::class] as $status => $type) {
+        foreach ([200 => Status\DTOs\Exact::class, 201 => ResponseInterface::class, 299 => Status\DTOs\Range::class,
+            204 => null, 400 => null, 404 => Status\DTOs\Problem::class, 500 => Status\DTOs\Fallback::class] as $status => $type) {
             $payload = match ($status) {
                 201 => "\x00\xffbytes", 204, 400 => '', 500 => '{"city":"Madrid"}', default => '{"name":"example"}',
             };

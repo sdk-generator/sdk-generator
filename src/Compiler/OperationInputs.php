@@ -19,7 +19,7 @@ final class OperationInputs
     /** @param array<string,string> $args
      *  @return list<string>
      */
-    public function compile(OperationDefinition $op, string $hint, array &$args, string &$doc, string &$setup): array
+    public function compile(OperationDefinition $op, string $hint, string $route, array &$args, string &$doc, string &$setup): array
     {
         $required = $optional = $bindings = [];
         $groups = $this->types->groups($op);
@@ -44,7 +44,7 @@ final class OperationInputs
                 continue;
             }
 
-            $type = $this->types->parameterGroup($location, $hint . ucfirst($key), $parameters);
+            $type = $this->types->parameterGroup($location, $hint . ucfirst($key), $parameters, $route);
             if ($location === 'path') {
                 foreach (Names::fields(array_column($parameters, 'wireName')) as $wire => $field) {
                     $bindings[$wire] = 'path->' . $field;
@@ -63,7 +63,7 @@ final class OperationInputs
         }
 
         if ($op->requestBody !== null) {
-            $this->body($op->requestBody, $hint, $args, $required, $optional, $doc, $setup);
+            $this->body($op->requestBody, $hint, $route, $args, $required, $optional, $doc, $setup);
         }
 
         if ($op->securityRequirements) {
@@ -109,7 +109,7 @@ final class OperationInputs
      * @param list<string> $required
      * @param list<string> $optional
      */
-    private function body(RequestBodyDefinition $body, string $hint, array &$args, array &$required, array &$optional, string &$doc, string &$setup): void
+    private function body(RequestBodyDefinition $body, string $hint, string $route, array &$args, array &$required, array &$optional, string &$doc, string &$setup): void
     {
         $schemas = [$body->mediaType => $body->schema];
         foreach ($body->content as $media) {
@@ -126,8 +126,8 @@ final class OperationInputs
             $types[$mime] = match (true) {
                 $resolved->format === 'binary' => 'string|\\Psr\\Http\\Message\\StreamInterface',
                 $schema == $body->schema && isset($types[$body->mediaType]) => $types[$body->mediaType],
-                $mime === $body->mediaType && $formats => $this->types->form($schema, $hint . 'Body', $formats),
-                default => $this->types->type($schema, $hint . 'Body'),
+                $mime === $body->mediaType && $formats => $this->types->form($schema, $hint . 'Body', $formats, $route),
+                default => $this->types->type($schema, $hint . 'Body', $route),
             };
             if ($types[$mime] === '\stdClass' && ($rules = Types::objectRules($resolved))) {
                 if (!$body->required && $mime === FormSupport::MEDIA && count($schemas) === 1

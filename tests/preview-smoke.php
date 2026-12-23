@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
-use Example\Catalog\DTO\{Book, Warehouse};
+use Example\Catalog\DTOs\{Book, Warehouse};
 use TypedArray\TypedCollection;
 
 [, $sdk, $name] = $argv;

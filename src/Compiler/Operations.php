@@ -36,7 +36,7 @@ final class Operations
         yield "src/$this->sdk.php" => $this->base();
         $resources = [];
         foreach ($this->contract->operations as $operation) {
-            [$resource, $method] = self::route($operation);
+            [$resource, $method, $route] = self::route($operation);
             $key = strtolower($resource);
             $resources[$key]['name'] ??= $resource;
             $name = $method;
@@ -47,14 +47,14 @@ final class Operations
             for ($n = 2; isset($resources[$key]['methods'][strtolower($name)]) || in_array(strtolower($name), ['call', 'connect', 'connection'], true); ++$n) {
                 $name = $stem . $n;
             }
-            $resources[$key]['methods'][strtolower($name)] = [$name, $operation];
+            $resources[$key]['methods'][strtolower($name)] = [$name, $operation, $route];
         }
 
         foreach ($resources as ['name' => $resource, 'methods' => $methods]) {
             $source = "final class $resource extends \\{$this->namespace}\\$this->sdk\n{\n";
-            foreach ($methods as [$name, $operation]) {
+            foreach ($methods as [$name, $operation, $route]) {
                 try {
-                    $source .= $this->method($operation, $name) . "\n";
+                    $source .= $this->method($operation, $name, $route) . "\n";
                 } catch (\InvalidArgumentException $e) {
                     throw new \InvalidArgumentException("$operation->method $operation->path: " . $e->getMessage(), previous: $e);
                 }
@@ -64,20 +64,24 @@ final class Operations
         yield from $this->inputs->files();
     }
 
-    /** @return array{string,string} */
+    /** @return array{string,string,string} */
     private static function route(OperationDefinition $operation): array
     {
-        $resource = $keys = [];
+        $resource = $keys = $route = [];
         foreach (explode('/', trim($operation->path, '/')) as $part) {
             if (preg_match('/^\{([^{}]+)\}$/D', $part, $match)) {
-                $keys[] = Names::type($match[1]);
+                $keys[] = $key = Names::type($match[1]);
+                $route[] = 'By' . $key;
             } elseif ($part !== '') {
-                $resource[] = preg_replace('/\.(?:php\d*|aspx?|jsp|cgi)$/iD', '', $part);
+                $resource[] = $literal = (string) preg_replace('/\.(?:php\d*|aspx?|jsp|cgi)$/iD', '', $part);
+                $route[] = ctype_digit($literal) ? 'Resource' . $literal : Names::type($literal);
             }
         }
         $class = Names::type($resource ? implode(' ', $resource) : 'Root') . 'Api';
-        $method = strtolower($operation->method) . ($keys ? 'By' . implode('And', $keys) : '');
-        return [$class, $method];
+        $verb = strtolower($operation->method);
+        $method = $verb . ($keys ? 'By' . implode('And', $keys) : '');
+        $route[] = ucfirst($verb);
+        return [$class, $method, implode('\\', $route)];
     }
 
     private function base(): string
@@ -104,15 +108,15 @@ final class Operations
             PHP);
     }
 
-    private function method(OperationDefinition $operation, string $method): string
+    private function method(OperationDefinition $operation, string $method, string $route): string
     {
         $hint = Names::type($operation->operationId);
         $verb = Methods::from($operation->method)->name;
         $uri = PhpLiteral::export($operation->path);
         $args = ['method' => "\\SDKClient\\Methods::$verb", 'uri' => $uri];
         $doc = $setup = '';
-        $signature = $this->inputs->compile($operation, $hint, $args, $doc, $setup);
-        $type = $this->responses->compile($operation, $hint, $args, $signature, $doc);
+        $signature = $this->inputs->compile($operation, $hint, $route, $args, $doc, $setup);
+        $type = $this->responses->compile($operation, $hint, $route, $args, $signature, $doc);
         if ($doc !== '') {
             $doc = "    /**\n" . $doc . "     */\n";
         }

@@ -59,11 +59,11 @@ final class GeneratedModelsTest extends TestCase
             'Invoice' => $record($a),
         ]), 'Qualified');
         $expected = $types->type(self::ref($a . 'Result'), 'Unused');
-        self::assertSame('\Qualified\DTO\StatusCodeResponse', $expected);
+        self::assertSame('\Qualified\DTOs\StatusCodeResponse', $expected);
         self::assertSame($expected, $types->type(self::ref($b . 'Result'), 'Unused'));
         self::assertNotSame($expected, $types->type(self::ref($b . 'Required'), 'Unused'));
-        self::assertSame('\Qualified\DTO\Invoice', $types->type(self::ref('Invoice'), 'Unused'));
-        self::assertSame('\Qualified\DTO\Fallback', $types->type(self::ref($b . 'Fallback'), 'Unused'));
+        self::assertSame('\Qualified\DTOs\Invoice', $types->type(self::ref('Invoice'), 'Unused'));
+        self::assertSame('\Qualified\DTOs\Fallback', $types->type(self::ref($b . 'Fallback'), 'Unused'));
 
         $files = iterator_to_array($types->files());
         self::assertCount(7, $files);
@@ -72,7 +72,7 @@ final class GeneratedModelsTest extends TestCase
             $types->type(self::ref($b . 'Other'), 'Unused'),
         );
         FixtureClient::loadFiles('Qualified', $files);
-        $dto = \Qualified\DTO\StatusCodeResponse::hydrate((object) ['status' => 'OK']);
+        $dto = \Qualified\DTOs\StatusCodeResponse::hydrate((object) ['status' => 'OK']);
         self::assertSame(\Qualified\Enums\StatusCode::OK, $dto->status);
         self::assertEquals((object) ['status' => 'OK'], $dto->payload());
     }
@@ -96,8 +96,8 @@ final class GeneratedModelsTest extends TestCase
         self::assertNotSame($types->type(self::ref($a), 'Unused'), $types->type(self::ref($b), 'Unused'));
         FixtureClient::loadFiles('Modes', iterator_to_array($types->files()));
         $data = (object) ['mode' => 'always'];
-        self::assertSame(\Modes\Enums\RedirectMode::Always, \Modes\DTO\Settings::hydrate($data)->mode);
-        self::assertSame(\Modes\Enums\TaxMode::Always, \Modes\DTO\Settings2::hydrate($data)->mode);
+        self::assertSame(\Modes\Enums\RedirectMode::Always, \Modes\DTOs\Settings::hydrate($data)->mode);
+        self::assertSame(\Modes\Enums\TaxMode::Always, \Modes\DTOs\Settings2::hydrate($data)->mode);
     }
 
     public function testIdenticalDiscriminatorTargetsKeepTheirOwnClasses(): void
@@ -112,8 +112,8 @@ final class GeneratedModelsTest extends TestCase
             'Envelope' => new Schema(Kind::Object, properties: [new PropertyDefinition('event', $choice, true)]),
         ]), 'Events');
         FixtureClient::loadFiles('Events', iterator_to_array($types->files()));
-        $added = \Events\DTO\Envelope::hydrate((object) ['event' => (object) ['kind' => 'added']]);
-        $removed = \Events\DTO\Envelope::hydrate((object) ['event' => (object) ['kind' => 'removed']]);
+        $added = \Events\DTOs\Envelope::hydrate((object) ['event' => (object) ['kind' => 'added']]);
+        $removed = \Events\DTOs\Envelope::hydrate((object) ['event' => (object) ['kind' => 'removed']]);
         self::assertNotSame($added->event::class, $removed->event::class);
         self::assertSame($types->type(self::ref($a), 'Unused'), '\\' . $added->event::class);
         self::assertSame($types->type(self::ref($b), 'Unused'), '\\' . $removed->event::class);
@@ -133,14 +133,14 @@ final class GeneratedModelsTest extends TestCase
         ], additionalProperties: new Schema(Kind::Integer));
         $contract = self::contract(['Node' => $node, 'Status' => $status, 'NodeAlias' => self::ref('Node')]);
         $types = new Types($contract, 'Graph');
-        self::assertSame('\Graph\DTO\Node', $types->type(self::ref('NodeAlias'), 'Other'));
+        self::assertSame('\Graph\DTOs\Node', $types->type(self::ref('NodeAlias'), 'Other'));
         $files = iterator_to_array($types->files());
         self::assertSame($files, iterator_to_array($types->files()));
-        self::assertArrayNotHasKey('src/DTO/NodeAlias.php', $files);
+        self::assertArrayNotHasKey('src/DTOs/NodeAlias.php', $files);
         FixtureClient::loadFiles('Graph', $files);
         $json = '{"status":"a_b","display-name":"Hi","displayName":3,"children":[{"status":"class"}],'
             . '"codes":["+",null],"next":null,"by-id":{"k":{"status":"-"}},"extra":42}';
-        $record = \Graph\DTO\Node::hydrate(json_decode($json, flags: JSON_THROW_ON_ERROR));
+        $record = \Graph\DTOs\Node::hydrate(json_decode($json, flags: JSON_THROW_ON_ERROR));
         self::assertCount(7, \Graph\Enums\Status::cases());
         self::assertInstanceOf(TypedCollection::class, $record->children);
         self::assertInstanceOf(TypedMap::class, $record->byId);
@@ -158,9 +158,9 @@ final class GeneratedModelsTest extends TestCase
         $dog = (object) ['pet_type' => 'canine', 'bark' => true];
         $cat = (object) ['pet_type' => 'feline', 'hunts' => true];
         $data = (object) ['pet' => $dog, 'choice' => $cat, 'pets' => [$dog, $cat], 'byName' => (object) ['Ada' => $dog]];
-        $house = \Pets\DTO\Household::hydrate($data);
-        self::assertInstanceOf(\Pets\DTO\Dog::class, $house->pet);
-        self::assertInstanceOf(\Pets\DTO\Cat::class, $house->choice);
+        $house = \Pets\DTOs\Household::hydrate($data);
+        self::assertInstanceOf(\Pets\DTOs\Dog::class, $house->pet);
+        self::assertInstanceOf(\Pets\DTOs\Cat::class, $house->choice);
         self::assertEquals($house->pet, $house->pets[0]);
         self::assertEquals($house->choice, $house->pets[1]);
         self::assertEquals($house->pet, $house->byName['Ada']);
@@ -186,22 +186,22 @@ final class GeneratedModelsTest extends TestCase
             ]),
         ]), 'Charges');
         $files = iterator_to_array($types->files());
-        self::assertStringContainsString("Discriminator('object')", $files['src/DTO/Charge.php']);
+        self::assertStringContainsString("Discriminator('object')", $files['src/DTOs/Charge.php']);
         self::assertStringContainsString("'card' =>", $types->response($source, 'Source'));
         FixtureClient::loadFiles('Charges', $files);
-        self::assertSame('card', \Charges\DTO\Card::OBJECT);
-        self::assertFalse(property_exists(\Charges\DTO\Card::class, 'object'));
-        self::assertTrue(property_exists(\Charges\DTO\Charge::class, 'optional'));
+        self::assertSame('card', \Charges\DTOs\Card::OBJECT);
+        self::assertFalse(property_exists(\Charges\DTOs\Card::class, 'object'));
+        self::assertTrue(property_exists(\Charges\DTOs\Charge::class, 'optional'));
 
         $bank = (object) ['object' => 'bank'];
         $card = (object) ['object' => 'card'];
         $raw = (object) ['source' => $card, 'history' => [$bank, $card, $bank]];
-        $charge = \Charges\DTO\Charge::hydrate($raw);
-        self::assertInstanceOf(\Charges\DTO\Card::class, $charge->source);
-        self::assertInstanceOf(\Charges\DTO\Bank::class, $charge->history[0]);
+        $charge = \Charges\DTOs\Charge::hydrate($raw);
+        self::assertInstanceOf(\Charges\DTOs\Card::class, $charge->source);
+        self::assertInstanceOf(\Charges\DTOs\Bank::class, $charge->history[0]);
         self::assertEquals($raw, $charge->payload());
         $this->expectException(\UnexpectedValueException::class);
-        \Charges\DTO\Charge::hydrate((object) ['source' => (object) ['object' => 'unknown']]);
+        \Charges\DTOs\Charge::hydrate((object) ['source' => (object) ['object' => 'unknown']]);
     }
 
     public function testOnlyRequiredBidirectionalLiteralsBecomeConstants(): void
@@ -221,11 +221,11 @@ final class GeneratedModelsTest extends TestCase
         ]);
         $types = new Types($contract, 'FixedFields');
         FixtureClient::loadFiles('FixedFields', iterator_to_array($types->files()));
-        self::assertSame('active', \FixedFields\DTO\Record::STATUS);
-        self::assertSame(0, \FixedFields\DTO\Record::VERSION);
-        self::assertFalse(\FixedFields\DTO\Record::ARCHIVED);
+        self::assertSame('active', \FixedFields\DTOs\Record::STATUS);
+        self::assertSame(0, \FixedFields\DTOs\Record::VERSION);
+        self::assertFalse(\FixedFields\DTOs\Record::ARCHIVED);
         foreach (['optional', 'nullable', 'input', 'output'] as $name) {
-            self::assertTrue(property_exists(\FixedFields\DTO\Record::class, $name), $name);
+            self::assertTrue(property_exists(\FixedFields\DTOs\Record::class, $name), $name);
         }
     }
 
@@ -244,13 +244,13 @@ final class GeneratedModelsTest extends TestCase
         ]);
         $types = new Types($contract, 'Billing');
         FixtureClient::loadFiles('Billing', iterator_to_array($types->files()));
-        $order = static fn (mixed $source) => \Billing\DTO\Order::hydrate((object) ['source' => $source]);
+        $order = static fn (mixed $source) => \Billing\DTOs\Order::hydrate((object) ['source' => $source]);
         self::assertSame('a', $order('a')->source);
-        self::assertInstanceOf(\Billing\DTO\Bank::class, $order((object) ['source-kind' => 'bank'])->source);
+        self::assertInstanceOf(\Billing\DTOs\Bank::class, $order((object) ['source-kind' => 'bank'])->source);
         $card = (object) ['source-kind' => 'card'];
-        self::assertInstanceOf(\Billing\DTO\Card::class, $order($card)->source);
+        self::assertInstanceOf(\Billing\DTOs\Card::class, $order($card)->source);
         $card->archived = true;
-        self::assertInstanceOf(\Billing\DTO\OldCard::class, $order($card)->source);
+        self::assertInstanceOf(\Billing\DTOs\OldCard::class, $order($card)->source);
         $card->archived = null;
         $this->expectException(\UnexpectedValueException::class);
         $order($card);
@@ -270,7 +270,7 @@ final class GeneratedModelsTest extends TestCase
         $types = new Types($contract, 'Overlap');
         FixtureClient::loadFiles('Overlap', iterator_to_array($types->files()));
         $data = (object) ['choice' => (object) ['shared' => (object) ['id' => '42', 'name' => 'Ana']]];
-        self::assertEquals($data, \Overlap\DTO\Envelope::hydrate($data)->payload());
+        self::assertEquals($data, \Overlap\DTOs\Envelope::hydrate($data)->payload());
     }
 
     public function testIndexedParametersAndFormsPreserveJsonListShape(): void
@@ -293,13 +293,13 @@ final class GeneratedModelsTest extends TestCase
         $query->ids = new \Catalog\Collections\Strings(['a,b', 'x y']);
         $query->fields = new \Catalog\Collections\StringMap(['name', 'type']);
         self::assertSame('ids=a%2Cb,x%20y&fields%5B0%5D=name&fields%5B1%5D=type', (string) $query);
-        $body = new \Catalog\DTO\CreateBody();
-        $item = new \Catalog\DTO\CreateBodyItemsItem();
+        $body = new \Catalog\DTOs\CreateBody();
+        $item = new \Catalog\DTOs\CreateBody\Items\Item();
         $item->codes = new \Catalog\Collections\StringMap(['a', 'b']);
         $body->items = new \Catalog\Collections\CreateBodyItems([$item]);
         self::assertSame('items[0][codes][0]=a&items[0][codes][1]=b', urldecode(FormSerializer::serialize($body->payload())));
         $data = (object) ['items' => [(object) ['codes' => ['a', 'b']]]];
-        self::assertEquals($data, \Catalog\DTO\Body::hydrate($data)->payload());
+        self::assertEquals($data, \Catalog\DTOs\Body::hydrate($data)->payload());
     }
 
     public function testParameterGroupsWithMatchingConstraintsReuseTheirType(): void
@@ -335,6 +335,18 @@ final class GeneratedModelsTest extends TestCase
         $i = 0;
         foreach ((new Types($contract, 'Recursive'))->files() as $_) {
             self::assertLessThanOrEqual(4, ++$i);
+        }
+    }
+
+    public function testNamedUnionOwnsItsInlineMemberRegardlessOfTheFirstCaller(): void
+    {
+        $record = new Schema(Kind::Object, properties: [new PropertyDefinition('id', new Schema(Kind::Integer), true)]);
+        $choice = new Schema(Kind::AnyOf, branches: [$record, new Schema(Kind::String)]);
+        $contract = self::contract(['billing.payment' => $choice]);
+        foreach (['Orders\Post', 'Receipts\Get\Response200'] as $path) {
+            $types = new Types($contract, 'Shop');
+            $types->type(self::ref('billing.payment'), 'Payment', $path);
+            self::assertSame(['src/DTOs/Billing/Payment/Option1.php'], array_keys(iterator_to_array($types->files())));
         }
     }
 

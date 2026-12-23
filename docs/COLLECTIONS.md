@@ -6,7 +6,7 @@ In the Accounts fixture, the `labels` field is a list of strings. The compiler s
 
 ```php
 use Example\Accounts\Collections\Strings;
-use Example\Accounts\DTO\User;
+use Example\Accounts\DTOs\User;
 
 $user = User::hydrate((object) ['id' => 7, 'name' => 'Ana', 'labels' => ['one']]);
 $user->labels[] = 'two';
@@ -52,7 +52,7 @@ Different sets with the same name can still receive numeric suffixes. Removing o
 
 ## Names and validation
 
-Ordinary component keys determine PHP names. When a key starts with 64 hexadecimal digits and a dot, the generator uses the schema title or, if absent, the part after the dot. The full key still resolves each `$ref`. For example, four qualified Infobip response schemas produce one `StatusCodeResponse` class.
+Ordinary component keys determine [DTO namespaces](COMPILER.md#dto-namespaces). When a key starts with 64 hexadecimal digits and a dot, the generator uses the schema title or, if absent, the part after the dot. The full key still resolves each `$ref`. For example, four qualified Infobip response schemas produce one `StatusCodeResponse` class.
 
 Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct enum references must agree on both the component name and declaration. Distinct union branches retain their own types.
 

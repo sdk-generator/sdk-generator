@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Restore [DTO namespaces](docs/COMPILER.md#dto-namespaces) under `DTOs`. Named records follow the schema hierarchy and inline records follow the route and HTTP verb. Update imports when regenerating SDKs built with 5.0.0.
 - Identify inline enums by field name, backing type and values, including list items. Regeneration can change imports. See [enum names](docs/COLLECTIONS.md#enum-names).
 - Generate readable PHP names for schema keys prefixed by 64 hex digits and a dot. Preserve the original references and reuse equivalent records without merging separate union targets. See [component names](docs/COLLECTIONS.md#names-and-validation).
 - Add a [read-only check of the 25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against the current compiler and each SDK's contract.

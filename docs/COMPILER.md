@@ -53,4 +53,19 @@ The namespace determines the SDK root. Resource paths determine the API classes.
 
 Repeated references in RAML JSON schemas are grouped before assigning PHP names. If different shapes compete for a name, the reader can distinguish them by their structure. The [regression test](../tests/StableNamesTest.php) removes a resource and reorders the survivors. This protects the reproduced [eLife case](https://github.com/sdk-generator/elife-sdk/pull/6). Review changes that introduce a new naming collision, change the schema or alter sharing between operations.
 
+### DTO namespaces
+
+A named object schema determines the DTO path wherever a `$ref` uses it. Dots, double underscores and slashes in the decoded schema name separate levels. For example, `apps.install` becomes `DTOs\Apps\Install`.
+
+An inline object follows the route. A placeholder such as `{id}` becomes `ById`. The HTTP verb names the request DTO, and an inline response adds the status below that verb.
+
+| Contract | PHP type relative to the SDK root |
+| --- | --- |
+| Inline body of `POST /v1/setup_intents` | `DTOs\V1\SetupIntents\Post` |
+| Inline body of `POST /v1/setup_intents/{intent}` | `DTOs\V1\SetupIntents\ByIntent\Post` |
+| Both Stripe operations return `#/components/schemas/setup_intent` | `DTOs\SetupIntent` |
+| An inline `200` object on `GET /users/{id}` | `DTOs\Users\ById\Get\Response200` |
+
+Nested inline objects follow the parent DTO and field name. An inline list item adds `Item`. If a field or item references a named schema, import that schema's DTO directly.
+
 [Run the SDK](RUN_GENERATED_SDK.md) · [Migrate from 4.x](MIGRATING.md)

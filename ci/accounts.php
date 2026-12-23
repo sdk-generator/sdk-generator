@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use Example\Accounts\AccountsSDK;
 use Example\Accounts\Api\UsersApi;
-use Example\Accounts\DTO\{NewUser, User};
+use Example\Accounts\DTOs\{NewUser, User};
 use Example\Accounts\Query\GetUserQuery;
 use GuzzleHttp\Psr7\Response;
 use Psr\Http\Message\{RequestInterface, ResponseInterface};

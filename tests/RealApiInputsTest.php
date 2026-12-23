@@ -60,8 +60,8 @@ final class RealApiInputsTest extends TestCase
 
         $contract = (new SpecificationNormalizer())->fromJson(json_encode(self::journal(), JSON_THROW_ON_ERROR), strict: true);
         $files = FixtureClient::load($contract, 'Example\\Journal');
-        self::assertArrayHasKey('src/DTO/Collection.php', $files);
-        self::assertArrayHasKey('src/DTO/Dog.php', $files);
+        self::assertArrayHasKey('src/DTOs/Collection.php', $files);
+        self::assertArrayHasKey('src/DTOs/Dog.php', $files);
         $http = new FixtureClient(new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/vnd.journal.collection+json; version=2'], '{}'));
         $connector = new \SDKRuntime\Connector('https://api.journal.test', http_errors: true, transport: $http);
         \Example\Journal\Api\CollectionsApi::getById('issue', connector: $connector);
@@ -98,10 +98,10 @@ final class RealApiInputsTest extends TestCase
         $contract = (new SpecificationNormalizer())->fromDocument($document, strict: true);
         $files = FixtureClient::load($contract, 'Example\\Shapes');
         foreach (['Card', 'Item', 'Section', 'Image', 'Table', 'Page'] as $class) {
-            self::assertArrayHasKey("src/DTO/$class.php", $files);
+            self::assertArrayHasKey("src/DTOs/$class.php", $files);
         }
-        self::assertTrue(property_exists(\Example\Shapes\DTO\Item::class, 'title'));
-        self::assertTrue(property_exists(\Example\Shapes\DTO\Page::class, 'figure'));
+        self::assertTrue(property_exists(\Example\Shapes\DTOs\Item::class, 'title'));
+        self::assertTrue(property_exists(\Example\Shapes\DTOs\Page::class, 'figure'));
     }
 
     /** @return array<string, mixed> */

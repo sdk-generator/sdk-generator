@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use Example\Live\Api\{ApiV1ActivitiesApi, CurrenciesApi, PetFindByStatusApi, StatusApi};
 use Example\Live\Collections\FindPetsByStatusQueryStatus;
-use Example\Live\DTO\{Activity, Pet};
+use Example\Live\DTOs\{Activity, Pet};
 use Example\Live\Enums\Status2;
 use Example\Live\LiveSDK;
 use Example\Live\Path\IdPath;
