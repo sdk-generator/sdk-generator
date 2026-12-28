@@ -2,8 +2,6 @@
 
 ## Generated packages
 
-- Once SDK Runtime ships dynamic DTO properties, wire constants and inferred discriminator maps, set the generated package's minimum runtime version to the first compatible release and verify a clean Composer install.
-- Check shared anonymous enums when splitting contracts into halves. Compare by field name, backing type and values, including list items.
 - Extend collision coverage to normalized operation IDs and URLs that normalize to the same PHP name. Verify changes in consumer signatures separately from HTTP behavior.
 - Review the [operation gaps](docs/OPERATION_COVERAGE.md) and source repairs before changing published SDKs. Compare incoming and local-only routes before updating each contract. Compare consumer behavior as well as the method and path inventory. Start with the [migration guide](docs/MIGRATING.md).
 - Keep Mollie Postman as a separate test source. Before switching SDK inputs, check the nullable terminal description and the 17 Postman-only routes against current service responses. See the [contract comparison](docs/OPERATION_COVERAGE.md).

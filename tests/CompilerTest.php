@@ -43,7 +43,7 @@ final class CompilerTest extends TestCase
         self::assertSame([
             'php' => '^8.4',
             'sdk-generator/sdk-client' => '^0.2.0',
-            'sdk-generator/sdk-runtime' => '^4.0',
+            'sdk-generator/sdk-runtime' => '^5.0',
             'sdk-generator/typed-array' => '^2.0',
         ], $manifest['require']);
         self::assertCount(3, iterator_to_array($compiler->files($empty)));

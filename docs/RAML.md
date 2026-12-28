@@ -1,6 +1,6 @@
 # RAML
 
-SDK Generator 5 reads RAML 1.0 and 0.8. Pass the root file to the generator. The reader accepts a RAML 1.0 **Extension** or **Overlay** and applies its nodes to the API it `extends`.
+SDK Generator reads RAML 1.0 and 0.8. Pass the root file to the generator. The reader accepts a RAML 1.0 **Extension** or **Overlay** and applies its nodes to the API it `extends`.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/raml-library/api.raml
@@ -68,7 +68,7 @@ The first line identifies the dialect, for example `#%RAML 1.0`. `RamlDocument::
 
 ## Limits
 
-- An XSD does not supply PHP classes. Declare a RAML object for structured XML. SDK Runtime 4 uses the same DTO type for XML and JSON when they reference that object.
+- An XSD does not supply PHP classes. Declare a RAML object for structured XML. SDK Runtime 5 uses the same DTO type for XML and JSON when they reference that object.
 - A remote `!include` produces a warning. Save the file under the root document directory and use a local relative path.
 - Review multiple versions and incompatible declarations in the inspection report. Reused schemas retain their references. Two different shapes with the same proposed component name receive distinct names.
 

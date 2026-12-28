@@ -1,6 +1,6 @@
 # Inspect a contract before generating an SDK
 
-Run `--inspect` from the SDK Generator 5 checkout to check a local contract against the PHP compiler for SDK Runtime 4. The command prints a JSON report. It creates no SDK directory and sends no API requests. `--dry-run` is an alias.
+Run `--inspect` from the SDK Generator checkout to check a local contract against the PHP compiler for SDK Runtime 5. The command prints a JSON report. It creates no SDK directory and sends no API requests. `--dry-run` is an alias.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/accounts-openapi31.json

@@ -1,6 +1,6 @@
 # HTTP Archives (HAR)
 
-Generate a PHP SDK from recorded HTTP traffic when an API has no published specification. Capture representative calls in the browser or a test session, review the export, and pass the HAR 1.2 file to SDK Generator 5.
+Generate a PHP SDK from recorded HTTP traffic when an API has no published specification. Capture representative calls in the browser or a test session, review the export, and pass the HAR 1.2 file to SDK Generator.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/library.har

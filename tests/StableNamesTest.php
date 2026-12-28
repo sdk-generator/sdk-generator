@@ -6,7 +6,7 @@ namespace SDKGenerator\Generator\Tests;
 use PHPUnit\Framework\TestCase;
 use SDKGenerator\Generator\Compiler;
 use SDKGenerator\Generator\Compiler\Source;
-use SDKGenerator\Generator\Contract\{ApiContract, OperationDefinition, ParameterDefinition, ResponseDefinition, SchemaDefinition, SchemaKind};
+use SDKGenerator\Generator\Contract\{ApiContract, ModelDefinition, OperationDefinition, ParameterDefinition, PropertyDefinition, ResponseDefinition, SchemaDefinition, SchemaKind};
 use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use SDKGenerator\Generator\Tests\Support\FixtureClient;
 
@@ -77,7 +77,7 @@ final class StableNamesTest extends TestCase
         }
     }
 
-    public function testMergedRecordsStayAtTheRootAndOtherShapesFollowTheirRoutes(): void
+    public function testMergedRecordsStayAtTheRootAndOtherShapesFollowTheirParents(): void
     {
         $spec = ['openapi' => '3.1.0', 'info' => ['title' => 'Messages', 'version' => '1']];
         foreach (['sms' => 'code', 'email' => 'sent', 'mms' => 'id', 'zalo' => 'id'] as $channel => $field) {
@@ -96,8 +96,8 @@ final class StableNamesTest extends TestCase
         $compile = static fn (array $source): array => iterator_to_array((new Compiler('Example\Messages', 'example/messages'))
             ->files((new SpecificationNormalizer())->fromDocument($source)));
         $before = $compile($spec);
-        self::assertArrayHasKey('src/DTOs/Sms/V1/Reports/Get/Status.php', $before);
-        self::assertArrayHasKey('src/DTOs/Email/V1/Reports/Get/Status.php', $before);
+        self::assertArrayHasKey('src/DTOs/Sms/Message/Status.php', $before);
+        self::assertArrayHasKey('src/DTOs/Email/Message/Status.php', $before);
         self::assertArrayHasKey('src/DTOs/Status.php', $before);
         self::assertArrayNotHasKey('src/DTOs/Status2.php', $before);
         foreach (['Mms', 'Zalo'] as $owner) {
@@ -110,6 +110,83 @@ final class StableNamesTest extends TestCase
                 self::assertSame($before[$path] ?? null, $file, $path);
             }
         }
+    }
+
+    public function testRemovingFirstOperationKeepsBundledRecordsAndCollections(): void
+    {
+        $spec = ['openapi' => '3.1.0', 'info' => ['title' => 'Calls', 'version' => '1']];
+        foreach (['calls' => 'RecordingMetadata', 'video' => 'RecordingPage'] as $route => $owner) {
+            $prefix = hash('sha256', $route) . '.';
+            $spec['components']['schemas'][$prefix . 'Recording'] = [
+                'type' => 'object', 'properties' => [$route => ['type' => 'string']],
+            ];
+            $spec['components']['schemas'][$prefix . $owner] = [
+                'type' => 'object', 'properties' => ['items' => [
+                    'type' => 'array', 'items' => ['$ref' => '#/components/schemas/' . $prefix . 'Recording'],
+                ]],
+            ];
+            $response = ['description' => 'recordings', 'content' => ['application/json' => [
+                'schema' => ['$ref' => '#/components/schemas/' . $prefix . $owner],
+            ]]];
+            $spec['paths']["/$route/recordings"] = array_fill_keys(['get', 'delete'], ['responses' => [200 => $response]]);
+        }
+        $before = self::generate($spec);
+        unset($spec['paths']['/calls/recordings']['get']);
+        $after = self::generate($spec);
+        self::assertArrayHasKey('src/DTOs/RecordingMetadata/Recording.php', $after);
+        foreach ($before as $path => $file) {
+            if (str_starts_with($path, 'src/DTOs/') || str_starts_with($path, 'src/Collections/')) {
+                self::assertSame($file, $after[$path] ?? null, $path);
+            }
+        }
+    }
+
+    public function testResourceNamesSurviveRemovingTheOtherRouteAndReuseIdenticalRootRecords(): void
+    {
+        $spec = ['openapi' => '3.1.0', 'info' => ['title' => 'Directory', 'version' => '1']];
+        $error = ['type' => 'object', 'properties' => ['code' => ['type' => 'integer']]];
+        $spec['components']['schemas']['Failure'] = $error;
+        foreach (['companies', 'persons'] as $name) {
+            $prefix = hash('sha256', $name) . '.';
+            $spec['components']['schemas'][$prefix . 'Failure'] = $error;
+            $spec['components']['schemas'][$prefix . 'Result'] = ['type' => 'object', 'properties' => [
+                $name => ['type' => 'integer'], 'error' => ['$ref' => '#/components/schemas/' . $prefix . 'Failure'],
+            ]];
+            $spec['paths']["/people/2/$name/batch"]['post']['responses'][200] = [
+                'description' => 'result', 'content' => ['application/json' => [
+                    'schema' => ['$ref' => '#/components/schemas/' . $prefix . 'Result'],
+                ]],
+            ];
+        }
+        $before = self::generate($spec);
+        unset($spec['paths']['/people/2/companies/batch']);
+        $after = self::generate($spec);
+        $file = 'src/DTOs/People/Persons/Result.php';
+        self::assertArrayHasKey('src/DTOs/People/Companies/Result.php', $before);
+        self::assertSame($before[$file], $after[$file]);
+        self::assertSame(['src/DTOs/Failure.php'], array_values(preg_grep('~/Failure\.php$~', array_keys($before))));
+    }
+
+    public function testStandaloneSchemaSurvivesAConflictingChildEvenWithoutAnOperation(): void
+    {
+        $standalone = hash('sha256', 'common') . '.RequestError';
+        $child = hash('sha256', 'platform') . '.RequestError';
+        $files = self::generate([
+            'openapi' => '3.1.0', 'info' => ['title' => 'Errors', 'version' => '1'],
+            'components' => ['schemas' => [
+                $standalone => ['type' => 'object', 'properties' => ['code' => ['type' => 'integer']]],
+                $child => ['type' => 'object', 'properties' => ['message' => ['type' => 'string']]],
+                'PlatformError' => ['type' => 'object', 'properties' => [
+                    'error' => ['$ref' => '#/components/schemas/' . $child],
+                ]],
+            ]],
+            'paths' => ['/platform' => ['get' => ['responses' => [400 => [
+                'description' => 'error',
+                'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/PlatformError']]],
+            ], 204 => ['description' => 'ok']]]]],
+        ]);
+        self::assertStringContainsString('public int $code;', $files['src/DTOs/RequestError.php']);
+        self::assertStringContainsString('public string $message;', $files['src/DTOs/PlatformError/RequestError.php']);
     }
 
     public function testFormatsShareEqualBodiesAndKeepDistinctInlineTypes(): void
@@ -255,11 +332,15 @@ final class StableNamesTest extends TestCase
         $scalar = $get('single', 'allow_redirects',
             new SchemaDefinition(SchemaKind::String, enumValues: ['never', 'always']));
         $compiler = new Compiler('Example\Shop', 'example/shop');
-        $compile = static fn (array $ops): array =>
-            iterator_to_array($compiler->files(new ApiContract('Shop', [], [], $ops)));
+        $settings = new ModelDefinition('Settings', new SchemaDefinition(SchemaKind::Object, properties: [
+            new PropertyDefinition('allow_redirects', clone $mode, false),
+        ]));
+        $compile = static fn (array $ops, array $models = []): array =>
+            iterator_to_array($compiler->files(new ApiContract('Shop', [], $models, $ops)));
 
-        $full = $compile([$tax, $first, $second, $scalar]);
-        $reverse = $compile([$scalar, $second, $first, $tax]);
+        $full = $compile([$tax, $first, $second, $scalar], [$settings]);
+        $reverse = $compile([$scalar, $second, $first, $tax], [$settings]);
+        self::assertArrayHasKey('src/Enums/SettingsAllowRedirects.php', $full);
         foreach ($full as $path => $source) {
             if (str_starts_with($path, 'src/Enums/')) {
                 self::assertSame($source, $reverse[$path], $path);
@@ -351,6 +432,37 @@ final class StableNamesTest extends TestCase
         }
     }
 
+    public function testRemovingV1FromTheDocumentLeavesV2AndOtherFiltersUnchanged(): void
+    {
+        $filter = static fn (string $name, array $values): array => [
+            'name' => $name, 'in' => 'query', 'schema' => ['type' => 'string', 'enum' => $values],
+        ];
+        $route = static fn (array ...$parameters): array => ['post' => [
+            'parameters' => $parameters,
+            'responses' => [204 => ['description' => 'ok']],
+        ]];
+        $order = $filter('order', ['asc', 'desc']);
+        $search = $route($order, $filter('order_by', ['price', 'bedrooms']));
+        $alerts = $route($filter('order_by', ['alert_date', 'alert_id']));
+        $doc = [
+            'openapi' => '3.1.0', 'info' => ['title' => 'Properties', 'version' => '1'],
+            'paths' => [
+                '/api/v1/properties/search' => $search,
+                '/api/v2/properties/search' => $search,
+                '/api/v1/alerts/search' => $alerts,
+                '/api/v1/alerts/feed' => $alerts,
+            ],
+        ];
+        $full = self::generate($doc);
+        unset($doc['paths']['/api/v1/properties/search']);
+        $reduced = self::generate($doc);
+        self::assertArrayNotHasKey('src/Api/Api/V1/Properties/SearchApi.php', $reduced);
+        self::assertArrayHasKey('src/Query/Api/V2/Properties/Search/Post.php', $reduced);
+        foreach ($reduced as $file => $code) {
+            self::assertSame($full[$file] ?? null, $code, $file);
+        }
+    }
+
     public function testRemovingAQueryOwnerPreservesSharedFiltersAndNamedListParameters(): void
     {
         $filter = ['name' => 'order', 'in' => 'query', 'schema' => ['type' => 'string', 'enum' => ['asc', 'desc']]];
@@ -376,9 +488,12 @@ final class StableNamesTest extends TestCase
         $before = $compile($spec);
         unset($spec['paths']['/articles']);
         $after = $compile($spec);
-        foreach (['QueryOrder', 'JobFieldsIncludeModel'] as $name) {
+        unset($spec['paths']['/blogs']);
+        $last = $compile($spec);
+        foreach (['Reports/Get/QueryOrder', 'JobFieldsIncludeModel'] as $name) {
             $file = 'src/Enums/' . $name . '.php';
             self::assertSame($before[$file], $after[$file]);
+            self::assertSame($before[$file], $last[$file]);
         }
     }
 
@@ -406,6 +521,67 @@ final class StableNamesTest extends TestCase
             self::assertStringContainsString('public SourceType $source_type;', $files['src/DTOs/Transfer.php']);
             self::assertArrayHasKey('src/Enums/ListPrefix.php', $files);
         }
+    }
+
+    public function testRemovingBothWritersDoesNotRepurposeTheReadersEnum(): void
+    {
+        $record = static fn (string $field, array $schema): array =>
+            ['type' => 'object', 'properties' => [$field => $schema]];
+        $body = $record('source_type', ['type' => 'string', 'enum' => ['bank_account', 'card']]);
+        $write = ['post' => [
+            'requestBody' => ['content' => ['application/json' => ['schema' => $body]]],
+            'responses' => [204 => ['description' => 'ok']],
+        ]];
+        $doc = [
+            'openapi' => '3.1.0', 'info' => ['title' => 'Pay', 'version' => '1'],
+            'components' => ['schemas' => [
+                'Source' => $record('type', ['type' => 'string', 'enum' => ['cash', 'card']]),
+                'Transfer' => $record('source_type', ['type' => 'string']),
+            ]],
+            'paths' => [
+                '/sources' => ['get' => ['responses' => [204 => ['description' => 'ok']]]],
+                '/transfers' => $write, '/payouts' => $write,
+            ],
+        ];
+        $before = self::generate($doc);
+        unset($doc['paths']['/transfers'], $doc['paths']['/payouts']);
+        $after = self::generate($doc);
+        self::assertStringContainsString('case BankAccount', $before['src/Enums/SourceType.php']);
+        self::assertArrayNotHasKey('src/Enums/SourceType.php', $after);
+        foreach (['src/DTOs/Source.php', 'src/Enums/Source/Type.php'] as $path) {
+            self::assertSame($before[$path], $after[$path]);
+        }
+    }
+
+    public function testBundledEnumsFollowTheirDeclaringModelsWhenARouteDisappears(): void
+    {
+        $doc = ['openapi' => '3.1.0', 'info' => ['title' => 'Messages', 'version' => '1']];
+        foreach (['Report' => ['sms', 'push'], 'Message' => ['sms', 'email']] as $name => $values) {
+            $id = hash('sha256', $name) . '.Channel';
+            $doc['components']['schemas'][$id] = ['type' => 'string', 'enum' => $values];
+            $doc['components']['schemas'][$name] = [
+                'type' => 'object', 'properties' => ['channel' => ['$ref' => '#/components/schemas/' . $id]],
+            ];
+            $doc['paths']['/' . strtolower($name)]['get']['responses'][200] = [
+                'description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => "#/components/schemas/$name"]]],
+            ];
+        }
+        $doc['paths']['/logs'] = $doc['paths']['/report'];
+        $before = self::generate($doc);
+        unset($doc['paths']['/logs']);
+        $after = self::generate($doc);
+        foreach (['Report', 'Message'] as $name) {
+            foreach (["src/Enums/$name/Channel.php", "src/DTOs/$name.php"] as $path) {
+                self::assertSame($before[$path], $after[$path]);
+            }
+        }
+    }
+
+    /** @return array<string,string> */
+    private static function generate(array $document): array
+    {
+        $api = (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR));
+        return iterator_to_array((new Compiler('Example\Shop', 'example/shop'))->files($api));
     }
 
     private static function route(string $path, string $field): string

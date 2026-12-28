@@ -43,7 +43,7 @@ final readonly class Compiler
             'require' => [
                 'php' => '^8.4',
                 'sdk-generator/sdk-client' => '^0.2.0',
-                'sdk-generator/sdk-runtime' => '^4.0',
+                'sdk-generator/sdk-runtime' => '^5.0',
                 'sdk-generator/typed-array' => '^2.0',
             ] + $operations->dependencies(),
             'autoload' => ['psr-4' => [$this->namespace . '\\' => 'src/']],
@@ -81,7 +81,7 @@ final readonly class Compiler
 
             Check the URL before connecting. The [resource classes](src/Api) expose static methods with typed inputs. A `connector:` argument overrides the connection for one operation. Each connector must enable HTTP errors. Catch `SDKRuntime\\ApiException` to read the response and its decoded `error`.
             $auth
-            [Runtime guide](https://github.com/sdk-generator/sdk-runtime/tree/v4.0.0/docs)
+            [Runtime guide](https://github.com/sdk-generator/sdk-runtime/tree/v5.0.0/docs)
 
             MD;
     }

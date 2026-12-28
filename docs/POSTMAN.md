@@ -1,6 +1,6 @@
 # Postman collections
 
-SDK Generator 5 reads Postman Collection v2.1 and v2.0. Export the collection with representative saved responses. Review the [inspection report](CONTRACT_INSPECTION.md) before generating the Composer package.
+SDK Generator reads Postman Collection v2.1 and v2.0. Export the collection with representative saved responses. Review the [inspection report](CONTRACT_INSPECTION.md) before generating the Composer package.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/library-postman21.json

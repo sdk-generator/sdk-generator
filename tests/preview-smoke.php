@@ -11,7 +11,7 @@ require $sdk . '/vendor/autoload.php';
 if (InstalledVersions::isInstalled('sdk-generator/sdk-generator')) {
     throw new RuntimeException('The generated package must work independently of the generator.');
 }
-foreach (['sdk-runtime' => 4, 'typed-array' => 2, 'sdk-client' => 0] as $package => $major) {
+foreach (['sdk-runtime' => 5, 'typed-array' => 2, 'sdk-client' => 0] as $package => $major) {
     $version = InstalledVersions::getVersion("sdk-generator/$package");
     if (!str_starts_with((string) $version, "$major.")) {
         throw new RuntimeException("Unexpected $package version $version.");

@@ -18,7 +18,7 @@ $payload = $user->payload();
 
 ## Extra response fields
 
-**Unreleased.** All generated records with named fields extend `DTO`. With the matching runtime, you can read a new JSON field directly, including on an item inside a collection.
+Generated records with named fields extend `DTO`. SDK Runtime 5 lets you read a new JSON field directly, including on an item inside a collection.
 
 ```php
 use Example\Accounts\DTOs\User;
@@ -32,7 +32,7 @@ unset($user->tier);
 $update = $user->payload(); // Omits tier.
 ```
 
-A record with named fields keeps unknown JSON keys as public properties even when the contract restricts additional values. Only declared fields receive their declared types and validation attributes. Send only fields the destination accepts. An object declared solely as a dictionary keeps its typed map.
+A record with named fields keeps extra JSON keys as public properties even when the contract restricts additional values. An extra key cannot overwrite a property bound to a different wire name. Only declared fields receive their declared types and validation attributes. Send only fields the destination accepts. An object declared solely as a dictionary keeps its typed map.
 
 ## Objects without named fields
 
@@ -55,7 +55,7 @@ For nested objects the parent DTO checks the limits on the outgoing data. A fiel
 
 ## Enum names
 
-A named enum keeps its schema name. An inline enum takes its name from a parent and a field. Two declarations can share one type when the field name, backing type and set of values match. This also applies to a scalar field and the elements of a list. A different field with the same values keeps a separate type. Explicit schema references retain their declared identities. A matching component named for the parent and field takes precedence over an anonymous choice. For example, Infobip uses `EmailType` for `Email::$type` and `UrlType` for `Url::$type` even though their values match.
+A named enum keeps its schema name. An inline enum takes its name from a parent and a field. A declared owner can supply the same type to a scalar field and list items when their wire name, backing type and set of values match. A merged declaration lives at the root of `Enums`. A different field with the same values keeps a separate type. Explicit schema references retain their declared identities. A matching component named for the parent and field takes precedence over an anonymous choice. For example, Infobip uses `EmailType` for `Email::$type` and `UrlType` for `Url::$type` even though their values match.
 
 Stripe's `usage` fields accept different values, so each uses its own `PostUsage`.
 
@@ -78,17 +78,25 @@ $payout->source_type = SourceType::Card;
 $transfer->source_type = SourceType::Card;
 ```
 
-A filter shared by several routes can use `Query` as its parent. For example, articles, blogs and reports in Spaceflight News all use `Enums\QueryOrdering`. The compiler keeps incompatible filters separate. A named parameter can supply the parent of an inline choice, including the items of a list.
+A named parameter can supply the parent of an inline choice, including list items. An anonymous filter without a common declaration belongs to its own route. In Casafari, V2 keeps the following imports even when the provider removes `POST /api/v1/properties/search` from the document.
 
-[Parameter groups](COMPILER.md#how-names-are-assigned) belong to their URL. An inline list of a named DTO reuses its item schema. Two lists of `shop.Line` both use `Collections\Shop\LineArray`. A list with its own named schema retains that name. Other inline lists follow their owner and field. For example, `Collections\V4\Reports\Get\Query\Ordering` uses the shared `Enums\QueryOrdering` element type.
+```php
+use \CasafariSDK\Enums\Api\V2\Properties\Search\Post\{QueryOrder, QueryOrderBy};
+```
 
-The compiler considers declared schemas before operations. It visits route parents in a stable order, independent of the order of paths in the document. If the owner of a shared enum disappears, a fresh build can select another parent. Check imports against the types on the generated properties after regeneration. Use an explicit schema reference when the contract needs a name independent of any operation.
+This can produce separate PHP types for identical sets of values on unrelated routes. To give several operations a single public type, reference the same enum schema or named parameter in the contract.
+
+[Parameter groups](COMPILER.md#how-names-are-assigned) belong to their URL. An inline list of a named DTO reuses its item schema. Two lists of `shop.Line` both use `Collections\Shop\LineArray`. A list with its own named schema retains that name. Other inline lists follow their owner and field. For example, `Collections\V4\Reports\Get\Query\Ordering` uses `Enums\V4\Reports\Get\QueryOrdering` in Spaceflight News.
+
+When upgrading, check the imports on generated properties and collections. For example, replace `SpaceflightNewsSDK\Enums\QueryOrdering` with the enum from the route that owns the list. The compiler resolves each build from the current document. It does not need the previous SDK or a list of removed endpoints.
 
 ## Names and validation
 
 A named component keeps its [schema hierarchy](COMPILER.md#dto-namespaces). For a bundled key prefixed with 64 hexadecimal digits and a dot, the generator resolves the full reference and keeps the readable hierarchy after the prefix. For a flat key it uses the title when available.
 
-Equivalent bundled records share a class at the root of `DTOs`. In Infobip, `MessageResultAsTo`, `MessageResultAsCc` and `MessageResultAsBcc` all declare `public Status $status;`. A different record with the same title follows its own request path. If independent shared groups need the same root name, their source distinguishes them.
+Equivalent bundled records share a class at the root of `DTOs`. In Infobip, `MessageResultAsTo`, `MessageResultAsCc` and `MessageResultAsBcc` all declare `public Status $status;`. The email log has a different status record. Import `InfobipSDK\DTOs\EmailLog\Status` for that field. If the schema hierarchy cannot distinguish two records, their resource paths supply the namespace.
+
+For bundled enums with conflicting titles, the readable reference key takes precedence. If the keys also match, the compiler uses the declaring model, including references inside lists and `allOf`. A choice with no declaring model can use its resource path. Changing an owning schema or the resource itself can still change its public name.
 
 Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct enum references must agree on both the component name and declaration. Distinct union branches retain their own types.
 
@@ -133,7 +141,7 @@ Use native assignments for edits. An invalid PHP type fails at assignment. Requi
 
 ## Fixed fields and unions
 
-**Unreleased.** The compiler can turn a required, non-nullable field with one allowed value in both directions into a public constant. Optional, nullable, request-only and response-only fields remain properties. Backed enums still represent choices.
+The compiler can turn a required, non-nullable field with one allowed value in both directions into a public constant. Optional, nullable, request-only and response-only fields remain properties. Backed enums still represent choices.
 
 For example, the following excerpts use short class names for readability.
 

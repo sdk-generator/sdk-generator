@@ -18,33 +18,71 @@ final class Names
         return preg_match('~__|[./]~', $match[1]) ? $match[1] : (trim($title ?? '') ?: $match[1]);
     }
 
-    public static function componentPath(ModelDefinition $model, string $path): string
+    private static function componentName(string $name): string
     {
-        $key = self::componentTitle($model->name, null) ?? $model->name;
-        if (str_contains($path, '\\') || $model->origin === null) {
-            return self::schema($key);
+        return self::schema(self::componentTitle($name, null) ?? $name);
+    }
+
+    public static function componentPath(ModelDefinition $model, string $path, bool $shared, bool $needsRoute): ?string
+    {
+        $key = self::componentName($model->name);
+        if ($shared && !$model->schema->enumValues) {
+            return $path;
         }
-        $route = self::route($model->origin['path']);
-        $route[] = ucfirst(strtolower($model->origin['method']));
-        $route[] = self::type($key);
-        return implode('\\', $route);
+        if ($key !== $path || str_contains($path, '\\')) {
+            return $key;
+        }
+        $parent = $model->origin['parent'] ?? '';
+        if ($parent !== '') {
+            $owner = self::componentName($parent);
+            return $owner . ($shared ? '' : '\\') . $key;
+        }
+        if ($shared || (!$needsRoute && !$model->schema->enumValues)) {
+            return $path;
+        }
+        $resource = self::resource($model);
+        return $resource === '' ? null : $resource . '\\' . $key;
+    }
+
+    private static function resource(ModelDefinition $model): string
+    {
+        // Ignore the operation and item placeholders. A collection and its items share an owner.
+        $path = $model->origin['path'] ?? '';
+        $route = self::route(explode('/{', $path, 2)[0]);
+        $root = array_shift($route) ?? '';
+        if ($root === 'Webhooks') {
+            return $route[0] ?? $root;
+        }
+        array_pop($route);
+        if (!$model->schema->enumValues) {
+            foreach ($route as $part) {
+                if (!preg_match('/^Resource\d+$/D', $part)) {
+                    return $root . '\\' . $part;
+                }
+            }
+        }
+        return $root;
     }
 
     /** Distinct groups can share a title even on one route. Use their source, never their registration order. */
     public static function distinguish(ModelDefinition $model, string $path, bool $shared): string
     {
-        if ($shared) {
-            $key = self::componentTitle($model->name, null) ?? $model->name;
-            return (self::route($model->origin['path'] ?? '')[0] ?? '') . self::schema($key);
-        }
         $parent = $model->origin['parent'] ?? '';
-        if ($parent === '') {
-            throw new \InvalidArgumentException("No distinct source path for $path.");
+        if ($shared && !$model->schema->enumValues) {
+            return ($parent === '' ? self::resource($model) : self::componentName($parent)) . $path;
         }
-        $parts = explode('\\', $path);
-        $class = array_pop($parts);
-        $parts[] = self::schema(self::componentTitle($parent, null) ?? $parent);
-        return implode('\\', $parts) . '\\' . $class;
+        if ($model->schema->enumValues) {
+            return self::resource($model) . '\\' . $path;
+        }
+        $key = self::componentName($model->name);
+        if ($parent !== '') {
+            return self::resource($model) . '\\' . $key;
+        }
+        $origin = $model->origin ?? throw new \InvalidArgumentException("No distinct source path for $path.");
+        $route = self::route($origin['path']);
+        $route[] = ucfirst(strtolower($origin['method']));
+        $route[] = $key;
+        return implode('\\', $route);
     }
 
     /** Keep the component hierarchy. A trailing number identifies a variant, not a namespace. */

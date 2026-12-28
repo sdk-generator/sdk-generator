@@ -84,10 +84,10 @@ An inline object follows the route. A placeholder such as `{id}` becomes `ById`.
 | Both Stripe operations return `#/components/schemas/setup_intent` | `DTOs\SetupIntent` |
 | An inline `200` object on `GET /users/{id}` | `DTOs\Users\ById\Get\Response200` |
 
-An equivalent [bundled record](COLLECTIONS.md#names-and-validation) can serve multiple routes from the root of `DTOs`. When a digest hides the source and different shapes share a title, the generator follows references from the request or webhook. For example, Infobip uses `DTOs\Status` for a shared status and `DTOs\Email\Resource1\Logs\Get\Status` for the email log shape.
+An equivalent [bundled record](COLLECTIONS.md#names-and-validation) can serve multiple routes from the root of `DTOs`. When a digest hides the source and different shapes share a title, the compiler first looks for a distinct enclosing schema. In Infobip, `DTOs\RecordingMetadata\CallRecording` keeps its namespace when `GET /callrouting/1/recordings` disappears. If the schema hierarchy cannot distinguish the records, the compiler uses the resource path. For example, `DTOs\People\Companies\BatchCreateRequest` and `DTOs\People\Persons\BatchCreateRequest` remain separate.
 
 Equal inline representations share a declaration. A distinct second shape on the same operation uses its media subtype, such as `DTOs\Orders\Post\Xml`. A named reference retains its own path.
 
 Nested inline objects follow the parent DTO and field name. An inline list item adds `Item`. If a field or item references a named schema, import that schema's DTO directly.
 
-[Run the SDK](RUN_GENERATED_SDK.md) · [Migrate from 4.x](MIGRATING.md)
+[Run the SDK](RUN_GENERATED_SDK.md) · [Migrate an existing SDK](MIGRATING.md)

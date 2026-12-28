@@ -74,29 +74,55 @@ final class Types
                 $groups[$key][] = [$model, $schema, $title];
             }
 
+            // Only independent or merged declarations compete for the root.
+            $needsRoute = $occupied || (count($groups) > 1 && count(array_filter($groups,
+                static fn (array $group) => count($group) > 1 || empty($group[0][0]->origin['parent'])
+            )) > 1);
             $paths = [];
+            $plain = $occupied ? array_find($contract->models, static fn ($item) => $item->name === $components[0][2]) : null;
             foreach ($groups as $group) {
-                [$model, , $title] = $group[0];
+                [$model, $schema, $title] = $group[0];
+                if ($plain && isset($this->registered[spl_object_id($plain->schema)])
+                    && serialize($plain->schema) === serialize($schema)) {
+                    $this->registerAliases($group, $this->registered[spl_object_id($plain->schema)]);
+                    continue;
+                }
                 $path = Names::schema($title);
-                $shared = count($group) > 1;
-                if (!$shared && (count($groups) > 1 || $occupied)) {
-                    $path = Names::componentPath($model, $path);
+                if (count($groups) > 1 || $occupied) {
+                    $path = Names::componentPath($model, $path, count($group) > 1, $needsRoute);
+                    if ($path === null) {
+                        continue;
+                    }
                 }
                 $paths[$path][] = $group;
             }
             foreach ($paths as $path => $siblings) {
                 foreach ($siblings as $group) {
-                    [$model, $schema, $title] = $group[0];
-                    $target = count($siblings) > 1 || ($occupied && $path === Names::schema($title))
-                        ? Names::distinguish($model, $path, count($group) > 1) : $path;
-                    $type = $this->type($schema, $title, $target);
-                    foreach ($group as [, $alias]) {
-                        $this->registered[spl_object_id($alias)] = $type;
+                    [, $schema, $title] = $group[0];
+                    $target = $path;
+                    if (count($siblings) > 1 || ($occupied && $path === Names::schema($title))) {
+                        $owner = array_find($group, static fn (array $entry) =>
+                            !empty($entry[0]->origin['path']) || (count($group) > 1 && !$schema->enumValues && !empty($entry[0]->origin['parent']))
+                        );
+                        if ($owner === null) {
+                            // An unused component has no route to disambiguate it. Resolve indirect uses lazily.
+                            continue;
+                        }
+                        $target = Names::distinguish($owner[0], $path, count($group) > 1);
                     }
+                    $this->registerAliases($group, $this->type($schema, $title, $target));
                 }
             }
         }
         $this->ordered = count($this->queue);
+    }
+
+    /** @param list<array{0: mixed, 1: Schema, 2: string}> $group */
+    private function registerAliases(array $group, string $type): void
+    {
+        foreach ($group as [, $alias]) {
+            $this->registered[spl_object_id($alias)] = $type;
+        }
     }
 
     private static function enumKey(Schema $schema): string
@@ -234,17 +260,17 @@ final class Types
             return $this->registered[$id];
         }
         if ($schema->enumValues && in_array($schema->kind, [Kind::String, Kind::Integer], true)) {
-            // A field and its list items share one choice, regardless of the owning route.
             $key = self::enumKey($schema);
             $choices = &$this->enums[$key];
             if ($field === '') {
-                return $choices['named'][$hint] ??= $this->register($schema, $hint, 'Enums', path: $path);
+                $name = $path !== '' && $this->index->nameOf($schema) === null ? $path : $hint;
+                return $choices['named'][$name] ??= $this->register($schema, $hint, 'Enums', path: $path);
             }
             $declared = $choices['named'][$path] ?? $choices['named'][ucfirst($field)]
                 ?? ($schema->title ? ($choices['named'][Names::type($schema->title)] ?? null) : null);
             $path = $choices['names'][$field] ?? $path;
-            $choices['fields'][$field] ??= $declared ?? $this->register($schema, $hint, 'Enums', path: $path);
-            return $declared ?? $choices['fields'][$field];
+            return $declared ?? $choices['named'][$path] ?? $choices['inline'][$path]
+                ??= $this->register($schema, $hint, 'Enums', path: $path);
         }
         if ($schema->kind === Kind::Boolean && is_bool($fixed = self::fixedValue($schema))) {
             return $this->registered[$id] = $fixed ? 'true' : 'false';
@@ -493,26 +519,34 @@ final class Types
     /** Resolve collisions before emitting imports. Only direct fields can claim a top-level name. */
     private function indexFields(): void
     {
-        $fields = $queries = $members = $nested = [];
-        foreach ($this->queue as [$name, $schema, , , , , $path]) {
-            $query = str_starts_with($name, 'Query\\');
+        $fields = $members = $nested = $schemaOwners = [];
+        foreach ($this->queue as $i => [$name, $schema, , , , , $path]) {
+            $declared = $i < $this->ordered;
+            $title = $declared && str_contains($path, '\\')
+                ? Names::componentTitle($this->index->nameOf($schema) ?? '', null) ?? $schema->title
+                : null;
             foreach ($schema->properties as $field) {
                 $choice = $field->schema->items ?? $field->schema;
+                $wire = $field->wireName;
                 if (!$choice->enumValues) {
+                    // A plain source_type field still owns its spelling when the last writer is removed.
+                    if ($declared) {
+                        $fields[Names::type($wire)] ??= [];
+                    }
                     continue;
                 }
                 $key = self::enumKey($choice);
-                $wire = $field->wireName;
                 $member = Names::type($wire);
                 $fields[$member][$key] = $wire;
-                if ($query) {
-                    if ($field->schema->title) {
+                if (!$declared) {
+                    if ($field->schema->title && str_starts_with($name, 'Query\\')) {
                         $this->enumPaths[$path][$wire] = Names::type($field->schema->title) . $member;
-                    } else {
-                        $queries[$wire][$key][] = $path;
                     }
-                } elseif ($schema->title && str_ends_with($path, '\\' . Names::type($schema->title))) {
-                    $flat = Names::type($schema->title . '_' . $wire);
+                    continue;
+                }
+                $schemaOwners[$key][$wire] ??= [$path, $member];
+                if ($title && str_ends_with($path, '\\' . Names::type($title))) {
+                    $flat = Names::type($title . '_' . $wire);
                     $this->enumPaths[$path][$wire] = $flat;
                     $nested[$flat][$key][] = [$path, $wire];
                 } elseif (!str_contains($path, '\\')) {
@@ -536,16 +570,6 @@ final class Types
             }
         }
 
-        // A shared filter takes Query as its parent. Incompatible filters retain their route.
-        foreach ($queries as $wire => $sets) {
-            $shared = array_filter($sets, static fn (array $paths) => count($paths) > 1 || !str_contains($paths[0], '\\'));
-            if (count($shared) === 1) {
-                foreach (reset($shared) as $path) {
-                    $this->enumPaths[$path][$wire] = 'Query' . Names::type((string) $wire);
-                }
-            }
-        }
-
         // Source.type must never take over the name of an incompatible source_type.
         foreach (array_intersect_key($members, $fields) as $flat => [$path, $wire, $key]) {
             $choices = $fields[$flat];
@@ -555,6 +579,13 @@ final class Types
             $this->enumPaths[$path][$wire] = $path . '\\' . Names::type($wire);
             if (count($choices) === 1 && !isset($this->used[strtolower('Enums\\' . $flat)])) {
                 $this->enums[array_key_first($choices)]['names'][reset($choices)] = $flat;
+            }
+        }
+
+        // Only declared schemas can lend a field name to other routes.
+        foreach ($schemaOwners as $key => $choices) {
+            foreach ($choices as $wire => [$path, $member]) {
+                $this->enums[$key]['names'][$wire] ??= $this->enumPaths[$path][$wire] ?? $path . $member;
             }
         }
     }

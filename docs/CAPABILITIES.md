@@ -13,7 +13,7 @@ The [Accounts walkthrough](COMPILER.md) generates and runs a working example. Se
 
 ## Contracts used for the 25-package comparison
 
-These are the sources used to generate the [measured candidates](COMPARISON.md). The operation count refers to the pinned contract in that run. Each linked SDK repository has its own release schedule.
+The [regeneration checks](COMPARISON.md#regeneration-with-generator-6) cover these 25 inputs. Operation counts refer to the selected contracts. The [coverage inventory](OPERATION_COVERAGE.md) lists additional routes found in provider references. Each linked SDK repository has its own release schedule.
 
 | SDK | Operations | Source |
 | --- | ---: | --- |
@@ -53,7 +53,7 @@ Keep the generator and the 25 SDK checkouts in the same parent directory. Run th
 php -d memory_limit=2G ci/check-local-sdks.php /path/to/external-contracts
 ```
 
-[The check](../ci/check-local-sdks.php) uses the current compiler, reads each package name and namespace from its own Composer manifest, and compares every file in `src/` and the generated dependency constraints. It ignores differences in line endings. It does not modify any checkout. The release comparison above remains pinned to its original inputs.
+[The check](../ci/check-local-sdks.php) uses the current compiler, reads each package name and namespace from its own Composer manifest, and compares every file in `src/` and the generated dependency constraints. It ignores differences in line endings. It does not modify any checkout. Use the same input revisions to compare two generator versions.
 
 Most inputs live in the SDK's `contract/` directory. Prepare the following three inputs in the external directory using the instructions in the respective repositories. Keep the upstream files out of Git.
 

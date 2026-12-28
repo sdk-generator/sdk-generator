@@ -46,14 +46,29 @@ final class SchemaReferences {
 
     /**
      * A bundled component can have a digest instead of a source namespace.
-     * Follow references from operations first, then webhooks, visiting each component once.
+     * Prefer the declaring schema over the first operation that reaches it.
+     * A route is only needed when the declarations cannot distinguish two names.
      * @param list<string> $methods
      * @return array<string,array{path:string,method:string,parent:string}>
      */
     public static function origins(array $document, array $definitions, array $methods): array
     {
-        $origins = [];
-        foreach (['paths', 'webhooks'] as $section) {
+        $origins = $children = $parents = $unique = $titles = [];
+        foreach ($definitions as $parent => $schema) {
+            if (!is_array($schema)) {
+                continue;
+            }
+            $key = preg_match(ModelDefinition::QUALIFIED, (string) $parent, $match) ? $match[1] : (string) $parent;
+            $titles[$parent] = $key;
+            $unique[$key] = !isset($unique[$key]);
+            foreach (self::references($schema) as $reference) {
+                $children[$parent][] = $reference;
+                if ($reference !== $parent && is_array($definitions[$reference] ?? null)) {
+                    $parents[$reference][] = (string) $parent;
+                }
+            }
+        }
+        foreach (['webhooks', 'paths'] as $section) {
             $paths = $document[$section] ?? [];
             if (!is_array($paths)) {
                 continue;
@@ -68,18 +83,44 @@ final class SchemaReferences {
                     if (!is_array($operations[$method] ?? null)) {
                         continue;
                     }
-                    $pending = [['', $operations[$method]], ['', $operations['parameters'] ?? []]];
+                    $pending = [
+                        self::references($operations[$method]),
+                        self::references($operations['parameters'] ?? []),
+                    ];
                     while ($pending) {
-                        [$parent, $node] = array_pop($pending);
-                        foreach (self::references($node) as $name) {
+                        foreach (array_pop($pending) as $name) {
                             if (!isset($origins[$name]) && isset($definitions[$name])) {
-                                $origins[$name] = ['path' => $route, 'method' => $method, 'parent' => $parent];
-                                $pending[] = [$name, $definitions[$name]];
+                                $origins[$name] = ['path' => $route, 'method' => $method, 'parent' => ''];
+                                $pending[] = $children[$name] ?? [];
                             }
                         }
                     }
                 }
             }
+        }
+        foreach ($parents as $name => $candidates) {
+            $parent = end($candidates);
+            // Enums use the immediate parent. For records, find the nearest unambiguous owner.
+            if (!isset($definitions[$name]['enum']) && !$unique[$titles[$name]]) {
+                $seen = [$name => true];
+                for ($i = 0; isset($candidates[$i]); ++$i) {
+                    $candidate = $candidates[$i];
+                    if (isset($seen[$candidate])) {
+                        continue;
+                    }
+                    $seen[$candidate] = true;
+                    if ($unique[$titles[$candidate]]) {
+                        $parent = $candidate;
+                        break;
+                    }
+                    if (isset($parents[$candidate])) {
+                        array_push($candidates, ...$parents[$candidate]);
+                    } else {
+                        $parent = $candidate;
+                    }
+                }
+            }
+            $origins[$name] = ['parent' => $parent] + ($origins[$name] ?? ['path' => '', 'method' => '']);
         }
         return $origins;
     }

@@ -1,4 +1,4 @@
-# Operation coverage for the Runtime 4 preview
+# Operation coverage across 25 contracts
 
 Review of 24 December 2026. **All 3,989 HTTP operations in the 25 selected inputs have a callable SDK method.** The inputs have limits. We identified **209 additional method and path pairs** in 24 comparable public references. A further 15 belong to separate contracts, a premium version or a deprecated API.
 

@@ -52,7 +52,7 @@
     "require-dev": {
         "phpstan/phpstan": "^2",
         "phpunit/phpunit": "^11.5",
-        "sdk-generator/sdk-runtime": "^4.0",
+        "sdk-generator/sdk-runtime": "^5.0",
         "sdk-generator/typed-array": "^2.0"
     },
     "bin": [

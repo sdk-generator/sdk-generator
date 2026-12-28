@@ -113,7 +113,7 @@ PHP;
             exec($command . ' 2>&1', $output, $exit);
             self::assertSame(0, $exit, implode("\n", $output));
             $manifest = json_decode(file_get_contents($dest . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
-            self::assertSame('^4.0', $manifest['require']['sdk-generator/sdk-runtime']);
+            self::assertSame('^5.0', $manifest['require']['sdk-generator/sdk-runtime']);
             self::assertFileExists($dest . '/src/Api/V1/CustomersApi.php');
             self::assertDirectoryExists($dest . '/src/Query');
         }
