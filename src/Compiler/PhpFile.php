@@ -45,8 +45,14 @@ final class PhpFile
                 continue;
             }
             $alias = $short;
-            for ($n = 2; isset($taken[strtolower($alias)]); ++$n) {
-                $alias = $short . $n;
+            if (isset($taken[strtolower($alias)])) {
+                $segments = explode('\\', trim($parent, '\\'));
+                while ($segments && isset($taken[strtolower($alias)])) {
+                    $alias = array_pop($segments) . $alias;
+                }
+                for ($n = 2; isset($taken[strtolower($alias)]); ++$n) {
+                    $alias = $short . $n;
+                }
             }
             $taken[strtolower($alias)] = true;
             $names[$full] = $alias;

@@ -27,6 +27,40 @@ final class RamlDocumentTest extends TestCase
         return json_decode(json_encode($document, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    public function testRepeatedSchemaTitlesUseTheIncludeOrRouteAndTheirProperty(): void
+    {
+        $source = <<<'RAML'
+            #%RAML 1.0
+            title: Journal
+            /stories:
+              get:
+                responses:
+                  200:
+                    body:
+                      application/json:
+                        schema: !include collection.json
+            /other:
+              get:
+                responses:
+                  200:
+                    body:
+                      application/json:
+                        type: |
+                          {"type":"object","properties":{
+                            "primary":{"title":"Content","type":"object","properties":{"name":{"type":"string"}}},
+                            "secondary":{"title":"Content","type":"object","properties":{"link":{"type":"string"}}}
+                          }}
+            RAML;
+        $api = (new RamlDocument())->toOpenApi($source, __DIR__ . '/fixtures/raml-journal/api.raml');
+        $body = static fn (string $path): array => $api['paths'][$path]['get']['responses'][200]['content']['application/json']['schema']['properties'];
+        self::assertSame('#/components/schemas/collection.Content', $body('/stories')['content']['items']['$ref']);
+        foreach (['primary', 'secondary'] as $name) {
+            $key = "other.get.$name.Content";
+            self::assertArrayHasKey($key, $api['components']['schemas']);
+            self::assertSame("#/components/schemas/$key", $body('/other')[$name]['$ref']);
+        }
+    }
+
     public function testRecognisesRamlByItsFirstLine(): void
     {
         self::assertTrue(RamlDocument::matches("#%RAML 1.0\ntitle: x"));
@@ -212,9 +246,9 @@ final class RamlDocumentTest extends TestCase
             transport: $http,
             security: new Security(['key' => ApiKey::header('X-Api-Key', 'secret-key')]),
         ));
-        $method = new \ReflectionMethod(\Example\RamlLibrary\Api\BooksReviewsApi::class, 'getByBookId');
+        $method = new \ReflectionMethod(\Example\RamlLibrary\Api\Books\ByBookId\ReviewsApi::class, 'getByBookId');
         $path = (string) $method->getParameters()[0]->getType();
-        $reviews = \Example\RamlLibrary\Api\BooksReviewsApi::getByBookId(new $path(['bookId' => 42]));
+        $reviews = \Example\RamlLibrary\Api\Books\ByBookId\ReviewsApi::getByBookId(new $path(['bookId' => 42]));
 
         self::assertSame('Ana', $reviews[0]->reviewer->name);
         self::assertSame(5, $reviews[0]->stars);

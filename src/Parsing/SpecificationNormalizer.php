@@ -167,14 +167,10 @@ final class SpecificationNormalizer
 
         $servers = $this->servers($document, $dialect);
         $securitySchemes = $this->securitySchemes($document, $dialect);
-        // Scheme name => whether its requirements may list scopes (only OAuth2 and OpenID Connect use them).
-        $securitySchemeNames = [];
-        foreach ($securitySchemes as $scheme) {
-            $securitySchemeNames[$scheme->name] = in_array($scheme->type, ['oauth2', 'openIdConnect'], true);
-        }
+        $securitySchemeTypes = array_column($securitySchemes, 'type', 'name');
         $rootSecurity = $this->securityRequirements(
             $document['security'] ?? [],
-            $securitySchemeNames,
+            $securitySchemeTypes,
             'specification root',
         );
         $definitions = $dialect === 'swagger2'
@@ -185,11 +181,14 @@ final class SpecificationNormalizer
             throw new InvalidArgumentException('Model definitions must be an object.');
         }
         ksort($definitions);
+        $origins = preg_grep(ModelDefinition::QUALIFIED, array_keys($definitions))
+            ? SchemaReferences::origins($document, $definitions, self::METHODS) : [];
         $models = [];
         foreach ($definitions as $name => $raw) {
             $models[] = new ModelDefinition(
                 (string) $name,
                 $this->schema($raw, $dialect, "models.$name"),
+                $origins[$name] ?? null,
             );
         }
 
@@ -236,7 +235,7 @@ final class SpecificationNormalizer
                     $security = array_key_exists('security', $raw)
                         ? $this->securityRequirements(
                             $raw['security'],
-                            $securitySchemeNames,
+                            $securitySchemeTypes,
                             "$method $path",
                         )
                         : $rootSecurity;
@@ -402,7 +401,7 @@ final class SpecificationNormalizer
                     throw new InvalidArgumentException("$problem (security scheme $name)");
                 }
                 $schemes[] = new SecuritySchemeDefinition($name, 'openIdConnect', openIdConnectUrl: (string) $definition['openIdConnectUrl']);
-            } elseif ($type === 'mutualTLS' && preg_match('/^3\.[12]\./', (string) ($document['openapi'] ?? '')) === 1) {
+            } elseif ($type === 'mutualTLS' && $this->jsonSchema31) {
                 // The client proves who it is with a certificate in the TLS handshake: no header, query or cookie, no scopes.
                 $schemes[] = new SecuritySchemeDefinition($name, 'mutualTLS');
             } else {
@@ -414,7 +413,7 @@ final class SpecificationNormalizer
 
     /**
      * @param mixed $raw
-     * @param array<string, bool> $knownSchemes Scheme name => whether its requirements may list scopes.
+     * @param array<string, string> $knownSchemes Scheme name => type.
      * @return list<array<string, list<string>>>
      */
     private function securityRequirements(mixed $raw, array $knownSchemes, string $where): array
@@ -423,28 +422,21 @@ final class SpecificationNormalizer
             throw new InvalidArgumentException("Security requirements must be an array at $where.");
         }
 
-        $requirements = [];
         foreach ($raw as $requirement) {
             if (!is_array($requirement) || (array_is_list($requirement) && $requirement !== [])) {
                 throw new InvalidArgumentException("Invalid security requirement at $where.");
             }
-            $normalized = [];
-            foreach ($requirement as $name => $scopes) {
+            foreach ($requirement as $name => $names) {
                 if (!is_string($name) || !isset($knownSchemes[$name])) {
                     throw new InvalidArgumentException("Unknown security scheme $name at $where.");
                 }
-                if (!is_array($scopes) || !array_is_list($scopes)
-                    || array_filter($scopes, static fn ($scope): bool => !is_string($scope)) !== []) {
-                    throw new InvalidArgumentException("Invalid security scopes for $name at $where.");
+                $problem = OAuthSchemeRules::requirementProblem($knownSchemes[$name], $names, $this->jsonSchema31);
+                if ($problem !== null) {
+                    throw new InvalidArgumentException("$problem ($name at $where).");
                 }
-                if ($scopes !== [] && !$knownSchemes[$name]) {
-                    throw new InvalidArgumentException("Scopes are only valid for OAuth2 and OpenID Connect schemes ($name at $where).");
-                }
-                $normalized[$name] = $scopes;
             }
-            $requirements[] = $normalized;
         }
-        return $requirements;
+        return $raw;
     }
 
     /**
@@ -1018,49 +1010,14 @@ final class SpecificationNormalizer
         if ($reference === null) {
             return null;
         }
-        // An annotation of a property beside it (a default, readOnly or writeOnly) is enough: a bare one-branch allOf is
-        // inheritance, which has its own handling. A description or a title, or a branch that only annotates, is the same idiom when
-        // the schema it reaches is not an object: only an object can be inherited.
-        $nonObject = $this->reachesANonObject($reference);
-        if ($annotations !== [] && !$nonObject) {
-            return null;
-        }
-        $annotated = array_key_exists('default', $raw) || array_key_exists('readOnly', $raw) || array_key_exists('writeOnly', $raw)
-            || ($nonObject && (array_key_exists('description', $raw) || array_key_exists('title', $raw) || $annotations !== []))
-            // A bare allOf of one reference to something that is not an object (Infobip's `{allOf: [{$ref: SortField}]}` for a
-            // parameter) can only mean that reference.
-            || ($nonObject && count($branches) === 1);
-        if (!$annotated) {
+        // A separate description does not define a subtype. Keep inheritance only for an
+        // object reference without a property annotation or an annotation-only branch.
+        $annotated = $annotations !== [] || array_key_exists('default', $raw)
+            || array_key_exists('readOnly', $raw) || array_key_exists('writeOnly', $raw);
+        if (!$annotated && !$this->reachesANonObject($reference)) {
             return null;
         }
         return array_diff_key($raw, ['allOf' => true]) + $annotations + $reference;
-    }
-
-    /**
-     * `{required: [...], allOf: [{$ref: Base}, {properties: ...}]}` lists beside the composition the properties the
-     * result needs, which is the same as listing them in the inline branch: `required` is read where it is declared,
-     * not where the property is defined. Read that way the composition has no sibling to refuse.
-     *
-     * @param array<mixed> $raw
-     * @return array<string, mixed>|null
-     */
-    private static function foldRequired(array $raw): ?array
-    {
-        $branches = $raw['allOf'] ?? null;
-        if (!is_array($raw['required'] ?? null) || !is_array($branches) || !array_is_list($branches) || count($branches) < 2
-            || array_diff(array_keys($raw), ['allOf', 'required', 'description', 'title', 'type', 'readOnly', 'writeOnly']) !== []
-            || ($raw['type'] ?? 'object') !== 'object') {
-            return null;
-        }
-        $last = array_key_last($branches);
-        foreach (array_reverse(array_keys($branches)) as $index) {
-            $branch = $branches[$index];
-            if (is_array($branch) && !isset($branch['$ref']) && is_array($branch['properties'] ?? null)) {
-                $branches[$index]['required'] = array_values(array_unique([...($branch['required'] ?? []), ...$raw['required']]));
-                return array_diff_key($raw, ['required' => true, 'type' => true]) + ['allOf' => $branches];
-            }
-        }
-        return null;
     }
 
     /**
@@ -1100,7 +1057,7 @@ final class SpecificationNormalizer
         } catch (InvalidArgumentException) {
             return false;
         }
-        return is_string($target['type'] ?? null) && $target['type'] !== 'object' && !isset($target['properties']);
+        return isset($target['type']) && !isset($target['properties']) && !in_array('object', (array) $target['type'], true);
     }
 
     /**
@@ -1329,19 +1286,25 @@ final class SpecificationNormalizer
 
     /**
      * Whether the `type` or `format` beside a `$ref` says what the schema the reference reaches (through any alias chain) already
-     * says, so it asserts nothing new. A type set, a missing keyword or an unresolvable reference is not a repetition. A width hint
+     * says, so it asserts nothing new. A wider type set cannot widen the referenced schema. A width hint
      * (`float`, `int64`...) beside a reference to a number or an integer is not either, but no SDK checks it, so it is read as one.
      *
      * @param array<mixed> $raw
      */
     private function repeatsReferenced(array $raw, string $keyword): bool
     {
-        if (!in_array($keyword, ['type', 'format'], true) || !is_string($raw[$keyword] ?? null) || !is_string($raw['$ref'] ?? null)) {
+        if (!in_array($keyword, ['type', 'format'], true) || !is_string($raw['$ref'] ?? null)) {
             return false;
         }
         try {
             $target = SchemaReferences::raw(['$ref' => $raw['$ref']], $this->document);
         } catch (InvalidArgumentException) {
+            return false;
+        }
+        if ($keyword === 'type' && $this->jsonSchema31 && is_array($raw['type']) && isset($target['type'])) {
+            return array_diff((array) $target['type'], $raw['type']) === [];
+        }
+        if (!is_string($raw[$keyword])) {
             return false;
         }
         if (($target[$keyword] ?? null) === $raw[$keyword]) {
@@ -1405,9 +1368,17 @@ final class SpecificationNormalizer
             return $this->schema($raw, $dialect, $where);
         }
 
-        $folded = self::foldRequired($raw);
-        if ($folded !== null) {
-            return $this->schema($folded, $dialect, $where);
+        $types = $raw['type'] ?? null;
+        if ($this->jsonSchema31 && is_array($types)) {
+            if (!$types || !array_is_list($types) || count(array_filter($types, 'is_string')) !== count($types)
+                || count(array_unique($types)) !== count($types)
+                || array_diff($types, ['string', 'integer', 'number', 'boolean', 'null', 'object', 'array']) !== []) {
+                throw new InvalidArgumentException("Invalid JSON Schema type set at $where.");
+            }
+            if (count($types) === 1) {
+                $raw['type'] = $types[0];
+                return $this->schema($raw, $dialect, $where);
+            }
         }
 
         $wrapped = $this->referenceWrapper($raw);
@@ -1476,22 +1447,23 @@ final class SpecificationNormalizer
             unset($raw['discriminator']);
         }
 
-        // A base model that lists, in `oneOf`, the models that extend it (Infobip's `CampaignBuilderRequest`: properties, a discriminator
-        // and a oneOf of subtypes whose `allOf` points back to it) is the base of a discriminated hierarchy; the list repeats it.
+        // A union listing its own subtypes can be the only source of their inherited fields.
         foreach (['oneOf', 'anyOf'] as $union) {
-            if (isset($raw['discriminator'], $raw['properties'], $raw[$union]) && $this->listsItsSubtypes($raw, $union)) {
-                unset($raw[$union]);
+            if (!isset($raw['properties'], $raw[$union])) {
+                continue;
             }
-        }
-
-        // `properties` (and `required`) beside a union whose every branch already declares those properties say nothing the branches
-        // do not (Infobip's `LineOaOutboundMessagePart`): the bare union.
-        foreach (['oneOf', 'anyOf'] as $union) {
-            if (isset($raw[$union], $raw['properties']) && count(array_intersect(['allOf', 'oneOf', 'anyOf'], array_keys($raw))) === 1
-                && $this->branchesDeclare($raw[$union], array_keys(is_array($raw['properties']) ? $raw['properties'] : []))) {
-                $raw = array_diff_key($raw, array_flip(['properties', 'required']));
-                if (($raw['type'] ?? null) === 'object') { unset($raw['type']); }
+            if ($this->listsItsSubtypes($raw, $union)) {
+                if (isset($raw['discriminator'])) {
+                    unset($raw[$union]);
+                    continue;
+                }
+                $shared = $this->schema(array_diff_key($raw, [$union => true]), $dialect, $where)->properties;
+            } elseif (count(array_intersect(['allOf', 'oneOf', 'anyOf'], array_keys($raw))) !== 1
+                || !$this->branchesDeclare($raw[$union], array_keys(is_array($raw['properties']) ? $raw['properties'] : []))) {
+                continue;
             }
+            $raw = array_diff_key($raw, ['properties' => true, 'required' => true]);
+            if (($raw['type'] ?? null) === 'object') { unset($raw['type']); }
         }
 
         $single = self::singleBranchReference($raw);
@@ -1499,12 +1471,34 @@ final class SpecificationNormalizer
             return $this->schema($single, $dialect, $where);
         }
 
+        $resolve = fn (string $reference): array => SchemaReferences::raw(['$ref' => $reference], $this->document);
         $compositionKeywords = array_values(array_intersect(['allOf', 'oneOf', 'anyOf'], array_keys($raw)));
+        // In allOf, required may name fields declared by a different branch, including a reference.
+        if ($compositionKeywords === ['allOf'] && ($raw['type'] ?? 'object') === 'object' && is_array($raw['allOf'])) {
+            foreach ($raw['allOf'] as $i => $branch) {
+                if (is_array($branch) && ($branch['type'] ?? 'object') === 'object' && is_array($branch['required'] ?? null)
+                    && is_array($branch['properties'] ?? [])
+                    && array_diff(array_keys($branch), ['type', 'properties', 'required', 'description', 'title', 'additionalProperties']) === []) {
+                    if (!array_is_list($branch['required']) || !array_all($branch['required'], static fn ($field) => is_string($field))) {
+                        throw new InvalidArgumentException("Invalid required property names at $where.allOf.$i.");
+                    }
+                    $raw['allOf'][$i]['properties'] = ($branch['properties'] ?? []) + array_fill_keys($branch['required'], []);
+                }
+            }
+        }
         if ($this->jsonSchema31 && $compositionKeywords !== []) {
             $siblings = array_values(array_diff(array_keys($raw), [...$compositionKeywords, 'title', 'description', 'discriminator', 'readOnly', 'writeOnly', 'nullable']));
             // `type: object` beside a oneOf/anyOf whose every branch is an object says nothing the branches do not: the bare union.
             if ($siblings === ['type'] && count($compositionKeywords) === 1 && $compositionKeywords[0] !== 'allOf'
                 && $this->compositionRepeatsType($raw, $compositionKeywords[0])) {
+                unset($raw['type']);
+                $siblings = [];
+            }
+            // A number or a string cannot also be an object. Only repair mode may drop the contradictory type.
+            if ($this->policy->enabled() && $siblings === ['type'] && $raw['type'] === 'object'
+                && $compositionKeywords === ['oneOf'] && is_array($raw['oneOf']) && count($raw['oneOf']) === 2
+                && in_array(array_column($raw['oneOf'], 'type'), [['number', 'string'], ['string', 'number']], true)) {
+                $this->policy->note($where, 'Ignored type: object incompatible with the number or string alternatives.');
                 unset($raw['type']);
                 $siblings = [];
             }
@@ -1533,28 +1527,30 @@ final class SpecificationNormalizer
                     DeclarativeSchemaRules::encode([$keyword => $branches], $where));
                 return new SchemaDefinition(...$arguments);
             }
-            // `allOf: [{$ref: Section}, {required: [id]}]` (eLife) is that schema with more properties required: the schema, with
-            // that rule checked on it.
-            if ($compositionKeywords === ['allOf'] && array_diff($siblings, ['type']) === [] && is_array($raw['allOf']) && array_is_list($raw['allOf'])) {
-                $onlyRequired = static fn (mixed $branch): bool => is_array($branch) && is_array($branch['required'] ?? null)
-                    && array_diff(array_keys($branch), ['required', 'description', 'title']) === [];
-                $rules = array_values(array_filter($raw['allOf'], $onlyRequired));
-                $rest = array_values(array_filter($raw['allOf'], static fn (mixed $branch): bool => !$onlyRequired($branch)));
-                if ($rules !== [] && $rest !== []) {
-                    $required = array_values(array_unique(array_merge(...array_map(static fn (array $rule): array => $rule['required'], $rules))));
-                    $schema = $this->schema(['allOf' => $rest] + array_diff_key($raw, ['allOf' => true]), $dialect, $where);
-                    $arguments = get_object_vars($schema);
-                    $arguments['validation']['jsonSchema'] = DeclarativeSchemaRules::conjoin($arguments['validation']['jsonSchema'] ?? null,
-                        DeclarativeSchemaRules::encode(['required' => $required], $where));
-                    return new SchemaDefinition(...$arguments);
-                }
-            }
             // An allOf of one union and objects (`allOf: [{oneOf: [Image, Table]}, {properties: {label}}]`) is the union of each
             // branch with those objects: `oneOf: [{allOf: [Image, {properties}]}, {allOf: [Table, {properties}]}]`.
             if ($compositionKeywords === ['allOf'] && array_diff($siblings, ['type']) === [] && in_array($raw['type'] ?? 'object', ['object'], true)) {
                 $distributed = self::distributeUnion($raw);
                 if ($distributed !== null) {
                     return $this->schema($distributed, $dialect, $where);
+                }
+            }
+            // A literal prefix can constrain an anchored string pattern without changing its capture numbers.
+            if ($compositionKeywords === ['allOf'] && $siblings === [] && is_array($raw['allOf'])
+                && count($raw['allOf']) === 2 && is_array($raw['allOf'][0] ?? null) && is_array($raw['allOf'][1] ?? null)) {
+                [$base, $prefix] = $raw['allOf'];
+                if (isset($base['pattern']) && count($base) === 1) {
+                    [$base, $prefix] = [$prefix, $base];
+                }
+                if (count($prefix) === 1 && is_string($prefix['pattern'] ?? null)
+                    && preg_match('~^\^[a-zA-Z0-9_/-]+\z~', $prefix['pattern'])) {
+                    if (isset($base['$ref']) && count($base) === 1) {
+                        $base = SchemaReferences::raw($base, $this->document);
+                    }
+                    if (($base['type'] ?? null) === 'string' && is_string($base['pattern'] ?? null) && str_starts_with($base['pattern'], '^')) {
+                        $base['pattern'] = '(?=' . $prefix['pattern'] . ')(?:' . $base['pattern'] . ')';
+                        return $this->schema(array_diff_key($raw, ['allOf' => true]) + $base, $dialect, $where);
+                    }
                 }
             }
             $nonObjectAllOf = isset($raw['allOf']) && is_array($raw['allOf'])
@@ -1569,35 +1565,24 @@ final class SpecificationNormalizer
                 $raw = array_diff_key($raw, array_flip($siblings));
                 $siblings = [];
             }
-            // The same for `type: string` beside an allOf of a single reference to a string (Infobip's `grant_type`).
-            if ($siblings === ['type'] && $compositionKeywords === ['allOf'] && is_string($raw['type'] ?? null) && $raw['type'] !== 'object'
-                && is_array($raw['allOf']) && count($raw['allOf']) === 1 && is_array($raw['allOf'][0] ?? null) && is_string($raw['allOf'][0]['$ref'] ?? null)) {
-                try { $target = SchemaReferences::raw(['$ref' => $raw['allOf'][0]['$ref']], $this->document); }
-                catch (InvalidArgumentException|\TypeError) { $target = []; }
-                if (($target['type'] ?? null) === $raw['type']) {
-                    unset($raw['type']);
-                    return $this->schema($raw, $dialect, $where); // Read again: it is now an allOf of one reference.
-                }
+            // The same intersection applies when the reference is wrapped in a single allOf.
+            if ($siblings === ['type'] && $compositionKeywords === ['allOf'] && $raw['type'] !== 'object'
+                && is_array($raw['allOf']) && count($raw['allOf']) === 1
+                && $this->repeatsReferenced(['$ref' => $raw['allOf'][0]['$ref'] ?? null, 'type' => $raw['type']], 'type')) {
+                unset($raw['type']);
+                return $this->schema($raw, $dialect, $where);
             }
             if ($siblings === ['type'] && $compositionKeywords === ['allOf'] && ($raw['type'] ?? null) === 'object' && !$nonObjectAllOf) {
                 unset($raw['type']);
                 $siblings = [];
             }
             if (count($compositionKeywords) > 1 || $siblings !== [] || $nonObjectAllOf) {
-                // Outside --strict, references in the branches are written in place (a loop is still refused), so a union the
-                // classes cannot express is one value checked against the whole schema (eLife's `Author`).
-                return DeclarativeSchemaRules::native($raw, $where, $this->policy->enabled()
-                    ? fn (string $reference): array => SchemaReferences::raw(['$ref' => $reference], $this->document)
-                    : null);
+                // Local references in an assertion have the same meaning in strict mode. Cycles still fail.
+                return DeclarativeSchemaRules::native($raw, $where, $resolve);
             }
         }
 
-        $declarative = DeclarativeSchemaRules::extract(
-            $raw,
-            $this->jsonSchema31,
-            $where,
-            fn (string $reference): array => SchemaReferences::raw(['$ref' => $reference], $this->document),
-        );
+        $declarative = DeclarativeSchemaRules::extract($raw, $this->jsonSchema31, $where, $resolve);
         if ($declarative !== null) {
             [$structural, $guard] = $declarative;
             $schema = $this->schema($structural, $dialect, $where);
@@ -1618,20 +1603,10 @@ final class SpecificationNormalizer
             }
         }
 
-        if ($this->jsonSchema31 && is_array($raw['type'] ?? null) && array_is_list($raw['type']) && count($raw['type']) === 1) {
-            $raw['type'] = $raw['type'][0];
-            return $this->schema($raw, $dialect, $where);
-        }
-
-        if ($this->jsonSchema31 && is_array($raw['type'] ?? null)
-            && count($raw['type']) > 1 && array_intersect($raw['type'], ['object', 'array']) !== []
-            && !(count($raw['type']) === 2 && in_array('null', $raw['type'], true))) {
-            $types = $raw['type'];
-            if (!array_is_list($types) || count(array_filter($types, 'is_string')) !== count($types)
-                || count(array_unique($types)) !== count($types)
-                || array_diff($types, ['string', 'integer', 'number', 'boolean', 'null', 'object', 'array']) !== []) {
-                throw new InvalidArgumentException("Invalid JSON Schema type set at $where.");
-            }
+        $types = $raw['type'] ?? null;
+        // A type beside a reference intersects its target. Let the reference handler decide whether it is redundant.
+        $union = is_array($types) && !isset($raw['$ref']) && !(count($types) === 2 && in_array('null', $types, true));
+        if ($union && $this->jsonSchema31 && array_intersect($types, ['object', 'array']) !== []) {
             foreach (['readOnly', 'writeOnly'] as $flag) {
                 if (array_key_exists($flag, $raw) && !is_bool($raw[$flag])) { throw new InvalidArgumentException("Invalid $flag at $where."); }
             }
@@ -1644,12 +1619,8 @@ final class SpecificationNormalizer
                 default: $raw['default'] ?? null, hasDefault: array_key_exists('default', $raw));
         }
 
-        if (is_array($raw['type'] ?? null) && !(count($raw['type']) === 2 && in_array('null', $raw['type'], true))) {
-            $types = $raw['type'];
-            if (!$this->jsonSchema31 || !array_is_list($types) || $types === []
-                || array_filter($types, static fn ($type): bool => !is_string($type)) !== []
-                || count(array_unique($types)) !== count($types)
-                || array_diff($types, ['string', 'integer', 'number', 'boolean', 'null']) !== []) {
+        if ($union) {
+            if (!$this->jsonSchema31) {
                 throw new InvalidArgumentException("Unsupported type union at $where.");
             }
             $allowed = ['type', 'enum', 'const', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'title', 'description', 'default', 'readOnly', 'writeOnly', 'format'];
@@ -1731,6 +1702,7 @@ final class SpecificationNormalizer
             $kind = SchemaKind::from($composition);
             return new SchemaDefinition(
                 kind: $kind,
+                properties: $shared ?? [],
                 discriminator: $discriminator,
                 title: $raw['title'] ?? null,
                 description: $raw['description'] ?? null,

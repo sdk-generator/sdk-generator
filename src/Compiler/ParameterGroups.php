@@ -5,44 +5,31 @@ namespace SDKGenerator\Generator\Compiler;
 
 use SDKGenerator\Generator\Contract\{ApiContract, OperationDefinition, ParameterDefinition};
 
-/** Reuse identical inputs across operations while keeping operation names for unique queries. */
+/** Group inputs by location. Only identical identifiers on the same route can share a class. */
 final class ParameterGroups
 {
     /** @var array<int, array<string, list<ParameterDefinition>>> */
     private array $groups = [];
-    /** @var array<string, string> */
-    private array $shared = [];
+    /** @var array<string, true> */
+    private array $perMethod = [];
 
     public function __construct(ApiContract $contract)
     {
-        $byName = $seen = [];
+        $paths = [];
         foreach ($contract->operations as $operation) {
             $id = spl_object_id($operation);
+            $path = [];
             foreach ($operation->parameters as $parameter) {
                 $this->groups[$id][$parameter->location][] = $parameter;
-            }
-            foreach ($this->groups[$id] ?? [] as $location => $parameters) {
-                // An anonymous enum belongs to its route even if another operation has identical inputs.
-                if (array_any($parameters, static fn ($p) => Types::hasInlineEnum($p->schema))) {
-                    continue;
+                if ($parameter->location === 'path') {
+                    // Descriptions and examples do not change the identifier.
+                    $schema = (array) $parameter->schema;
+                    unset($schema['description'], $schema['annotations']);
+                    $path[$parameter->wireName] = serialize([$schema, $parameter->serialization, $parameter->content]);
                 }
-                $key = self::key($parameters);
-                if ($location !== 'query' || isset($seen[$key])) {
-                    $stem = implode('', array_map(Names::type(...), array_column($parameters, 'wireName')));
-                    $role = match ($location) {
-                        'header' => 'Headers',
-                        'cookie' => 'Cookies',
-                        default => ucfirst($location),
-                    };
-                    $byName[Names::type($stem . $role)][$key] = true;
-                }
-                $seen[$key] = true;
             }
-        }
-        // Different constraints on the same fields need independent names.
-        foreach ($byName as $name => $keys) {
-            foreach ($keys as $key => $_) {
-                $this->shared[$key] = $name . (count($keys) === 1 ? '' : substr($key, 0, 8));
+            if ($path && ($paths[$operation->path] ??= $path) !== $path) {
+                $this->perMethod[$operation->path] = true;
             }
         }
     }
@@ -53,15 +40,8 @@ final class ParameterGroups
         return $this->groups[spl_object_id($operation)] ?? [];
     }
 
-    /** @param list<ParameterDefinition> $parameters */
-    public function sharedName(array $parameters): ?string
+    public function path(OperationDefinition $operation, string $route): string
     {
-        return $this->shared[self::key($parameters)] ?? null;
-    }
-
-    /** @param list<ParameterDefinition> $parameters */
-    private static function key(array $parameters): string
-    {
-        return hash('xxh128', serialize($parameters));
+        return isset($this->perMethod[$operation->path]) ? $route : substr($route, 0, (int) strrpos($route, '\\'));
     }
 }

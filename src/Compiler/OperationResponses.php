@@ -59,7 +59,7 @@ final class OperationResponses
                     }
                 }
                 if ($params) {
-                    $class = $this->types->parameterGroup('header', $hint . 'Response' . $status . 'Headers', $params);
+                    $class = $this->types->parameterGroup('header', $params, $route . '\\Response' . $status);
                     $doc .= "     * @see $class::fromResponse() HTTP $status\n";
                 }
             }
@@ -93,7 +93,7 @@ final class OperationResponses
         }
 
         $choices = $names = [];
-        foreach ($media as $mime => $schema) {
+        foreach (Types::representations($media, $path) as $mime => [$schema, $targetPath]) {
             if ($response->status[0] === '2') {
                 $accept[$mime] = $mime;
             }
@@ -109,13 +109,13 @@ final class OperationResponses
             } elseif (StreamingSupport::encoding($mime) !== null
                 || ($serializer === CsvSerializer::class && $schema && $resolved->kind !== SchemaKind::String)) {
                 $result = '\Generator';
-                $target = $schema ? $this->types->response($schema, $hint, path: $path) : "'mixed'";
+                $target = $schema ? $this->types->response($schema, $hint, path: $targetPath) : "'mixed'";
                 $stream = true;
             } elseif (!$schema || $this->types->nullable($schema)) {
                 $target = "'mixed'";
                 $result = 'mixed';
             } else {
-                $target = $this->types->response($schema, $hint, $result, $path);
+                $target = $this->types->response($schema, $hint, $result, $targetPath);
                 if ($serializer === XmlSerializer::class && $result !== 'string') {
                     $this->dependencies['ext-simplexml'] = '*';
                 }

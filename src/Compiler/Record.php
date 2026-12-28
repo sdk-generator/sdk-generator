@@ -38,7 +38,7 @@ final readonly class Record
             $members[] = '    protected const array CSV = ' . PhpLiteral::export($csv, 1) . ';';
         }
         $names = Names::fields(array_column($schema->properties, 'wireName'));
-        $attributes = new Attributes($this->types, $schema);
+        $attributes = new Attributes($this->types);
         $constants = [];
         foreach ($schema->properties as $field) {
             $name = $names[$field->wireName];
@@ -55,24 +55,14 @@ final readonly class Record
                 continue;
             }
             $useIndex = $indexed === true || in_array($field->wireName, $indexed, true);
-            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $flat, $path);
+            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $flat, $path, $field->wireName);
             $prefix = $attributes->field($field, $name);
             $members[] = Types::arrayDoc($type) . $prefix . "    public $type \$$name;";
         }
 
-        $extra = $schema->additionalProperties;
-        if ($folder === 'DTOs' && ($extra === true || $extra instanceof Schema)) {
-            $name = 'additionalProperties';
-            while (in_array($name, $names, true)) {
-                $name .= '_';
-            }
-            $type = $this->types->extraMap($schema, $flat . 'AdditionalProperties', $path . '\\AdditionalProperties');
-            $members[] = "    #[\SDKRuntime\Attributes\AdditionalProperties]\n    public $type \$$name;";
-        }
         if ($write !== '') {
             $members[] = $write;
         }
-        $prefix = $folder === 'DTOs' ? $attributes->record() : '';
-        return "{$prefix}final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
+        return "final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
     }
 }

@@ -5,7 +5,7 @@ namespace SDKGenerator\Generator\Compiler;
 
 use SDKGenerator\Generator\Contract\{ApiContract, OperationDefinition, ParameterDefinition, RequestBodyDefinition, SchemaDefinition, SchemaKind};
 use SDKGenerator\Generator\Generation\PhpLiteral;
-use SDKGenerator\Generator\Parsing\{FormSupport, RawMediaSupport};
+use SDKGenerator\Generator\Parsing\{FormSupport, OAuthSchemeRules, RawMediaSupport};
 
 /** Render only parameters that are present in the contract. */
 final class OperationInputs
@@ -14,7 +14,12 @@ final class OperationInputs
     public private(set) array $dependencies = [];
     private bool $omitted = false;
 
-    public function __construct(private readonly Types $types, private readonly string $namespace, private readonly ApiContract $contract) {}
+    private readonly ParameterGroups $groups;
+
+    public function __construct(private readonly Types $types, private readonly string $namespace, private readonly ApiContract $contract)
+    {
+        $this->groups = new ParameterGroups($contract);
+    }
 
     /** @param array<string,string> $args
      *  @return list<string>
@@ -22,7 +27,7 @@ final class OperationInputs
     public function compile(OperationDefinition $op, string $hint, string $route, array &$args, string &$doc, string &$setup): array
     {
         $required = $optional = $bindings = [];
-        $groups = $this->types->groups($op);
+        $groups = $this->groups->of($op);
 
         foreach (['path' => 'path', 'query' => 'query', 'header' => 'headers', 'cookie' => 'cookies'] as $location => $key) {
             $parameters = $groups[$location] ?? [];
@@ -44,7 +49,8 @@ final class OperationInputs
                 continue;
             }
 
-            $type = $this->types->parameterGroup($location, $hint . ucfirst($key), $parameters, $route);
+            $path = $location === 'path' ? $this->groups->path($op, $route) : $route;
+            $type = $this->types->parameterGroup($location, $parameters, $path);
             if ($location === 'path') {
                 foreach (Names::fields(array_column($parameters, 'wireName')) as $wire => $field) {
                     $bindings[$wire] = 'path->' . $field;
@@ -69,8 +75,15 @@ final class OperationInputs
         if ($op->securityRequirements) {
             // A scope may reference a session identity instead of a path variable.
             $session = [];
-            foreach ($op->securityRequirements as $alternative) {
-                foreach ($alternative as $scopes) {
+            $requirements = $op->securityRequirements;
+            foreach ($requirements as $index => $alternative) {
+                foreach ($alternative as $name => $scopes) {
+                    // Keep the credential mandatory. The server checks roles outside the OAuth scope protocol.
+                    if ($scopes && array_any($this->contract->securitySchemes, static fn ($scheme) =>
+                        $scheme->name === $name && OAuthSchemeRules::usesRoles($scheme->type))) {
+                        $requirements[$index][$name] = [];
+                        continue;
+                    }
                     foreach ($scopes as $scope) {
                         preg_match_all('/\{([^{}]+)\}/', $scope, $matches);
                         foreach ($matches[1] as $placeholder) {
@@ -89,7 +102,7 @@ final class OperationInputs
                 $required[] = "string \$$name";
                 $bindings[$wire] = $name;
             }
-            $args['requirements'] = PhpLiteral::export($op->securityRequirements, 3, $bindings);
+            $args['requirements'] = PhpLiteral::export($requirements, 3, $bindings);
         } else {
             $args['auth'] = '[]';
         }
@@ -121,13 +134,13 @@ final class OperationInputs
         $types = $checks = [];
         $formats = in_array($body->mediaType, [FormSupport::MEDIA, FormSupport::MULTIPART], true)
             ? FormSupport::formats($body, $this->contract->models) : null;
-        foreach ($schemas as $mime => $schema) {
+        foreach (Types::representations($schemas, $route) as $mime => [$schema, $path]) {
             $resolved = $this->types->resolve($schema);
             $types[$mime] = match (true) {
                 $resolved->format === 'binary' => 'string|\\Psr\\Http\\Message\\StreamInterface',
                 $schema == $body->schema && isset($types[$body->mediaType]) => $types[$body->mediaType],
                 $mime === $body->mediaType && $formats => $this->types->form($schema, $hint . 'Body', $formats, $route),
-                default => $this->types->type($schema, $hint . 'Body', $route),
+                default => $this->types->type($schema, $hint . 'Body', $path),
             };
             if ($types[$mime] === '\stdClass' && ($rules = Types::objectRules($resolved))) {
                 if (!$body->required && $mime === FormSupport::MEDIA && count($schemas) === 1
@@ -139,7 +152,7 @@ final class OperationInputs
         }
         $media = PhpLiteral::export($body->mediaType);
         if (count($types) > 1) {
-            $choice = $this->types->type(new SchemaDefinition(SchemaKind::String, enumValues: array_keys($types)), $hint . 'ContentType', $route . 'ContentType');
+            $choice = $this->types->type(new SchemaDefinition(SchemaKind::String, enumValues: array_keys($types)), $hint . 'ContentType', $route . '\\ContentType');
             $optional[] = "?$choice \$contentType = null";
             $media = "\$contentType->value ?? $media";
         }

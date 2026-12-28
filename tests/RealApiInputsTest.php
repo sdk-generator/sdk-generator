@@ -68,7 +68,43 @@ final class RealApiInputsTest extends TestCase
         self::assertSame('application/vnd.journal.collection+json; version=2', $http->requests[0]->getHeaderLine('Accept'));
     }
 
-    public function testRulesBesideObjectsAndUnionsInsideAllOf(): void
+    public function testRequiredFieldsKeepTheirTypesAcrossAllOfAndAParentUnion(): void
+    {
+        $ref = static fn (string $name): array => ['$ref' => '#/components/schemas/' . $name];
+        $document = ['openapi' => '3.1.0', 'info' => ['title' => 'Delivery', 'version' => '1'],
+            'servers' => [['url' => 'https://x.test']],
+            'paths' => ['/result' => ['get' => ['operationId' => 'getResult', 'responses' => [
+                '200' => ['description' => 'OK', 'content' => ['application/json' => ['schema' => $ref('To')]]],
+            ]]]],
+            'components' => ['schemas' => [
+                'Status' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']]],
+                'Result' => ['type' => 'object', 'properties' => ['status' => $ref('Status')],
+                    'anyOf' => [$ref('To'), $ref('Cc')]],
+                'To' => ['allOf' => [$ref('Result'), ['type' => 'object', 'properties' => ['to' => ['type' => 'string']]]],
+                    'required' => ['status', 'to']],
+                'Cc' => ['allOf' => [$ref('Result'), ['type' => 'object', 'properties' => ['cc' => ['type' => 'string']]]]],
+            ]]];
+        $contract = (new SpecificationNormalizer())->fromDocument($document, strict: true);
+        FixtureClient::load($contract, 'Example\\Delivery');
+        $input = (object) ['to' => 'a', 'status' => (object) ['id' => 1]];
+        $dto = \Example\Delivery\DTOs\To::hydrate($input);
+        self::assertInstanceOf(\Example\Delivery\DTOs\Status::class, $dto->status);
+        self::assertEquals($input, $dto->payload());
+        self::assertEquals((object) [], (new \Example\Delivery\DTOs\Cc())->payload());
+        foreach (['to', 'status'] as $name) {
+            $incomplete = clone $input;
+            unset($incomplete->$name);
+            $dto = \Example\Delivery\DTOs\To::hydrate($incomplete);
+            try {
+                $dto->payload();
+                self::fail("Missing $name accepted");
+            } catch (\SDKRuntime\Models\ValidationException $e) {
+                self::assertSame($name, $e->field);
+            }
+        }
+    }
+
+    public function testRequiredFieldsAndUnionsInsideAllOf(): void
     {
         $object = static fn (array $properties, array $required = []): array => ['type' => 'object', 'properties' => $properties] + ($required === [] ? [] : ['required' => $required]);
         $string = ['type' => 'string'];
@@ -81,7 +117,7 @@ final class RealApiInputsTest extends TestCase
                 'Table' => $object(['type' => ['const' => 'table'], 'rows' => ['type' => 'array', 'items' => $string]], ['type', 'rows']),
                 // An allOf of one union and an object is the union of each branch with that object.
                 'Figure' => ['allOf' => [$union, $object(['label' => $string])]],
-                // A rule on which properties are there is the object, with the rule checked on it.
+                // This anyOf describes field presence on one object, not two different DTO types.
                 'Card' => $object(['thumbnail' => $string, 'social' => $string]) + ['anyOf' => [['required' => ['thumbnail']], ['required' => ['social']]]],
                 'Section' => $object(['id' => $string, 'title' => $string], ['title']),
                 // A schema with more properties required is that schema.
@@ -102,6 +138,11 @@ final class RealApiInputsTest extends TestCase
         }
         self::assertTrue(property_exists(\Example\Shapes\DTOs\Item::class, 'title'));
         self::assertTrue(property_exists(\Example\Shapes\DTOs\Page::class, 'figure'));
+        $data = (object) ['title' => 'Methods'];
+        self::assertEquals($data, \Example\Shapes\DTOs\Section::hydrate($data)->payload());
+        $this->expectException(\SDKRuntime\Models\ValidationException::class);
+        $this->expectExceptionMessage('::id failed required validation.');
+        \Example\Shapes\DTOs\Item::hydrate($data)->payload();
     }
 
     /** @return array<string, mixed> */

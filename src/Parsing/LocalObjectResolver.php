@@ -166,7 +166,13 @@ final class LocalObjectResolver
         foreach ($parameters as $index => $parameter) {
             if (is_array($parameter)) {
                 $at = JsonPointer::append($pointer, $index);
-                $parameters[$index] = $this->contentHeaders($this->resolve($parameter, 'parameters', $at)['value'], $at);
+                $resolved = $this->resolve($parameter, 'parameters', $at);
+                $value = $this->contentHeaders($resolved['value'], $at);
+                if ($resolved['chain'] && ($value['in'] ?? null) === 'query'
+                    && (isset($value['schema']['enum']) || isset($value['schema']['items']['enum']))) {
+                    $value['schema']['title'] ??= basename($resolved['pointer']);
+                }
+                $parameters[$index] = $value;
             }
         }
         return $parameters;

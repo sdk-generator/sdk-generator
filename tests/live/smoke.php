@@ -1,13 +1,15 @@
 <?php
 declare(strict_types=1);
 
-use Example\Live\Api\{ApiV1ActivitiesApi, CurrenciesApi, PetFindByStatusApi, StatusApi};
-use Example\Live\Collections\FindPetsByStatusQueryStatus;
+use Example\Live\Api\Api\V1\ActivitiesApi;
+use Example\Live\Api\Pet\FindByStatusApi;
+use Example\Live\Api\{CurrenciesApi, StatusApi};
+use Example\Live\Collections\Pet\FindByStatus\Get\Query\Status as FindPetsByStatusQueryStatus;
 use Example\Live\DTOs\{Activity, Pet};
-use Example\Live\Enums\Pet\FindByStatus\Get\QueryStatus;
+use Example\Live\Enums\PetStatus;
 use Example\Live\LiveSDK;
-use Example\Live\Path\IdPath;
-use Example\Live\Query\FindPetsByStatusQuery;
+use Example\Live\Path\Api\V1\Activities\ById as IdPath;
+use Example\Live\Query\Pet\FindByStatus\Get as FindPetsByStatusQuery;
 use SDKClient\Authentication\{Bearer, Security};
 use SDKRuntime\{ApiException, Connector};
 use SDKRuntime\Request\Headers;
@@ -34,8 +36,8 @@ switch ($api) {
     case 'petstore2':
     case 'petstore3':
         $query = new FindPetsByStatusQuery();
-        $query->status = $api === 'petstore2' ? new FindPetsByStatusQueryStatus([QueryStatus::Available]) : QueryStatus::Available;
-        $pets = PetFindByStatusApi::get($query);
+        $query->status = $api === 'petstore2' ? new FindPetsByStatusQueryStatus([PetStatus::Available]) : PetStatus::Available;
+        $pets = FindByStatusApi::get($query);
         if (!$pets instanceof TypedCollection || !count($pets) || !$pets[0] instanceof Pet) {
             throw new RuntimeException('Expected a typed collection of available pets.');
         }
@@ -49,8 +51,8 @@ switch ($api) {
         break;
 
     case 'fakerestapi':
-        $activity = ApiV1ActivitiesApi::getById(new IdPath(['id' => 1]));
-        $all = ApiV1ActivitiesApi::get();
+        $activity = ActivitiesApi::getById(new IdPath(['id' => 1]));
+        $all = ActivitiesApi::get();
         if (!$activity instanceof Activity || $activity->id !== 1 || !$all instanceof TypedCollection
             || !count($all) || !$all[0] instanceof Activity) {
             throw new RuntimeException('Expected an activity and a typed collection.');

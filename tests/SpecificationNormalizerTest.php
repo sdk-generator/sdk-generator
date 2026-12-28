@@ -38,6 +38,47 @@ final class SpecificationNormalizerTest extends TestCase
         self::assertSame('getUser', $swagger2->operations[1]->operationId);
     }
 
+    public function testReferenceKeepsTheTargetWhenTheTypeSetIsRedundant(): void
+    {
+        $raw = json_decode($this->fixture('accounts-openapi31.json'), true, flags: JSON_THROW_ON_ERROR);
+        $schemas = &$raw['components']['schemas'];
+        $schemas['Locale'] = ['type' => ['string', 'null'], 'pattern' => '^[a-z]{2}$'];
+        $fields = &$schemas['User']['properties'];
+        $fields['locale'] = ['$ref' => '#/components/schemas/Locale'];
+        $expected = $this->normalizer->fromDocument($raw);
+
+        $fields['locale']['type'] = ['null', 'string'];
+        $fields['profile']['type'] = ['object', 'null'];
+        self::assertEquals($expected, $this->normalizer->fromDocument($raw));
+
+        $fields['locale'] = ['allOf' => [['$ref' => '#/components/schemas/Locale']], 'type' => ['null', 'string']];
+        self::assertEquals($expected, $this->normalizer->fromDocument($raw));
+    }
+
+    public function testStrictCompositionPreservesNarrowerTypeAndReferencedPattern(): void
+    {
+        $raw = json_decode($this->fixture('accounts-openapi31.json'), true, flags: JSON_THROW_ON_ERROR);
+        $raw['components']['schemas']['Token'] = ['type' => ['string', 'null'], 'pattern' => '^tr_'];
+        $raw['components']['schemas']['User']['properties']['token'] = [
+            'allOf' => [['$ref' => '#/components/schemas/Token']],
+            'type' => 'string',
+        ];
+        $contract = $this->normalizer->fromDocument($raw, strict: true);
+        $fields = array_column($contract->models[3]->schema->properties, 'schema', 'wireName');
+        $rule = json_decode($fields['token']->validation['jsonSchema'], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('string', $rule['type']);
+        self::assertSame('^tr_', $rule['allOf'][0]['pattern']);
+    }
+
+    public function testReferenceCannotSilentlyDropATypeRestriction(): void
+    {
+        $raw = json_decode($this->fixture('accounts-openapi31.json'), true, flags: JSON_THROW_ON_ERROR);
+        $raw['components']['schemas']['User']['properties']['profile']['type'] = ['string', 'null'];
+
+        $this->expectExceptionMessage('Reference siblings are not supported at models.User.properties.profile');
+        $this->normalizer->fromDocument($raw);
+    }
+
     public function testYamlAndJsonProduceTheSameTypedContract(): void
     {
         foreach ([

@@ -44,6 +44,63 @@ final class SchemaReferences {
         return $tokens[count($prefix)];
     }
 
+    /**
+     * A bundled component can have a digest instead of a source namespace.
+     * Follow references from operations first, then webhooks, visiting each component once.
+     * @param list<string> $methods
+     * @return array<string,array{path:string,method:string,parent:string}>
+     */
+    public static function origins(array $document, array $definitions, array $methods): array
+    {
+        $origins = [];
+        foreach (['paths', 'webhooks'] as $section) {
+            $paths = $document[$section] ?? [];
+            if (!is_array($paths)) {
+                continue;
+            }
+            ksort($paths);
+            foreach ($paths as $path => $operations) {
+                if (!is_array($operations)) {
+                    continue;
+                }
+                $route = $section === 'paths' ? (string) $path : '/webhooks/' . $path;
+                foreach ($methods as $method) {
+                    if (!is_array($operations[$method] ?? null)) {
+                        continue;
+                    }
+                    $pending = [['', $operations[$method]], ['', $operations['parameters'] ?? []]];
+                    while ($pending) {
+                        [$parent, $node] = array_pop($pending);
+                        foreach (self::references($node) as $name) {
+                            if (!isset($origins[$name]) && isset($definitions[$name])) {
+                                $origins[$name] = ['path' => $route, 'method' => $method, 'parent' => $parent];
+                                $pending[] = [$name, $definitions[$name]];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return $origins;
+    }
+
+    /** @return iterable<string> */
+    private static function references(array $node): iterable
+    {
+        foreach ($node as $key => $value) {
+            if ($key === '$ref' || ($key === 'discriminator' && is_array($value['mapping'] ?? null))) {
+                foreach ($key === '$ref' ? [$value] : $value['mapping'] as $reference) {
+                    if (is_string($reference) && preg_match('~^#/(?:components/schemas|definitions)/~', $reference)) {
+                        $parts = JsonPointer::tokens($reference);
+                        yield (string) end($parts);
+                    }
+                }
+            } elseif (is_array($value) && !in_array($key, ['example', 'examples', 'default'], true)) {
+                yield from self::references($value);
+            }
+        }
+    }
+
     public static function raw(array $schema, array $document): array {
         $seen = [];
         while (isset($schema['$ref'])) {

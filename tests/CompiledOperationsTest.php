@@ -40,9 +40,9 @@ final class CompiledOperationsTest extends TestCase
             }
             PHP);
         self::assertStringContainsString('use \Example\Kinds\Kind;', $source);
-        self::assertStringContainsString('use \SDKRuntime\Attributes\{Required as Required2, Wire};', $source);
+        self::assertStringContainsString('use \SDKRuntime\Attributes\{Required as AttributesRequired, Wire};', $source);
         self::assertStringContainsString('public Required $field;', $source);
-        self::assertStringContainsString("#[Required2, Wire('\stdClass')]", $source);
+        self::assertStringContainsString("#[AttributesRequired, Wire('\stdClass')]", $source);
         self::assertStringContainsString('public stdClass $metadata;', $source);
     }
 
@@ -110,7 +110,8 @@ final class CompiledOperationsTest extends TestCase
                 $dto->payload();
                 self::fail("Invalid $key accepted");
             } catch (ValidationException $e) {
-                self::assertSame('@schema', $e->field);
+                self::assertSame($key, $e->field);
+                self::assertSame($key === 'metadata' ? 'minProperties' : 'maxProperties', $e->rule);
             }
         }
     }
@@ -120,14 +121,14 @@ final class CompiledOperationsTest extends TestCase
         $http = new FixtureClient(new Response(204), new Response(204), new Response(204));
         Inputs\InputsSDK::connect(new Connector('https://example.test', http_errors: true,
             headers: new Headers(['On-Behalf-Of' => 'alice']), transport: $http));
-        $query = new Inputs\Query\WriteThingQuery();
+        $query = new Inputs\Query\Things\ByQuery\Post();
         $query->tags = new Inputs\Collections\Strings(['one', 'two']);
-        $cookies = new Inputs\Cookies\SessionCookies(['session' => 'sid']);
+        $cookies = new Inputs\Cookies\Things\ByQuery\Post(['session' => 'sid']);
         Inputs\Api\ThingsApi::postByQuery('a/b', query: $query, cookies: $cookies);
         Inputs\Api\ThingsApi::postByQuery('a/b', body: null);
         $customer = new Inputs\DTOs\V1\Customers\Post();
         $customer->name = 'A & B';
-        Inputs\Api\V1CustomersApi::post($customer);
+        Inputs\Api\V1\CustomersApi::post($customer);
 
         [$first, $second, $third] = $http->requests;
         self::assertSame('https://example.test/things/a%2Fb?tags=one&tags=two', (string) $first->getUri());
@@ -160,7 +161,7 @@ final class CompiledOperationsTest extends TestCase
             $mime = $status === 201 ? 'application/octet-stream' : 'application/json';
             $http = new FixtureClient(new Response($status, ['Content-Type' => $mime], $payload));
             $connection = new Connector('https://example.test', http_errors: true, transport: $http);
-            $query = new Status\Query\BodyStatusQuery();
+            $query = new Status\Query\Responses\Get();
             $query->status = $status;
             try {
                 $value = Status\Api\ResponsesApi::get($query, connector: $connection);

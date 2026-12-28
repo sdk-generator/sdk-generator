@@ -16,6 +16,24 @@ $payload = $user->payload();
 
 `TypedCollection` emits a JSON list even with gaps in its indices. `TypedMap` preserves keys and emits a JSON object, including for an empty map. Both inherit the native item type from the generated collection's protected `$type` property. PHP checks the value when you write it. The [Typed Array guide](https://github.com/sdk-generator/typed-array/tree/v2.0.0) describes the difference from a plain `TypedArray`.
 
+## Extra response fields
+
+**Unreleased.** All generated records with named fields extend `DTO`. With the matching runtime, you can read a new JSON field directly, including on an item inside a collection.
+
+```php
+use Example\Accounts\DTOs\User;
+
+$user = User::hydrate((object) ['id' => 7, 'name' => 'Ana', 'tier' => 'gold']);
+$tier = $user->tier; // 'gold'
+$user->name = 'Anna';
+$body = $user->payload(); // Includes tier.
+
+unset($user->tier);
+$update = $user->payload(); // Omits tier.
+```
+
+A record with named fields keeps unknown JSON keys as public properties even when the contract restricts additional values. Only declared fields receive their declared types and validation attributes. Send only fields the destination accepts. An object declared solely as a dictionary keeps its typed map.
+
 ## Objects without named fields
 
 For a JSON body declared as `{"type":"object","minProperties":1}`, pass the object itself. The generated method accepts `stdClass` and rejects an empty object before calling the transport.
@@ -23,12 +41,12 @@ For a JSON body declared as `{"type":"object","minProperties":1}`, pass the obje
 ```php
 namespace App;
 
-use \InfobipSDK\Api\Ccaas1ConversationsMetadataApi;
+use \InfobipSDK\Api\Ccaas\Resource1\Conversations\ByConversationId\MetadataApi;
 use \stdClass;
 
 $metadata = new stdClass();
 $metadata->channel = 'support';
-Ccaas1ConversationsMetadataApi::patchByConversationId('123', $metadata);
+MetadataApi::patchByConversationId('123', $metadata);
 ```
 
 The body is `{"channel":"support"}`. A key with a null value counts as a property. For an optional body, omitting it is different from sending `{}`.
@@ -37,7 +55,9 @@ For nested objects the parent DTO checks the limits on the outgoing data. A fiel
 
 ## Enum names
 
-A named enum keeps the name of its schema. For an anonymous enum, the parent supplies the namespace and its class name prefixes the field. For example, the `usage` field in `DTOs\V1\SetupIntents\Post` uses `Enums\V1\SetupIntents\PostUsage`. The same field in `DTOs\V1\Sources\Post` has a different type.
+A named enum keeps its schema name. An inline enum takes its name from a parent and a field. Two declarations can share one type when the field name, backing type and set of values match. This also applies to a scalar field and the elements of a list. A different field with the same values keeps a separate type. Explicit schema references retain their declared identities. A matching component named for the parent and field takes precedence over an anonymous choice. For example, Infobip uses `EmailType` for `Email::$type` and `UrlType` for `Url::$type` even though their values match.
+
+Stripe's `usage` fields accept different values, so each uses its own `PostUsage`.
 
 ```php
 use \StripeSDK\Enums\V1\SetupIntents\PostUsage as SetupUsage;
@@ -49,15 +69,50 @@ $source->usage = SourceUsage::Reusable;
 
 Removing the setup intent operation leaves the source import unchanged. The [regression tests](../tests/StableNamesTest.php) also cover lists and repeated references to a single enum.
 
-Inline parameter enums follow the route, HTTP verb and parameter group. For example, `GET /annotations` in eLife uses `Enums\Annotations\Get\QueryUseDate`. Even if two operations accept the same values today, their anonymous types can evolve independently. Reuse an explicit schema reference to share a type between owners.
+Stripe's `Source::$type` uses `Enums\Source\Type`. The separate `source_type` field in payouts and transfers keeps `Enums\SourceType`. Either request can be removed without changing the other import.
 
-When upgrading, check each property's declared type before updating its import. The same short name can occur in several namespaces. The PHP type changes leave the values sent to the API intact.
+```php
+use \StripeSDK\Enums\SourceType;
+
+$payout->source_type = SourceType::Card;
+$transfer->source_type = SourceType::Card;
+```
+
+A filter shared by several routes can use `Query` as its parent. For example, articles, blogs and reports in Spaceflight News all use `Enums\QueryOrdering`. The compiler keeps incompatible filters separate. A named parameter can supply the parent of an inline choice, including the items of a list.
+
+[Parameter groups](COMPILER.md#how-names-are-assigned) belong to their URL. An inline list of a named DTO reuses its item schema. Two lists of `shop.Line` both use `Collections\Shop\LineArray`. A list with its own named schema retains that name. Other inline lists follow their owner and field. For example, `Collections\V4\Reports\Get\Query\Ordering` uses the shared `Enums\QueryOrdering` element type.
+
+The compiler considers declared schemas before operations. It visits route parents in a stable order, independent of the order of paths in the document. If the owner of a shared enum disappears, a fresh build can select another parent. Check imports against the types on the generated properties after regeneration. Use an explicit schema reference when the contract needs a name independent of any operation.
 
 ## Names and validation
 
-Ordinary component keys determine [DTO namespaces](COMPILER.md#dto-namespaces). When a key starts with 64 hexadecimal digits and a dot, the generator uses the schema title or, if absent, the part after the dot. The full key still resolves each `$ref`. For example, four qualified Infobip response schemas produce one `StatusCodeResponse` class.
+A named component keeps its [schema hierarchy](COMPILER.md#dto-namespaces). For a bundled key prefixed with 64 hexadecimal digits and a dot, the generator resolves the full reference and keeps the readable hierarchy after the prefix. For a flat key it uses the title when available.
+
+Equivalent bundled records share a class at the root of `DTOs`. In Infobip, `MessageResultAsTo`, `MessageResultAsCc` and `MessageResultAsBcc` all declare `public Status $status;`. A different record with the same title follows its own request path. If independent shared groups need the same root name, their source distinguishes them.
 
 Matching titles alone are insufficient. Reuse requires matching declarations, including required fields and constraints. Direct enum references must agree on both the component name and declaration. Distinct union branches retain their own types.
+
+A field listed in `required` alongside `allOf` is mandatory on the combined record. For example, if `Result` declares an optional `status` of type `Status`, a child can require it without repeating its type.
+
+```yaml
+Delivery:
+  allOf:
+    - $ref: '#/components/schemas/Result'
+    - type: object
+      properties:
+        recipient: { type: string }
+  required: [status, recipient]
+```
+
+The generated `Delivery` DTO checks both fields on send. Other children of `Result` can still omit `status` unless their contracts require it.
+
+```php
+#[Required]
+public Status $status;
+
+#[Required]
+public string $recipient;
+```
 
 The generator imports external classes with `use`, groups names from the same namespace and aliases conflicting names. Wire keys and other literals keep their original spelling.
 

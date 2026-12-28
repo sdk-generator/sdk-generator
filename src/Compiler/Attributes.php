@@ -4,24 +4,14 @@ declare(strict_types=1);
 namespace SDKGenerator\Generator\Compiler;
 
 use SDKGenerator\Generator\Contract\PropertyDefinition;
-use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
 use SDKGenerator\Generator\Contract\SchemaKind as Kind;
 use SDKGenerator\Generator\Generation\PhpLiteral;
 
-/** Map native runtime rules first. Keep only residual JSON Schema checks on the final wire object. */
-final class Attributes
+final readonly class Attributes
 {
     private const string PREFIX = '\\SDKRuntime\\Attributes\\';
 
-    /** @var array<string, mixed> */
-    private array $remaining;
-    /** @var array<array-key, array<string,mixed>> */
-    private array $properties = [];
-
-    public function __construct(private readonly Types $types, Schema $schema)
-    {
-        $this->remaining = self::json($schema->validation);
-    }
+    public function __construct(private Types $types) {}
 
     public function field(PropertyDefinition $field, string $name): string
     {
@@ -43,71 +33,59 @@ final class Attributes
             if ($field->required) {
                 $attributes[] = 'Required';
             }
+            $beforeChecks = count($attributes);
             $validation = $schema->validation;
-            if ($schema->kind === Kind::Boolean && is_bool(Types::fixedValue($schema))) {
-                unset($validation['const'], $validation['jsonSchema']);
-            }
             if ($schema->pattern !== null) {
                 $attributes[] = 'Pattern(' . PhpLiteral::export($schema->pattern) . ')';
             }
             if (isset($validation['format'])) {
                 $attributes[] = 'Format(' . PhpLiteral::export($validation['format']) . ')';
-                unset($validation['format']);
             }
-            foreach ([
-                'Length' => ['minLength' => 'min', 'maxLength' => 'max'],
-                'Range' => ['minimum' => 'min', 'maximum' => 'max', 'multipleOf' => 'multipleOf'],
-                'Items' => ['minItems' => 'min', 'maxItems' => 'max'],
-            ] as $attribute => $args) {
-                $arguments = [];
-                foreach ($args as $key => $parameter) {
-                    if (isset($validation[$key])) {
-                        $arguments[] = $parameter . ': ' . PhpLiteral::export($validation[$key]);
-                        unset($validation[$key]);
-                    }
-                }
-                if ($arguments) {
-                    $attributes[] = $attribute . '(' . implode(', ', $arguments) . ')';
+            // Range ignores strings, so the numeric branch can keep its own bounds.
+            if (count($schema->branches) === 2 && in_array($schema->kind, [Kind::OneOf, Kind::AnyOf], true)) {
+                [$first, $second] = $schema->branches;
+                if ($first->kind === Kind::String && $second->kind === Kind::Number
+                    || $first->kind === Kind::Number && $second->kind === Kind::String) {
+                    $schema = $first->kind === Kind::Number ? $first : $second;
+                    $validation = $schema->validation;
                 }
             }
-            if ($this->types->nullable($value) && ($field->required || $schema->validation || $schema->pattern !== null)) {
+            if ($schema->kind === Kind::Integer) {
+                if (isset($validation['exclusiveMinimum'])) {
+                    /** @var int|float $min */
+                    $min = $validation['exclusiveMinimum'];
+                    $validation['minimum'] = max($validation['minimum'] ?? PHP_INT_MIN, (is_int($min) ? $min : floor($min)) + 1);
+                }
+                if (isset($validation['exclusiveMaximum'])) {
+                    /** @var int|float $max */
+                    $max = $validation['exclusiveMaximum'];
+                    $validation['maximum'] = min($validation['maximum'] ?? PHP_INT_MAX, (is_int($max) ? $max : ceil($max)) - 1);
+                }
+            }
+            if ($schema->kind === Kind::Object && !$schema->properties && $schema->additionalProperties === false) {
+                $validation['maxProperties'] = 0;
+            }
+            $bounds = match ($schema->kind) {
+                Kind::Array => ['minItems' => 'min', 'maxItems' => 'max'],
+                Kind::String => ['minLength' => 'min', 'maxLength' => 'max'],
+                Kind::Object => $schema->properties ? [] : ['minProperties' => 'min', 'maxProperties' => 'max'],
+                Kind::Integer, Kind::Number => ['minimum' => 'min', 'maximum' => 'max', 'multipleOf' => 'multipleOf'],
+                default => [],
+            };
+            $arguments = [];
+            foreach ($bounds as $key => $parameter) {
+                if (isset($validation[$key])) {
+                    $arguments[] = $parameter . ': ' . PhpLiteral::export($validation[$key]);
+                }
+            }
+            if ($arguments) {
+                $attribute = isset($bounds['minimum']) ? 'Range' : 'Length';
+                $attributes[] = $attribute . '(' . implode(', ', $arguments) . ')';
+            }
+            if (($field->required || count($attributes) > $beforeChecks) && $this->types->nullable($value)) {
                 $attributes[] = 'NullableField';
-            }
-            if ($schema->kind === Kind::Object) {
-                $validation = Types::objectRules($schema) ?? [];
-            }
-            if ($rules = self::json($validation)) {
-                if ($this->types->nullable($value)) {
-                    $rules = ['anyOf' => [['type' => 'null'], $rules]];
-                }
-                $this->properties[$field->wireName] = $rules;
             }
         }
         return $attributes ? '    #[' . self::PREFIX . implode(', ' . self::PREFIX, $attributes) . "]\n" : '';
-    }
-
-    /** @param array<string,mixed> $rules
-     * @return array<string,mixed>
-     */
-    private static function json(array $rules): array
-    {
-        unset($rules['schema']);
-        if (is_string($rules['jsonSchema'] ?? null)) {
-            $rules['allOf'] = [json_decode($rules['jsonSchema'], flags: JSON_THROW_ON_ERROR)];
-            unset($rules['jsonSchema']);
-        }
-        return $rules;
-    }
-
-    public function record(): string
-    {
-        if ($this->properties) {
-            $this->remaining['properties'] = (object) $this->properties;
-        }
-        if (!$this->remaining) {
-            return '';
-        }
-        $json = json_encode($this->remaining, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        return '#[' . self::PREFIX . 'Schema(' . PhpLiteral::export($json) . ")]\n";
     }
 }

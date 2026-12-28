@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SDKGenerator\Generator\Compiler;
 
+use SDKGenerator\Generator\Contract\ModelDefinition;
 use SDKGenerator\Generator\Generation\PhpNameTransliterator;
 use SDKGenerator\Generator\Generation\PhpOperationNameResolver;
 
@@ -11,10 +12,39 @@ final class Names
     /** Only replace opaque qualifiers. Ordinary component keys remain authoritative. */
     public static function componentTitle(string $name, ?string $title): ?string
     {
-        if (!preg_match('/^[a-f0-9]{64}\.(.+)$/iD', $name, $match)) {
+        if (!preg_match(ModelDefinition::QUALIFIED, $name, $match)) {
             return null;
         }
-        return trim($title ?? '') ?: $match[1];
+        return preg_match('~__|[./]~', $match[1]) ? $match[1] : (trim($title ?? '') ?: $match[1]);
+    }
+
+    public static function componentPath(ModelDefinition $model, string $path): string
+    {
+        $key = self::componentTitle($model->name, null) ?? $model->name;
+        if (str_contains($path, '\\') || $model->origin === null) {
+            return self::schema($key);
+        }
+        $route = self::route($model->origin['path']);
+        $route[] = ucfirst(strtolower($model->origin['method']));
+        $route[] = self::type($key);
+        return implode('\\', $route);
+    }
+
+    /** Distinct groups can share a title even on one route. Use their source, never their registration order. */
+    public static function distinguish(ModelDefinition $model, string $path, bool $shared): string
+    {
+        if ($shared) {
+            $key = self::componentTitle($model->name, null) ?? $model->name;
+            return (self::route($model->origin['path'] ?? '')[0] ?? '') . self::schema($key);
+        }
+        $parent = $model->origin['parent'] ?? '';
+        if ($parent === '') {
+            throw new \InvalidArgumentException("No distinct source path for $path.");
+        }
+        $parts = explode('\\', $path);
+        $class = array_pop($parts);
+        $parts[] = self::schema(self::componentTitle($parent, null) ?? $parent);
+        return implode('\\', $parts) . '\\' . $class;
     }
 
     /** Keep the component hierarchy. A trailing number identifies a variant, not a namespace. */
@@ -33,11 +63,42 @@ final class Names
         $path = [];
         foreach ($parts as $part) {
             if ($part !== '' && !in_array(strtolower($part), ['src', 'structures', 'schema', 'schemas'], true)) {
-                $path[] = self::type($part);
+                $path[] = self::segment($part);
             }
         }
         $path[] = self::type($class);
         return implode('\\', $path);
+    }
+
+    /**
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public static function route(string $path, array &$keys = [], ?string &$lastKey = null): array
+    {
+        $lastKey = null;
+        $keys = $route = [];
+        foreach (explode('/', trim($path, '/')) as $part) {
+            if ($part === '') {
+                continue;
+            }
+            $part = (string) preg_replace('/\.(?:php\d*|aspx?|jsp|cgi)$/iD', '', $part);
+            $route[] = self::segment($part, $lastKey);
+            if ($lastKey !== null) {
+                $keys[] = $lastKey;
+            }
+        }
+        return $route;
+    }
+
+    public static function segment(string $part, ?string &$key = null): string
+    {
+        if (preg_match('/^\{([^{}]+)\}$/D', $part, $match)) {
+            $key = self::type($match[1]);
+            return 'By' . $key;
+        }
+        $key = null;
+        return ctype_digit($part) ? 'Resource' . $part : self::type($part);
     }
 
     public static function type(string $raw): string
@@ -51,7 +112,7 @@ final class Names
             || preg_match('/^(?:iterable|con|prn|aux|nul|com\d|lpt\d)$/iD', $name)) {
             return $name . 'Model';
         }
-        return strlen($name) > 112 ? substr($name, 0, 96) . substr(hash('sha256', $name), 0, 16) : $name;
+        return $name;
     }
 
     public static function field(string $raw): string

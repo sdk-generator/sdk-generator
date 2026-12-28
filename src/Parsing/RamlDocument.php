@@ -57,10 +57,11 @@ final class RamlDocument
     private array $jsonTargets = [];
     /** @var array<string, string> pointer => component, for that JSON schema */
     private array $jsonLifted = [];
-    /** @var array<string, string> converted schema (JSON) => component, for every JSON schema of the document */
+    /** @var array<string, string> JSON include content => relative schema name */
+    private array $jsonSources = [];
     /** @var list<array{property: string, decl: array<mixed>}> type declarations with a `discriminator` */
     private array $discriminated = [];
-    /** @var array<string, string> Temporary component ID to preferred public name */
+    /** @var array<string, array{string,string,string}> Temporary component ID to title, owner and pointer */
     private array $lifted = [];
     /** @var array<string, string> a lifted component found equal to another one => that one */
     private array $renamed = [];
@@ -96,7 +97,7 @@ final class RamlDocument
         $this->root = $path !== null ? (string) realpath(dirname($path)) : '';
         $this->notes = $this->types = $this->traits = $this->resourceTypes = $this->securitySchemes = [];
         $this->componentNames = $this->components = $this->converting = $this->schemes = $this->paths = [];
-        $this->lifted = $this->renamed = $this->discriminated = [];
+        $this->lifted = $this->renamed = $this->discriminated = $this->jsonSources = [];
 
         $api = $this->load($source, $this->root);
         if (!is_array($api)) {
@@ -139,8 +140,10 @@ final class RamlDocument
         foreach (array_keys($this->types) as $name) {
             $this->reference($name);
         }
+        $includes = array_fill_keys($this->jsonSources, true);
+        $this->jsonSources = [];
         $this->discriminators();
-        $this->mergeLifted();
+        $this->mergeLifted($includes);
         if ($this->renamed !== []) {
             $document = $this->renameReferences($document);
             $this->components = $this->renameReferences($this->components);
@@ -223,6 +226,11 @@ final class RamlDocument
                 }
             }
             return $value;
+        }
+        if ($extension === 'json') {
+            $source = str_replace(DIRECTORY_SEPARATOR, '.', substr($path, strlen($this->root) + 1, -5));
+            $source = preg_replace('/^models?\./i', '', $source) ?? $source;
+            $this->jsonSources[$text] = min($this->jsonSources[$text] ?? $source, $source);
         }
         return $text;
     }
@@ -657,7 +665,7 @@ final class RamlDocument
             } elseif ($decl === null || (is_array($decl) && array_diff(array_keys($decl), self::DOCUMENTATION) === [])) {
                 $schema = new \stdClass(); // only an example: any value
             } else {
-                $schema = $this->schema($decl, $scope);
+                $schema = $this->schema($decl, $scope, $where);
             }
             $content[$media] = ['schema' => $schema];
         }
@@ -671,7 +679,7 @@ final class RamlDocument
      * an inline JSON schema or an XML schema.
      * @return array<string, mixed>|\stdClass
      */
-    private function schema(mixed $decl, string $scope): array|\stdClass
+    private function schema(mixed $decl, string $scope, string $where = ''): array|\stdClass
     {
         if ($decl === null) {
             return ['type' => 'string'];
@@ -682,7 +690,12 @@ final class RamlDocument
         if (is_string($decl)) {
             $text = trim($decl);
             if (str_starts_with($text, '{')) {
-                return $this->jsonSchema($text, '');
+                $owner = $this->jsonSources[$decl] ?? '';
+                if ($owner === '' && $where !== '') {
+                    [$verb, $path] = explode(' ', $where);
+                    $owner = trim(str_replace('/', '.', $path) . '.' . strtolower($verb), '.');
+                }
+                return $this->jsonSchema($text, $owner);
             }
             if (str_starts_with($text, '<')) {
                 return ['type' => 'string'];
@@ -712,7 +725,7 @@ final class RamlDocument
                 default => 'string',
             };
         }
-        $schema = is_string($base) && in_array(trim($base), self::SCALARS, true) ? self::scalar(trim($base)) : $this->schema($base, $scope);
+        $schema = is_string($base) && in_array(trim($base), self::SCALARS, true) ? self::scalar(trim($base)) : $this->schema($base, $scope, $where);
         $facets = $this->facets($decl, $scope);
         if ($facets === []) {
             return $schema;
@@ -1112,8 +1125,9 @@ final class RamlDocument
      * The same JSON schema, included by several files of the document (eLife's `Content` in every article model), is
      * lifted once per file. Components that are equal, references to each other included, are merged into one: the
      * classes are refined until two members of a class only differ by references to members of the same class.
+     * @param array<string,true> $includes
      */
-    private function mergeLifted(): void
+    private function mergeLifted(array $includes): void
     {
         $names = array_keys($this->lifted);
         if (!$names) {
@@ -1138,18 +1152,39 @@ final class RamlDocument
             $groups[$class[$id]][] = $id;
         }
         $used = array_change_key_case(array_diff_key($this->components, $this->lifted));
-        $preferred = [];
+        $preferred = $roles = [];
         foreach ($groups as $key => $ids) {
-            $choices = array_map(fn (string $id): string => $this->lifted[$id], $ids);
-            sort($choices, SORT_STRING);
+            $choices = array_map(fn (string $id): array => $this->lifted[$id], $ids);
+            sort($choices);
             $preferred[$key] = $choices[0];
+            if (count($choices) > 1) {
+                $roles[$key] = self::sharedRole($choices, $includes);
+            }
         }
-        $counts = array_count_values(array_map('strtolower', $preferred));
+        $counts = array_count_values(array_map('strtolower', array_column($preferred, 0)));
+        $scoped = [];
+        foreach ($preferred as $key => [$title, $owner]) {
+            $name = $title;
+            if ($counts[strtolower($title)] > 1 || isset($used[strtolower($title)])) {
+                $name = isset($roles[$key]) ? $roles[$key] . $title : "$owner.$title";
+            }
+            $scoped[$key] = $name;
+        }
+        $counts = array_count_values(array_map('strtolower', $scoped));
         foreach ($groups as $key => $ids) {
-            $name = $preferred[$key];
+            $name = $scoped[$key];
             $schema = $this->components[$ids[0]];
             if ($counts[strtolower($name)] > 1 || isset($used[strtolower($name)])) {
-                $name .= '_' . substr($key, 0, 10);
+                // Two nested records in the same schema can have the same title.
+                [$title, $owner, $pointer] = $preferred[$key];
+                $parents = self::propertyPath($pointer);
+                if (strcasecmp((string) end($parents), $title) === 0) {
+                    array_pop($parents);
+                    if (preg_match('~/(oneOf|anyOf|allOf)/\d+$~', $pointer, $branch)) {
+                        $parents[] = $branch[1];
+                    }
+                }
+                $name = implode('.', [$owner, ...$parents, $title]);
             }
             if (isset($used[strtolower($name)])) {
                 throw new \InvalidArgumentException("Conflicting RAML component name $name.");
@@ -1164,6 +1199,38 @@ final class RamlDocument
     }
 
     /**
+     * A shared include has no single owner. Only a common family or property can qualify its title.
+     * @param list<array{string,string,string}> $choices
+     * @param array<string,true> $includes
+     */
+    private static function sharedRole(array $choices, array $includes): ?string
+    {
+        $owners = $families = $parents = [];
+        foreach ($choices as [, $owner, $pointer]) {
+            if (!isset($includes[$owner])) {
+                return null;
+            }
+            $owners[$owner] = true;
+            $families[explode('.', $owner)[0]] = true;
+            $parents[self::propertyPath($pointer)[0] ?? ''] = true;
+        }
+        if (count($owners) === 1) {
+            return null;
+        }
+        if (count($families) === 1) {
+            return ucfirst((string) array_key_first($families));
+        }
+        return count($parents) === 1 ? ucfirst((string) array_key_first($parents)) : '';
+    }
+
+    /** @return list<string> */
+    private static function propertyPath(string $pointer): array
+    {
+        preg_match_all('~/(?:properties|definitions|\$defs)/([^/]+)~', $pointer, $matches);
+        return $matches[1];
+    }
+
+    /**
      * @param array<string, string> $class
      */
     private function classified(mixed $node, array $class): mixed
@@ -1173,6 +1240,11 @@ final class RamlDocument
         }
         foreach ($node as $key => $child) {
             if ($key === '$ref' && is_string($child) && isset($class[$name = substr($child, strlen('#/components/schemas/'))])) {
+                // A reference to a plain scalar can be equivalent to an inline declaration.
+                // Keep named enums and references with siblings distinct.
+                if (count($node) === 1 && ($scalar = $this->scalarOf($node)) !== null && !isset($scalar['enum'])) {
+                    return $scalar;
+                }
                 $node[$key] = '@' . $class[$name];
             } elseif (is_array($child)) {
                 $node[$key] = $this->classified($child, $class);
@@ -1339,7 +1411,7 @@ final class RamlDocument
             $name = ($this->jsonOwner !== '' ? $this->jsonOwner : 'Schema') . $name;
         }
         $component = '@json:' . count($this->lifted);
-        $this->lifted[$component] = $name;
+        $this->lifted[$component] = [$name, $this->jsonOwner, $pointer];
         $this->jsonLifted[$pointer] = $component;
         $this->components[$component] = new \stdClass();
         $definition = $target;

@@ -18,6 +18,7 @@ use SDKGenerator\Generator\Contract\ParameterSerialization;
 use SDKGenerator\Generator\Contract\ResponseDefinition;
 use SDKGenerator\Generator\Contract\SchemaDefinition as Schema;
 use SDKGenerator\Generator\Contract\SchemaKind as Kind;
+use SDKGenerator\Generator\Parsing\SpecificationNormalizer;
 use SDKRuntime\Models\ValidationException;
 use TypedArray\{TypedCollection, TypedMap};
 
@@ -48,10 +49,10 @@ final class GeneratedModelsTest extends TestCase
             title: 'StatusCodeResponse',
         );
         $types = new Types(self::contract([
-            $a . 'Other' => new Schema(Kind::String, enumValues: ['OPEN', 'CLOSED'], title: 'Status'),
+            $a . 'Payments.Other' => new Schema(Kind::String, enumValues: ['OPEN', 'CLOSED'], title: 'Status'),
             $a . 'Result' => $record($a),
             $a . 'Code' => $status,
-            $b . 'Other' => new Schema(Kind::String, enumValues: ['OK', 'ERROR'], title: 'Status'),
+            $b . 'Orders.Other' => new Schema(Kind::String, enumValues: ['OK', 'ERROR'], title: 'Status'),
             $b . 'Result' => $record($b),
             $b . 'Code' => clone $status,
             $b . 'Required' => $record($b, true),
@@ -69,7 +70,7 @@ final class GeneratedModelsTest extends TestCase
         self::assertCount(7, $files);
         self::assertNotSame(
             $types->type(self::ref($a . 'Code'), 'Unused'),
-            $types->type(self::ref($b . 'Other'), 'Unused'),
+            $types->type(self::ref($b . 'Orders.Other'), 'Unused'),
         );
         FixtureClient::loadFiles('Qualified', $files);
         $dto = \Qualified\DTOs\StatusCodeResponse::hydrate((object) ['status' => 'OK']);
@@ -84,8 +85,8 @@ final class GeneratedModelsTest extends TestCase
             properties: [new PropertyDefinition('mode', self::ref($reference), true)],
             title: 'Settings',
         );
-        $a = str_repeat('a', 64) . '.Settings';
-        $b = str_repeat('b', 64) . '.Settings';
+        $a = str_repeat('a', 64) . '.Redirect.Settings';
+        $b = str_repeat('b', 64) . '.Tax.Settings';
         $types = new Types(self::contract([
             'RedirectMode' => $mode,
             'TaxMode' => clone $mode,
@@ -96,14 +97,14 @@ final class GeneratedModelsTest extends TestCase
         self::assertNotSame($types->type(self::ref($a), 'Unused'), $types->type(self::ref($b), 'Unused'));
         FixtureClient::loadFiles('Modes', iterator_to_array($types->files()));
         $data = (object) ['mode' => 'always'];
-        self::assertSame(\Modes\Enums\RedirectMode::Always, \Modes\DTOs\Settings::hydrate($data)->mode);
-        self::assertSame(\Modes\Enums\TaxMode::Always, \Modes\DTOs\Settings2::hydrate($data)->mode);
+        self::assertSame(\Modes\Enums\RedirectMode::Always, \Modes\DTOs\Redirect\Settings::hydrate($data)->mode);
+        self::assertSame(\Modes\Enums\TaxMode::Always, \Modes\DTOs\Tax\Settings::hydrate($data)->mode);
     }
 
     public function testIdenticalDiscriminatorTargetsKeepTheirOwnClasses(): void
     {
-        $a = str_repeat('a', 64) . '.Event';
-        $b = str_repeat('b', 64) . '.Event';
+        $a = str_repeat('a', 64) . '.Added.Event';
+        $b = str_repeat('b', 64) . '.Removed.Event';
         $event = new Schema(Kind::Object, properties: [new PropertyDefinition('kind', new Schema(Kind::String), true)]);
         $choice = new Schema(Kind::OneOf, branches: [self::ref($a), self::ref($b)],
             discriminator: new DiscriminatorDefinition('kind', ['added' => $a, 'removed' => $b]));
@@ -144,10 +145,110 @@ final class GeneratedModelsTest extends TestCase
         self::assertCount(7, \Graph\Enums\Status::cases());
         self::assertInstanceOf(TypedCollection::class, $record->children);
         self::assertInstanceOf(TypedMap::class, $record->byId);
+        self::assertSame(42, $record->extra);
         self::assertSame(3, $record->displayName);
         self::assertSame('Hi', $record->displayName2);
         self::assertSame('-', $record->byId['k']->status->value);
         self::assertEquals(json_decode($json), $record->payload());
+    }
+
+    public function testListsWithTheSameNamedItemUseOneCollectionInTheSchemaNamespace(): void
+    {
+        $items = static fn (): Schema => new Schema(Kind::Array, items: self::ref('shop.Line'));
+        $contract = self::contract([
+            'Order' => new Schema(Kind::Object, properties: [
+                new PropertyDefinition('lines', $items(), false),
+                new PropertyDefinition('returns', $items(), false),
+            ]),
+            'shop.Line' => new Schema(Kind::Object, properties: [new PropertyDefinition('id', new Schema(Kind::Integer), true)]),
+            'InvoiceLines' => $items(),
+        ]);
+        $files = iterator_to_array((new Types($contract, 'Orders'))->files());
+        self::assertArrayHasKey('src/Collections/Shop/LineArray.php', $files);
+        self::assertArrayHasKey('src/Collections/InvoiceLines.php', $files);
+        self::assertCount(2, preg_grep('~^src/Collections/~', array_keys($files)));
+        self::assertSame(2, substr_count($files['src/DTOs/Order.php'], 'public LineArray $'));
+        FixtureClient::loadFiles('Orders', $files);
+        $data = (object) ['lines' => [(object) ['id' => 1]], 'returns' => []];
+        $order = \Orders\DTOs\Order::hydrate($data);
+        self::assertInstanceOf(\Orders\DTOs\Shop\Line::class, $order->lines[0]);
+        self::assertEquals($data, $order->payload());
+    }
+
+    public function testRecordsKeepUnknownFieldsDirectly(): void
+    {
+        $fields = [new PropertyDefinition('id', new Schema(Kind::String), true)];
+        $types = new Types(self::contract([
+            'Item' => new Schema(Kind::Object, properties: $fields),
+            'Closed' => new Schema(Kind::Object, properties: $fields, additionalProperties: false),
+            'Mapped' => new Schema(Kind::Object, properties: $fields, additionalProperties: true),
+        ]), 'ExtraFields');
+        FixtureClient::loadFiles('ExtraFields', iterator_to_array($types->files()));
+
+        $input = (object) ['id' => '1', 'note' => 'response'];
+        foreach ([\ExtraFields\DTOs\Item::class, \ExtraFields\DTOs\Closed::class, \ExtraFields\DTOs\Mapped::class] as $class) {
+            $item = $class::hydrate($input);
+            self::assertSame('response', $item->note);
+            self::assertFalse(property_exists($item, 'additionalProperties'));
+            self::assertEquals($input, $item->payload());
+        }
+    }
+
+    public function testListsAndExclusiveIntegerBoundsUseNativeAttributes(): void
+    {
+        $schema = new Schema(Kind::Object, properties: [
+            new PropertyDefinition('tags', new Schema(Kind::Array, items: new Schema(Kind::String),
+                validation: ['maxItems' => 2, 'uniqueItems' => true]), false),
+            new PropertyDefinition('qty', new Schema(Kind::Integer,
+                validation: ['exclusiveMinimum' => 0, 'exclusiveMaximum' => 4, 'maximum' => 2]), true),
+        ]);
+        $files = iterator_to_array((new Types(self::contract(['Order' => $schema]), 'Limits'))->files());
+        $source = $files['src/DTOs/Order.php'];
+        self::assertStringContainsString('Length(max: 2)', $source);
+        self::assertStringContainsString('Range(min: 1, max: 2)', $source);
+        self::assertStringNotContainsString('Schema(', $source);
+        FixtureClient::loadFiles('Limits', $files);
+        $data = (object) ['tags' => ['a', 'b'], 'qty' => 1];
+        self::assertEquals($data, \Limits\DTOs\Order::hydrate($data)->payload());
+        foreach (['qty' => 0, 'tags' => ['a', 'b', 'c']] as $field => $invalid) {
+            $item = \Limits\DTOs\Order::hydrate((object) ([$field => $invalid] + (array) $data));
+            try {
+                $item->payload();
+                self::fail("Invalid $field accepted");
+            } catch (ValidationException $e) {
+                self::assertSame($field, $e->field);
+            }
+        }
+    }
+
+    public function testComposedPatternsAndNumericAlternativesKeepTheirFieldChecks(): void
+    {
+        $document = json_decode((string) file_get_contents(__DIR__ . '/fixtures/accounts-openapi31.json'), true, flags: JSON_THROW_ON_ERROR);
+        $schemas = &$document['components']['schemas'];
+        $schemas['MediaType'] = ['type' => 'string', 'pattern' => '^[a-z]+/[a-z0-9]+$'];
+        $coordinate = [['type' => 'number', 'minimum' => -90, 'maximum' => 90], ['type' => 'string']];
+        $schemas['Clip'] = ['type' => 'object', 'required' => ['mime'], 'properties' => [
+            'mime' => ['allOf' => [['$ref' => '#/components/schemas/MediaType'], ['pattern' => '^video/']]],
+            'latitude' => ['type' => 'object', 'oneOf' => $coordinate],
+            'value' => ['anyOf' => array_reverse($coordinate)],
+        ]];
+        $contract = (new SpecificationNormalizer(repair: true))->fromDocument($document);
+        $files = iterator_to_array((new Types($contract, 'Composed'))->files());
+        $source = $files['src/DTOs/Clip.php'];
+        self::assertStringContainsString('public string $mime;', $source);
+        self::assertStringContainsString('public float|string $latitude;', $source);
+        FixtureClient::loadFiles('Composed', $files);
+        $valid = ['mime' => 'video/mp4', 'latitude' => '{{latitude}}', 'value' => -90.0];
+        self::assertEquals((object) $valid, \Composed\DTOs\Clip::hydrate((object) $valid)->payload());
+        foreach ([['mime', 'audio/mp4'], ['mime', 'video/'], ['latitude', 90.1], ['value', -91]] as [$field, $bad]) {
+            $dto = \Composed\DTOs\Clip::hydrate((object) ([$field => $bad] + $valid));
+            try {
+                $dto->payload();
+                self::fail("Invalid $field accepted");
+            } catch (ValidationException $e) {
+                self::assertSame($field, $e->field);
+            }
+        }
     }
 
     public function testTaggedObjectsHydrateInPropertiesListsAndMaps(): void
@@ -284,43 +385,36 @@ final class GeneratedModelsTest extends TestCase
         ]);
         $types = new Types(self::contract(['Body' => $data]), 'Catalog');
         $types->form($data, 'CreateBody', ['items' => 'nested']);
-        $types->parameterGroup('query', 'GetProductsQuery', [
+        $types->parameterGroup('query', [
             new ParameterDefinition('ids', 'query', $list, true, new ParameterSerialization('form', false)),
             new ParameterDefinition('fields', 'query', $list, true, new ParameterSerialization('deepObject', true)),
-        ]);
+        ], 'Products\Get');
         FixtureClient::loadFiles('Catalog', iterator_to_array($types->files()));
-        $query = new \Catalog\Query\GetProductsQuery();
+        $query = new \Catalog\Query\Products\Get();
         $query->ids = new \Catalog\Collections\Strings(['a,b', 'x y']);
         $query->fields = new \Catalog\Collections\StringMap(['name', 'type']);
         self::assertSame('ids=a%2Cb,x%20y&fields%5B0%5D=name&fields%5B1%5D=type', (string) $query);
         $body = new \Catalog\DTOs\CreateBody();
         $item = new \Catalog\DTOs\CreateBody\Items\Item();
         $item->codes = new \Catalog\Collections\StringMap(['a', 'b']);
-        $body->items = new \Catalog\Collections\CreateBodyItems([$item]);
+        $body->items = new \Catalog\Collections\CreateBody\Items([$item]);
         self::assertSame('items[0][codes][0]=a&items[0][codes][1]=b', urldecode(FormSerializer::serialize($body->payload())));
         $data = (object) ['items' => [(object) ['codes' => ['a', 'b']]]];
         self::assertEquals($data, \Catalog\DTOs\Body::hydrate($data)->payload());
     }
 
-    public function testParameterGroupsWithMatchingConstraintsReuseTheirType(): void
+    public function testHeaderGroupsOnlyApplyTheConstraintsOfTheirOwnRoute(): void
     {
         $make = static fn (string $id, int $min) => new OperationDefinition($id, 'GET', "/$id", [
             new ParameterDefinition('X-Code', 'header', new Schema(Kind::String, validation: ['minLength' => $min]), true),
         ], null, [new ResponseDefinition('200', null, null)]);
         $contract = new ApiContract('Shop', [], [], [$make('list', 3), $make('read', 3), $make('query', 4)]);
-        $types = new Types($contract, 'Shop');
-        foreach ($contract->operations as $operation) {
-            $groups[] = $types->parameterGroup('header', ucfirst($operation->operationId) . 'Headers', $types->groups($operation)['header']);
-        }
-        self::assertSame($groups[0], $groups[1]);
-        self::assertNotSame($groups[0], $groups[2]);
-        FixtureClient::loadFiles('Shop', iterator_to_array($types->files()));
-        $class = $groups[0];
-        $headers = new $class(['X-Code' => 'abc']);
+        $files = (new \SDKGenerator\Generator\Compiler('Shop', 'example/shop'))->files($contract);
+        FixtureClient::loadFiles('Shop', iterator_to_array($files));
+        $headers = new \Shop\Headers\Read\Get(['X-Code' => 'abc']);
         self::assertSame(['X-Code' => 'abc'], $headers->toArray());
-        $headers->XCode = 'X';
         $this->expectException(ValidationException::class);
-        $headers->toArray();
+        (new \Shop\Headers\Query\Get(['X-Code' => 'abc']))->toArray();
     }
 
     public function testRecursiveObjectIntersectionTerminates(): void

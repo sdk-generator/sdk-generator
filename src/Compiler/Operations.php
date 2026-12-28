@@ -51,7 +51,10 @@ final class Operations
         }
 
         foreach ($resources as ['name' => $resource, 'methods' => $methods]) {
-            $source = "final class $resource extends \\{$this->namespace}\\$this->sdk\n{\n";
+            $segments = explode('\\', $resource);
+            $class = array_pop($segments);
+            $namespace = implode('\\', [$this->namespace, 'Api', ...$segments]);
+            $source = "final class $class extends \\{$this->namespace}\\$this->sdk\n{\n";
             foreach ($methods as [$name, $operation, $route]) {
                 try {
                     $source .= $this->method($operation, $name, $route) . "\n";
@@ -59,7 +62,7 @@ final class Operations
                     throw new \InvalidArgumentException("$operation->method $operation->path: " . $e->getMessage(), previous: $e);
                 }
             }
-            yield "src/Api/$resource.php" => PhpFile::render("{$this->namespace}\\Api", $resource, rtrim($source) . "\n}");
+            yield 'src/Api/' . str_replace('\\', '/', $resource) . '.php' => PhpFile::render($namespace, $class, rtrim($source) . "\n}");
         }
         yield from $this->inputs->files();
     }
@@ -67,17 +70,13 @@ final class Operations
     /** @return array{string,string,string} */
     private static function route(OperationDefinition $operation): array
     {
-        $resource = $keys = $route = [];
-        foreach (explode('/', trim($operation->path, '/')) as $part) {
-            if (preg_match('/^\{([^{}]+)\}$/D', $part, $match)) {
-                $keys[] = $key = Names::type($match[1]);
-                $route[] = 'By' . $key;
-            } elseif ($part !== '') {
-                $resource[] = $literal = (string) preg_replace('/\.(?:php\d*|aspx?|jsp|cgi)$/iD', '', $part);
-                $route[] = ctype_digit($literal) ? 'Resource' . $literal : Names::type($literal);
-            }
+        $keys = [];
+        $route = Names::route($operation->path, $keys, $key);
+        $resource = $route;
+        if ($key !== null) {
+            array_pop($resource);
         }
-        $class = Names::type($resource ? implode(' ', $resource) : 'Root') . 'Api';
+        $class = ($resource ? implode('\\', $resource) : 'Root') . 'Api';
         $verb = strtolower($operation->method);
         $method = $verb . ($keys ? 'By' . implode('And', $keys) : '');
         $route[] = ucfirst($verb);

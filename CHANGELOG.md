@@ -2,10 +2,21 @@
 
 ## Unreleased
 
+- Keep [shared RAML types](docs/COMPILER.md#how-names-are-assigned) stable when removing the first include in eLife. Equivalent scalar references and inline declarations now share a record while incompatible variants keep separate classes.
+- Use [schema and request paths](docs/COMPILER.md#dto-namespaces) for conflicting types. Keep merged declarations at the root and reuse matching inline representations across media types.
+- Preserve [required fields across `allOf` branches](docs/COLLECTIONS.md#names-and-validation), including typed fields inherited from a parent that lists its own subtypes.
+- Generate resources, parameters, response headers and inline collections under their [route namespaces](docs/COMPILER.md#how-names-are-assigned). Methods with identical path identifiers share the type on that URL. URI expansion checks for missing placeholders.
+- Use the existing length attribute for text, collections and plain object bounds. Read extra JSON keys directly on the DTO. See [validation limits](docs/SUPPORTED_SCOPE.md) for assertions that require an integration check.
+- Reuse the collection for lists of the same named DTO. A named list retains its own schema name.
+
+- Generate a single `DTO` base for named records. With the matching runtime, [extra JSON fields](docs/COLLECTIONS.md#extra-response-fields) survive hydration and enter the next request. Explicit maps retain their declared value types.
+
+- Support [OpenAPI 3.1 reference type sets, annotated object references and security roles](docs/SUPPORTED_SCOPE.md#openapi-31-references-and-security-roles). Keep request-only and response-only fields on nested DTOs. The auditor and compiler now distinguish roles from OAuth scopes.
+
 - Restore [DTO namespaces](docs/COMPILER.md#dto-namespaces) under `DTOs`. Named records follow the schema hierarchy and inline records follow the route and HTTP verb. Update imports when regenerating SDKs built with 5.0.0.
-- Derive [inline enum names](docs/COLLECTIONS.md#enum-names) from the parent and field, including list items. Regenerate SDKs and review enum imports and operation-specific parameter classes. Named references still share a type.
+- Reuse [inline enums](docs/COLLECTIONS.md#enum-names) by field, backing type and values, including list items. Keep content type selectors with their operation. Stabilize shared query filters and RAML enum names. Separate nested fields such as `Source::$type` from `source_type` when they accept different values.
 - Generate readable PHP names for schema keys prefixed by 64 hex digits and a dot. Preserve the original references and reuse equivalent records without merging separate union targets. See [component names](docs/COLLECTIONS.md#names-and-validation).
-- Add a [read-only check of the 25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against the current compiler and each SDK's contract.
+- Add a [read-only check of the 25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against the current compiler and each SDK's contract. The [coverage inventory](docs/OPERATION_COVERAGE.md) also lists gaps in the selected inputs.
 - Use `stdClass` for objects without named fields and with simple property bounds. Check request bodies in the operation and nested fields in their parent DTO. Omit optional URL-encoded forms with no allowed fields.
 - Import external classes in generated PHP, including global names. The generator now requires `ext-tokenizer`.
 - Emit [wire constants](docs/COLLECTIONS.md#fixed-fields-and-unions) for eligible fixed DTO fields. Regenerated SDKs expose these values as class constants, which changes how callers read them.
