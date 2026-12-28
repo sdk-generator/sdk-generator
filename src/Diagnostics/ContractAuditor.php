@@ -18,6 +18,7 @@ final class ContractAuditor
     /** @var list<Diagnostic> */
     private array $diagnostics = [];
     private array $document = [];
+    private bool $openApi31 = false;
     private string $source = '<input>';
     /** @var list<string> */
     private array $referenceChain = [];
@@ -32,6 +33,7 @@ final class ContractAuditor
     {
         $this->diagnostics = [];
         $this->document = $document;
+        $this->openApi31 = preg_match('/^3\.[12]\./', (string) ($document['openapi'] ?? '')) === 1;
         $this->source = $source;
         $this->referenceChain = [];
         $this->pathItemOrigins = $pathItemOrigins;
@@ -456,7 +458,7 @@ final class ContractAuditor
             if ($problem !== null) {
                 $this->add('unsupported_security_scheme', $pointer, $problem);
             }
-        } elseif ($type === 'mutualTLS' && preg_match('/^3\.[12]\./', (string) ($this->document['openapi'] ?? '')) === 1) {
+        } elseif ($type === 'mutualTLS' && $this->openApi31) {
             return; // A client certificate: nothing to check in the scheme itself.
         } elseif ($type !== 'basic' || ($this->document['swagger'] ?? null) !== '2.0') {
             $this->add('unsupported_security_scheme', "$pointer/type", 'This security scheme is not executable.');
@@ -479,9 +481,10 @@ final class ContractAuditor
                 if (!array_key_exists($name, $schemes)) {
                     $this->add('unknown_security_scheme', $at, 'Security requirement names an undefined scheme.', $operation);
                 }
-                $usesScopes = in_array($this->securitySchemeType($schemes[$name] ?? null), ['oauth2', 'openIdConnect'], true);
-                if (is_array($scopes) && $scopes !== [] && !$usesScopes) {
-                    $this->add('unsupported_security_scopes', $at, 'Scopes are only valid for OAuth2 and OpenID Connect schemes.', $operation);
+                $type = $this->securitySchemeType($schemes[$name] ?? null);
+                $problem = OAuthSchemeRules::requirementProblem($type, $scopes, $this->openApi31);
+                if ($problem !== null) {
+                    $this->add('unsupported_security_scopes', $at, "$problem.", $operation);
                 }
             }
         }
@@ -783,12 +786,12 @@ final class ContractAuditor
                 && !($keyword === 'summary' && isset($schema['$ref']))
                 && !str_starts_with((string) $keyword, 'x-')) {
                 // OpenAPI 3.1 reads a keyword JSON Schema 2020-12 does not define as an annotation: reported, not an error.
-                if (preg_match('/^3\.[12]\./', (string) ($this->document['openapi'] ?? '')) === 1
+                if ($this->openApi31
                     && in_array($keyword, SpecificationNormalizer::CONTENT_VOCABULARY, true)) {
                     $this->add('content_not_executed', JsonPointer::append($pointer, $keyword), "Keyword '$keyword' describes how a string encodes data: the SDK sends and reads the string as it is.", $operation, 'warning');
                     continue;
                 }
-                if (preg_match('/^3\.[12]\./', (string) ($this->document['openapi'] ?? '')) === 1
+                if ($this->openApi31
                     && is_string($keyword) && !in_array($keyword, SpecificationNormalizer::UNSUPPORTED_VOCABULARY, true)) {
                     $this->add('uninterpreted_keyword', JsonPointer::append($pointer, $keyword), "Keyword '$keyword' is not defined by JSON Schema 2020-12: it is an annotation and is not interpreted.", $operation, 'warning');
                     continue;

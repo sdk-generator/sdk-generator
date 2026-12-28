@@ -77,7 +77,7 @@ final class DocumentInspector
             }
             $compiler = new Compiler('Inspection\\Probe', 'example/inspection-probe');
             foreach ($compiler->files($contract) as $path => $sourceCode) {
-                if (!$reserved || !str_starts_with($path, 'src/DTO/')) {
+                if (!$reserved || !str_starts_with($path, 'src/DTOs/')) {
                     continue;
                 }
                 $name = basename($path, '.php');

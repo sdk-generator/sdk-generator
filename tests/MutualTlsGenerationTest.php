@@ -29,12 +29,14 @@ final class MutualTlsGenerationTest extends TestCase
         }
     }
 
-    public function testARequirementOfAMutualTlsSchemeCannotListScopes(): void
+    public function testMutualTlsRequirementsCanNameRolesInOpenApi31(): void
     {
         $document = json_decode(self::spec(), true, 512, JSON_THROW_ON_ERROR);
         $document['paths']['/secure']['get']['security'] = [['mtls' => ['read']]];
-        $this->expectException(\InvalidArgumentException::class);
-        (new SpecificationNormalizer())->fromJson(json_encode($document, JSON_THROW_ON_ERROR));
+        $contract = (new SpecificationNormalizer())->fromDocument($document, strict: true);
+        $requirements = array_column($contract->operations, 'securityRequirements', 'operationId');
+        self::assertSame([['mtls' => ['read']]], $requirements['getSecure']);
+        self::assertSame([], $requirements['getPublic']);
     }
 
     public function testTheAuditorDoesNotFlagTheScheme(): void

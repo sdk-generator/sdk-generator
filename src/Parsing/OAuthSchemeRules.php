@@ -26,6 +26,23 @@ final class OAuthSchemeRules
         'accessCode' => ['authorizationUrl', 'tokenUrl'],
     ];
 
+    /** From OpenAPI 3.1 these names denote out-of-band roles, not OAuth scopes. */
+    public static function usesRoles(?string $type): bool
+    {
+        return in_array($type, ['http', 'apiKey', 'mutualTLS'], true);
+    }
+
+    public static function requirementProblem(?string $type, mixed $names, bool $openApi31): ?string
+    {
+        if (!is_array($names) || !array_is_list($names) || !array_all($names, static fn ($value) => is_string($value))) {
+            return 'Invalid security scopes or roles';
+        }
+        if (!$names || in_array($type, ['oauth2', 'openIdConnect'], true) || ($openApi31 && self::usesRoles($type))) {
+            return null;
+        }
+        return 'Scopes are only valid for OAuth2 and OpenID Connect schemes';
+    }
+
     /** @param array<mixed> $scheme The security scheme object, of type oauth2. */
     public static function oauth2Problem(array $scheme, bool $swagger): ?string
     {

@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.0.0] — 2026-12-28
+
+**Breaking changes on regeneration.** Generated packages require SDK Runtime 5. Update class imports and review which fields leave your application when you reuse a response. See the [migration guide](docs/MIGRATING.md).
+
+- Keep named [DTOs](docs/COMPILER.md#dto-namespaces) under their schema paths. Use the URL and HTTP verb for inline records, parameter groups and response headers. Share matching path parameters across methods and check unresolved placeholders during URI expansion.
+- Name [inline enums](docs/COLLECTIONS.md#enum-names) after their parent and field. Distinguish conflicting bundled names by declaring schema or resource. Keep equivalent shared types at the root and retain named list types. [Regression tests](tests/StableNamesTest.php) cover removing an operation and reordering references, including RAML includes.
+- Emit [wire constants](docs/COLLECTIONS.md#fixed-fields-and-unions) for eligible fixed fields. Infer discriminator mappings when every branch supplies a distinct constant. Keep [extra JSON fields](docs/COLLECTIONS.md#extra-response-fields) on editable DTOs and include them in outgoing payloads.
+- Preserve inherited types when `allOf` adds [required fields](docs/COLLECTIONS.md#names-and-validation). Use `Length` for text, collection sizes and supported object bounds. Accept [plain objects](docs/COLLECTIONS.md#objects-without-named-fields) as `stdClass` and omit optional URL-encoded forms with no allowed fields.
+- Support [OpenAPI 3.1 reference type sets, annotated object references and security roles](docs/SUPPORTED_SCOPE.md#openapi-31-references-and-security-roles). Preserve request-only and response-only fields on nested records.
+- Import external PHP classes with `use`. The generator requires `ext-tokenizer`.
+- Check [25 local SDKs](docs/CAPABILITIES.md#verify-the-local-sdks) against their selected inputs without modifying the checkouts. The [operation inventory](docs/OPERATION_COVERAGE.md) lists gaps between those inputs and the provider references.
+
 ## [5.0.0] — 2026-12-23
 
 - **Breaking change.** Generate one static resource API for PHP 8.4+, SDK Runtime 4, SDK Client 0.2 and Typed Array 2. [Migration guide](docs/MIGRATING.md)

@@ -1,6 +1,6 @@
 # HTTP Archives (HAR)
 
-Generate a PHP SDK from recorded HTTP traffic when an API has no published specification. Capture representative calls in the browser or a test session, review the export, and pass the HAR 1.2 file to SDK Generator 5.
+Generate a PHP SDK from recorded HTTP traffic when an API has no published specification. Capture representative calls in the browser or a test session, review the export, and pass the HAR 1.2 file to SDK Generator.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/library.har
@@ -9,7 +9,7 @@ php bin/generate-sdk.php --strict tests/fixtures/library.har build/books 'Exampl
 
 `HarArchive::toPostman()` reads `log.entries` and builds a collection in memory. The [Postman reader](POSTMAN.md) then infers the contract. Review the `har_inference` warnings in the [inspection report](CONTRACT_INSPECTION.md) for discarded requests and assumptions about the data. These warnings alone allow strict generation.
 
-The fixture above generates `Example\Books\Api\BooksApi::getByBookId(3)`. Connect the SDK to your own server with `SDKRuntime\Connector`, set `http_errors: true` and configure the `bearerAuth` scheme. The returned `DTO\BookEnvelope` exposes the book as `$envelope->data`.
+The fixture above generates `Example\Books\Api\BooksApi::getByBookId(3)`. Connect the SDK to your own server with `SDKRuntime\Connector`, set `http_errors: true` and configure the `bearerAuth` scheme. The returned `DTOs\BookEnvelope` exposes the book as `$envelope->data`.
 
 ## What is read
 

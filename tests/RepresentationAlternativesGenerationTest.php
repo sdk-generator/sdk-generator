@@ -58,7 +58,7 @@ final class RepresentationAlternativesGenerationTest extends TestCase
     {
         $method = new \ReflectionMethod(\Example\Alternatives\Api\UsersApi::class, 'getById');
         self::assertEqualsCanonicalizing(
-            [\Example\Alternatives\DTO\User::class, 'string', ResponseInterface::class],
+            [\Example\Alternatives\DTOs\User::class, 'string', ResponseInterface::class],
             explode('|', (string) $method->getReturnType()),
         );
     }
@@ -68,7 +68,7 @@ final class RepresentationAlternativesGenerationTest extends TestCase
         $document = self::document(['application/json' => ['schema' => ['$ref' => '#/components/schemas/User']]]);
         FixtureClient::load((new SpecificationNormalizer())->fromDocument($document), 'Example\\SingleFormat');
         $method = new \ReflectionMethod(\Example\SingleFormat\Api\UsersApi::class, 'getById');
-        self::assertSame(\Example\SingleFormat\DTO\User::class, (string) $method->getReturnType());
+        self::assertSame(\Example\SingleFormat\DTOs\User::class, (string) $method->getReturnType());
     }
 
     public function testXmlAndJsonCanDeliverTheSameDto(): void
@@ -82,7 +82,7 @@ final class RepresentationAlternativesGenerationTest extends TestCase
         );
         \Example\DualFormat\DualFormatSDK::connect(new Connector('https://api.example.test/v1', http_errors: true, transport: $http));
         $user = \Example\DualFormat\Api\UsersApi::getById(1);
-        self::assertInstanceOf(\Example\DualFormat\DTO\User::class, $user);
+        self::assertInstanceOf(\Example\DualFormat\DTOs\User::class, $user);
         self::assertSame('Ada', $user->name);
         self::assertEquals($user, \Example\DualFormat\Api\UsersApi::getById(1));
     }

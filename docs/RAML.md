@@ -1,6 +1,6 @@
 # RAML
 
-SDK Generator 5 reads RAML 1.0 and 0.8. Pass the root file to the generator. The reader accepts a RAML 1.0 **Extension** or **Overlay** and applies its nodes to the API it `extends`.
+SDK Generator reads RAML 1.0 and 0.8. Pass the root file to the generator. The reader accepts a RAML 1.0 **Extension** or **Overlay** and applies its nodes to the API it `extends`.
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/raml-library/api.raml
@@ -55,7 +55,7 @@ The first line identifies the dialect, for example `#%RAML 1.0`. `RamlDocument::
 | `properties` | A property is **required** unless its name ends in `?` or it says `required: false` (RAML 1.0). A `/regex/` property is any other key |
 | Facets (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `enum`, `default`, `minItems`, `maxItems`, `uniqueItems`, `minProperties`, `maxProperties`, `additionalProperties: false`) | The same keywords |
 | A JSON schema (inline string or `!include`d), as RAML 0.8 and many 1.0 documents write them | Kept as it is. Its `definitions` become components (a `reviewer` definition is `Reviewer`); draft 3's `required: true` on a property goes to its object's `required` list |
-| `$ref` to a place inside a JSON schema (`#/definitions/person`, `#/properties/content/items`, eLife's `#/allOf/1/properties/content/items`), also of another included schema | That schema as a component, named after its `title`, else its definition or property (`content` is `Content`); one schema reached from several files is one component |
+| `$ref` to a place inside a JSON schema (`#/definitions/person`, `#/properties/content/items`, eLife's `#/allOf/1/properties/content/items`), also of another included schema | That schema as a component, named after its `title`, else its definition or property (`content` is `Content`); one schema reached from several files is one [shared component](COMPILER.md#how-names-are-assigned). A plain scalar reference and its equivalent inline declaration compare equally. Named enums keep their identity |
 | draft-04 `dependencies` (`{"card": ["cvc"]}`), tuple `items` of one schema | `dependentRequired`; a list of that schema |
 | `discriminator: kind` on a type, `discriminatorValue: cat` on the types that inherit from it | An OpenAPI `discriminator` on the parent with a mapping to every descendant (its `discriminatorValue`, else its type name), so the SDK reads each object as its subtype. A subtype that redeclares a parent's property identically (commercetools) keeps inheriting |
 | Several versions of one vendor media type (`application/vnd.elife.collection+json; version=1` and `version=2`) | The reader selects the latest response version and reports the choice. The generated operation can send the selected version in `Accept` |
@@ -68,7 +68,7 @@ The first line identifies the dialect, for example `#%RAML 1.0`. `RamlDocument::
 
 ## Limits
 
-- An XSD does not supply PHP classes. Declare a RAML object for structured XML. SDK Runtime 4 uses the same DTO type for XML and JSON when they reference that object.
+- An XSD does not supply PHP classes. Declare a RAML object for structured XML. SDK Runtime 5 uses the same DTO type for XML and JSON when they reference that object.
 - A remote `!include` produces a warning. Save the file under the root document directory and use a local relative path.
 - Review multiple versions and incompatible declarations in the inspection report. Reused schemas retain their references. Two different shapes with the same proposed component name receive distinct names.
 

@@ -1,6 +1,6 @@
 # Insomnia v5 exports
 
-Pass an Insomnia v5 export as the specification. A design export supplies its OpenAPI document. An HTTP collection supplies requests and examples. SDK Generator 5 uses the same [contract inspection](CONTRACT_INSPECTION.md) and PHP compiler for both. [Insomnia export reference](https://developer.konghq.com/insomnia/import-export/#v4-and-v5-file-formats)
+Pass an Insomnia v5 export as the specification. A design export supplies its OpenAPI document. An HTTP collection supplies requests and examples. SDK Generator uses the same [contract inspection](CONTRACT_INSPECTION.md) and PHP compiler for both. [Insomnia export reference](https://developer.konghq.com/insomnia/import-export/#v4-and-v5-file-formats)
 
 ```sh
 php bin/generate-sdk.php --inspect tests/fixtures/insomnia-v5.yaml

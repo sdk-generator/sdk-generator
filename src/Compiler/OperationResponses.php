@@ -19,14 +19,14 @@ final class OperationResponses
     /** @param array<string,string> $args
      *  @param list<string> $signature
      */
-    public function compile(OperationDefinition $op, string $hint, array &$args, array &$signature, string &$doc): string
+    public function compile(OperationDefinition $op, string $hint, string $route, array &$args, array &$signature, string &$doc): string
     {
         $type = '';
         $stream = false;
         $returns = $entries = $accept = [];
         foreach ($op->responses as $response) {
             $status = $response->status;
-            $value = $this->entry($response, $hint . 'Response' . $status, $type, $stream, $accept);
+            $value = $this->entry($response, $hint . 'Response' . $status, $route . '\\Response' . $status, $type, $stream, $accept);
             $entries[] = (ctype_digit($status) ? (int) $status : PhpLiteral::export($status)) . " => $value";
             if ($status === 'default' || $status[0] < '4') {
                 foreach (explode('|', $type) as $part) {
@@ -59,7 +59,7 @@ final class OperationResponses
                     }
                 }
                 if ($params) {
-                    $class = $this->types->parameterGroup('header', $hint . 'Response' . $status . 'Headers', $params);
+                    $class = $this->types->parameterGroup('header', $params, $route . '\\Response' . $status);
                     $doc .= "     * @see $class::fromResponse() HTTP $status\n";
                 }
             }
@@ -72,7 +72,7 @@ final class OperationResponses
     }
 
     /** @param array<string,string> $accept */
-    private function entry(ResponseDefinition $response, string $hint, string &$type, bool &$stream, array &$accept): string
+    private function entry(ResponseDefinition $response, string $hint, string $path, string &$type, bool &$stream, array &$accept): string
     {
         $type = 'null';
         $stream = false;
@@ -89,11 +89,11 @@ final class OperationResponses
             }
         }
         if (!$media) {
-            return $response->schema ? $this->types->response($response->schema, $hint, $type) : 'null';
+            return $response->schema ? $this->types->response($response->schema, $hint, $type, $path) : 'null';
         }
 
         $choices = $names = [];
-        foreach ($media as $mime => $schema) {
+        foreach (Types::representations($media, $path) as $mime => [$schema, $targetPath]) {
             if ($response->status[0] === '2') {
                 $accept[$mime] = $mime;
             }
@@ -109,13 +109,13 @@ final class OperationResponses
             } elseif (StreamingSupport::encoding($mime) !== null
                 || ($serializer === CsvSerializer::class && $schema && $resolved->kind !== SchemaKind::String)) {
                 $result = '\Generator';
-                $target = $schema ? $this->types->response($schema, $hint) : "'mixed'";
+                $target = $schema ? $this->types->response($schema, $hint, path: $targetPath) : "'mixed'";
                 $stream = true;
             } elseif (!$schema || $this->types->nullable($schema)) {
                 $target = "'mixed'";
                 $result = 'mixed';
             } else {
-                $target = $this->types->response($schema, $hint, $result);
+                $target = $this->types->response($schema, $hint, $result, $targetPath);
                 if ($serializer === XmlSerializer::class && $result !== 'string') {
                     $this->dependencies['ext-simplexml'] = '*';
                 }

@@ -1,6 +1,6 @@
 # Local file references
 
-SDK Generator 5 reads OpenAPI and Swagger documents split into local JSON and YAML files when you enable `--resolve-local-references`. The [inspection report](CONTRACT_INSPECTION.md) identifies which files contributed to the generated SDK.
+SDK Generator reads OpenAPI and Swagger documents split into local JSON and YAML files when you enable `--resolve-local-references`. The [inspection report](CONTRACT_INSPECTION.md) identifies which files contributed to the generated SDK.
 
 ```sh
 php bin/generate-sdk.php --strict --resolve-local-references \

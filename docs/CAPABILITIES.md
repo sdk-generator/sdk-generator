@@ -13,7 +13,7 @@ The [Accounts walkthrough](COMPILER.md) generates and runs a working example. Se
 
 ## Contracts used for the 25-package comparison
 
-These are the sources used to generate the [measured candidates](COMPARISON.md). The operation count refers to the pinned contract in that run. Each linked SDK repository has its own release schedule.
+The [regeneration checks](COMPARISON.md#regeneration-with-generator-6) cover these 25 inputs. Operation counts refer to the selected contracts. The [coverage inventory](OPERATION_COVERAGE.md) lists additional routes found in provider references. Each linked SDK repository has its own release schedule.
 
 | SDK | Operations | Source |
 | --- | ---: | --- |
@@ -44,3 +44,23 @@ These are the sources used to generate the [measured candidates](COMPARISON.md).
 | [restb-sdk](https://github.com/sdk-generator/restb-sdk) | 4 | Reconstructed from its public SDK |
 
 [Redsys](https://github.com/sdk-generator/redsys-sdk) is a hand-written SDK. It is outside this generation comparison.
+
+## Verify the local SDKs
+
+Keep the generator and the 25 SDK checkouts in the same parent directory. Run this command from the generator checkout after installing its dependencies.
+
+```sh
+php -d memory_limit=2G ci/check-local-sdks.php /path/to/external-contracts
+```
+
+[The check](../ci/check-local-sdks.php) uses the current compiler, reads each package name and namespace from its own Composer manifest, and compares every file in `src/` and the generated dependency constraints. It ignores differences in line endings. It does not modify any checkout. Use the same input revisions to compare two generator versions.
+
+Most inputs live in the SDK's `contract/` directory. Prepare the following three inputs in the external directory using the instructions in the respective repositories. Keep the upstream files out of Git.
+
+- [commercetools](https://github.com/sdk-generator/commercetools-sdk/blob/master/contract/SOURCE.md) uses the patched RAML tree under `commercetools-sdk/api/`, starting at `api.raml`.
+- [Mollie](https://github.com/sdk-generator/mollie-sdk/blob/master/contract/SOURCE.md) uses the prepared collection at `mollie-sdk/mollie.json`.
+- [Rick and Morty](https://github.com/sdk-generator/rick-and-morty-sdk/blob/master/contract/SOURCE.md) uses `rick-and-morty-sdk/rick.postman_collection.json`.
+
+Compare changes against the last reviewed Git revision of each SDK. Keep handwritten files outside `src/`, including extra PSR-4 mappings, examples and tests. Run each SDK's PHPUnit suite with the matching runtime before publishing. Exercise the generated calls with a simulated transport, including authentication, request bodies and typed failures. A matching source tree alone cannot verify the HTTP exchange.
+
+When a contract contradicts its own examples, keep the smallest documented correction in the SDK that owns the input. For example, Infobip's working hours example uses weekday keys containing daily schedules. Its local contract declares the same week for requests and responses, and the SDK tests all three writes against the example.

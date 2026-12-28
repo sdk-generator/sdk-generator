@@ -22,9 +22,11 @@ final readonly class Record
         array $csv,
         true|array $indexed,
         string $write,
+        string $flat,
+        string $path,
     ): string {
         $base = match ($folder) {
-            'DTO' => '\SDKRuntime\Models\DTO',
+            'DTOs' => '\SDKRuntime\Models\DTO',
             'Path' => '\SDKRuntime\Request\UriParams',
             'Query' => '\SDKRuntime\Request\QueryParams',
             'Headers' => '\SDKRuntime\Request\Headers',
@@ -36,28 +38,31 @@ final readonly class Record
             $members[] = '    protected const array CSV = ' . PhpLiteral::export($csv, 1) . ';';
         }
         $names = Names::fields(array_column($schema->properties, 'wireName'));
-        $attributes = new Attributes($this->types, $schema);
+        $attributes = new Attributes($this->types);
+        $constants = [];
         foreach ($schema->properties as $field) {
             $name = $names[$field->wireName];
-            $hint = $this->types->resolve($field->schema)->enumValues ? ucfirst($name) : $class . ucfirst($name);
-            $type = $this->types->property($field->schema, $hint, $indexed === true || in_array($field->wireName, $indexed, true));
+            $literal = $this->types->fixedField($field, $asConstant);
+            if ($folder === 'DTOs' && $asConstant) {
+                $constant = strtoupper($name);
+                while (isset($constants[$constant]) || in_array($constant, ['CLASS', 'OMIT_NULL', 'SCALARS'], true)) {
+                    $constant = 'FIELD_' . $constant;
+                }
+                $constants[$constant] = true;
+                $wire = PhpLiteral::export($field->wireName);
+                $type = get_debug_type($literal);
+                $members[] = "    #[\SDKRuntime\Attributes\Wire($wire)]\n    public const $type $constant = " . PhpLiteral::export($literal) . ';';
+                continue;
+            }
+            $useIndex = $indexed === true || in_array($field->wireName, $indexed, true);
+            $type = $this->types->property($field->schema, ucfirst($name), $useIndex, $flat, $path, $field->wireName);
             $prefix = $attributes->field($field, $name);
             $members[] = Types::arrayDoc($type) . $prefix . "    public $type \$$name;";
         }
 
-        $extra = $schema->additionalProperties;
-        if ($folder === 'DTO' && ($extra === true || $extra instanceof Schema)) {
-            $name = 'additionalProperties';
-            while (in_array($name, $names, true)) {
-                $name .= '_';
-            }
-            $type = $this->types->extraMap($schema, $class . 'AdditionalProperties');
-            $members[] = "    #[\SDKRuntime\Attributes\AdditionalProperties]\n    public $type \$$name;";
-        }
         if ($write !== '') {
             $members[] = $write;
         }
-        $prefix = $folder === 'DTO' ? $attributes->record() : '';
-        return "{$prefix}final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
+        return "final class $class extends $base\n{\n" . implode("\n\n", $members) . "\n}";
     }
 }

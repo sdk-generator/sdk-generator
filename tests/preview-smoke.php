@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
-use Example\Catalog\DTO\{Book, Warehouse};
+use Example\Catalog\DTOs\{Book, Warehouse};
 use TypedArray\TypedCollection;
 
 [, $sdk, $name] = $argv;
@@ -11,7 +11,7 @@ require $sdk . '/vendor/autoload.php';
 if (InstalledVersions::isInstalled('sdk-generator/sdk-generator')) {
     throw new RuntimeException('The generated package must work independently of the generator.');
 }
-foreach (['sdk-runtime' => 4, 'typed-array' => 2, 'sdk-client' => 0] as $package => $major) {
+foreach (['sdk-runtime' => 5, 'typed-array' => 2, 'sdk-client' => 0] as $package => $major) {
     $version = InstalledVersions::getVersion("sdk-generator/$package");
     if (!str_starts_with((string) $version, "$major.")) {
         throw new RuntimeException("Unexpected $package version $version.");
@@ -20,8 +20,10 @@ foreach (['sdk-runtime' => 4, 'typed-array' => 2, 'sdk-client' => 0] as $package
 
 // Loading the classes catches missing parents and incompatible declarations even in uncalled operations.
 $operations = 0;
-foreach (glob($sdk . '/src/Api/*.php') as $path) {
-    $class = new ReflectionClass('Example\\' . $name . '\\Api\\' . basename($path, '.php'));
+$files = new RecursiveDirectoryIterator($sdk . '/src/Api', FilesystemIterator::SKIP_DOTS);
+foreach (new RecursiveIteratorIterator($files) as $path) {
+    $file = substr($path->getPathname(), strlen($sdk . '/src/'), -4);
+    $class = new ReflectionClass('Example\\' . $name . '\\' . str_replace('/', '\\', $file));
     foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
         if ($method->isStatic() && $method->getDeclaringClass()->name === $class->name) {
             ++$operations;

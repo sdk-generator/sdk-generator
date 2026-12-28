@@ -35,7 +35,7 @@ final class CompilerTest extends TestCase
         $empty = new ApiContract('Empty', [], [], []);
         $compiler = new Compiler('Example\Accounts', 'example/accounts');
         $files = iterator_to_array($compiler->files($contract));
-        self::assertArrayHasKey('src/DTO/User.php', $files);
+        self::assertArrayHasKey('src/DTOs/User.php', $files);
         self::assertStringContainsString('function getById(', $files['src/Api/UsersApi.php']);
         self::assertStringContainsString('Example\Accounts\AccountsSDK', $files['README.md']);
         $manifest = json_decode($files['composer.json'], true, flags: JSON_THROW_ON_ERROR);
@@ -43,7 +43,7 @@ final class CompilerTest extends TestCase
         self::assertSame([
             'php' => '^8.4',
             'sdk-generator/sdk-client' => '^0.2.0',
-            'sdk-generator/sdk-runtime' => '^4.0',
+            'sdk-generator/sdk-runtime' => '^5.0',
             'sdk-generator/typed-array' => '^2.0',
         ], $manifest['require']);
         self::assertCount(3, iterator_to_array($compiler->files($empty)));

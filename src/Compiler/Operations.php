@@ -36,7 +36,7 @@ final class Operations
         yield "src/$this->sdk.php" => $this->base();
         $resources = [];
         foreach ($this->contract->operations as $operation) {
-            [$resource, $method] = self::route($operation);
+            [$resource, $method, $route] = self::route($operation);
             $key = strtolower($resource);
             $resources[$key]['name'] ??= $resource;
             $name = $method;
@@ -47,58 +47,52 @@ final class Operations
             for ($n = 2; isset($resources[$key]['methods'][strtolower($name)]) || in_array(strtolower($name), ['call', 'connect', 'connection'], true); ++$n) {
                 $name = $stem . $n;
             }
-            $resources[$key]['methods'][strtolower($name)] = [$name, $operation];
+            $resources[$key]['methods'][strtolower($name)] = [$name, $operation, $route];
         }
 
         foreach ($resources as ['name' => $resource, 'methods' => $methods]) {
-            $source = "<?php\ndeclare(strict_types=1);\n\nnamespace {$this->namespace}\\Api;\n\n"
-                . "use SDKClient\\Methods;\nuse SDKRuntime\\Connector;\n\n"
-                . "final class $resource extends \\{$this->namespace}\\$this->sdk\n{\n";
-            foreach ($methods as [$name, $operation]) {
+            $segments = explode('\\', $resource);
+            $class = array_pop($segments);
+            $namespace = implode('\\', [$this->namespace, 'Api', ...$segments]);
+            $source = "final class $class extends \\{$this->namespace}\\$this->sdk\n{\n";
+            foreach ($methods as [$name, $operation, $route]) {
                 try {
-                    $source .= $this->method($operation, $name) . "\n";
+                    $source .= $this->method($operation, $name, $route) . "\n";
                 } catch (\InvalidArgumentException $e) {
                     throw new \InvalidArgumentException("$operation->method $operation->path: " . $e->getMessage(), previous: $e);
                 }
             }
-            yield "src/Api/$resource.php" => rtrim($source) . "\n}\n";
+            yield 'src/Api/' . str_replace('\\', '/', $resource) . '.php' => PhpFile::render($namespace, $class, rtrim($source) . "\n}");
         }
         yield from $this->inputs->files();
     }
 
-    /** @return array{string,string} */
+    /** @return array{string,string,string} */
     private static function route(OperationDefinition $operation): array
     {
-        $resource = $keys = [];
-        foreach (explode('/', trim($operation->path, '/')) as $part) {
-            if (preg_match('/^\{([^{}]+)\}$/D', $part, $match)) {
-                $keys[] = Names::type($match[1]);
-            } elseif ($part !== '') {
-                $resource[] = preg_replace('/\.(?:php\d*|aspx?|jsp|cgi)$/iD', '', $part);
-            }
+        $keys = [];
+        $route = Names::route($operation->path, $keys, $key);
+        $resource = $route;
+        if ($key !== null) {
+            array_pop($resource);
         }
-        $class = Names::type($resource ? implode(' ', $resource) : 'Root') . 'Api';
-        $method = strtolower($operation->method) . ($keys ? 'By' . implode('And', $keys) : '');
-        return [$class, $method];
+        $class = ($resource ? implode('\\', $resource) : 'Root') . 'Api';
+        $verb = strtolower($operation->method);
+        $method = $verb . ($keys ? 'By' . implode('And', $keys) : '');
+        $route[] = ucfirst($verb);
+        return [$class, $method, implode('\\', $route)];
     }
 
     private function base(): string
     {
         $servers = ServerSupport::specs($this->contract->serverDefinitions);
         $constants = $servers ? '    public const array SERVERS = ' . PhpLiteral::export($servers, 1) . ";\n\n" : '';
-        return <<<PHP
-            <?php
-            declare(strict_types=1);
-
-            namespace $this->namespace;
-
-            use SDKRuntime\\{ApiClient, Connector};
-
+        return PhpFile::render($this->namespace, $this->sdk, <<<PHP
             abstract class $this->sdk
             {
-                use ApiClient;
+                use \\SDKRuntime\\ApiClient;
 
-            {$constants}    final protected static function connection(?Connector \$connector, string|int|null \$server = null): Connector
+            {$constants}    final protected static function connection(?\\SDKRuntime\\Connector \$connector, string|int|null \$server = null): \\SDKRuntime\\Connector
                 {
                     \$connector ??= static::\$connector ?? throw new \\LogicException('Connect the SDK first.');
                     if (\$server !== null) {
@@ -110,23 +104,22 @@ final class Operations
                     return \$connector;
                 }
             }
-
-            PHP;
+            PHP);
     }
 
-    private function method(OperationDefinition $operation, string $method): string
+    private function method(OperationDefinition $operation, string $method, string $route): string
     {
         $hint = Names::type($operation->operationId);
         $verb = Methods::from($operation->method)->name;
         $uri = PhpLiteral::export($operation->path);
-        $args = ['method' => "Methods::$verb", 'uri' => $uri];
-        $doc = '';
-        $signature = $this->inputs->compile($operation, $hint, $args, $doc);
-        $type = $this->responses->compile($operation, $hint, $args, $signature, $doc);
+        $args = ['method' => "\\SDKClient\\Methods::$verb", 'uri' => $uri];
+        $doc = $setup = '';
+        $signature = $this->inputs->compile($operation, $hint, $route, $args, $doc, $setup);
+        $type = $this->responses->compile($operation, $hint, $route, $args, $signature, $doc);
         if ($doc !== '') {
             $doc = "    /**\n" . $doc . "     */\n";
         }
-        $signature[] = '?Connector $connector = null';
+        $signature[] = '?\SDKRuntime\Connector $connector = null';
         $server = '';
         if ($operation->serverSource !== 'root' && $operation->servers && $operation->servers !== $this->contract->servers) {
             $server = ', $server';
@@ -136,9 +129,8 @@ final class Operations
             $signature[] = 'string|int|null $server = null';
         }
         $args['connector'] = 'self::connection($connector' . $server . ')';
-        $setup = '';
         if (isset($args['headers']) && $args['headers'] !== '$headers') {
-            $setup = '        $connector = ' . $args['connector'] . ";\n";
+            $setup .= '        $connector = ' . $args['connector'] . ";\n";
             $args['connector'] = '$connector';
         }
         $params = implode(",\n        ", $signature);

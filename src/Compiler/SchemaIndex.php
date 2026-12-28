@@ -152,7 +152,7 @@ final class SchemaIndex
         if ($a->kind === Kind::Mixed || $b->kind === Kind::Mixed) {
             [$generic, $specific] = $a->kind === Kind::Mixed ? [$a, $b] : [$b, $a];
             if (!$generic->validation && !$generic->enumValues) {
-                return $specific;
+                return $a->kind === Kind::Mixed ? $right : $left;
             }
             $rules = $generic->validation;
             if ($generic->enumValues) {
@@ -240,15 +240,11 @@ final class SchemaIndex
                     if (count($schema->branches) === 1) {
                         return $part;
                     }
-                    if (($part->kind === Kind::AnyOf || $part->kind === Kind::OneOf) && !$part->validation) {
-                        // A union listing this very child as a branch describes dispatch, not a second record.
-                        foreach ($part->branches as $choice) {
-                            if ($choice->reference !== null && $this->named($choice->reference) === $schema) {
-                                continue 2;
-                            }
-                        }
+                    // An enclosing union contributes its shared fields without expanding the child again.
+                    if (!in_array($part->kind, [Kind::AnyOf, Kind::OneOf], true) || $part->validation
+                        || !array_any($part->branches, fn (Schema $choice) => $choice->reference !== null && $this->named($choice->reference) === $schema)) {
+                        throw new InvalidArgumentException("Expected object branches in allOf, found {$part->kind->value}.");
                     }
-                    throw new InvalidArgumentException("Expected object branches in allOf, found {$part->kind->value}.");
                 }
                 foreach ($part->properties as $field) {
                     $name = $field->wireName;

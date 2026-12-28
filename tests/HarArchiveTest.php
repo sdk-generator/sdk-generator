@@ -106,7 +106,7 @@ final class HarArchiveTest extends TestCase
         ));
         $book = \Example\HarLibrary\Api\BooksApi::getByBookId(3);
 
-        self::assertInstanceOf(\Example\HarLibrary\DTO\BookEnvelope::class, $book);
+        self::assertInstanceOf(\Example\HarLibrary\DTOs\BookEnvelope::class, $book);
         self::assertSame('Herbert', $book->data->author->name);
         self::assertNull($book->data->price);
         self::assertSame('https://books.example.com/api/v2/books/3', (string) $http->requests[0]->getUri());
