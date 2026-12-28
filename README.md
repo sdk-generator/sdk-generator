@@ -63,7 +63,7 @@ When a required DTO field always carries the same value, the compiler can expose
 
 The [operation inventory](docs/OPERATION_COVERAGE.md) maps 3,989 callable operations to the 25 selected inputs. Review the [missing routes](docs/operation-gaps.csv) before using those inputs as a complete description of a provider.
 
-Across [315 contract variants](docs/COMPARISON.md#regeneration-with-generator-6), the retained DTOs, collections and enums kept their file paths and contents. The [earlier performance measurements](docs/COMPARISON.md#performance-of-generator-4-and-generator-5) identify the exact generator and runtime versions tested.
+Across [315 contract variants](docs/COMPARISON.md#regeneration-with-generator-6), the retained DTOs, collections and enums kept their file paths and contents. On PHP 8.5, generating all 25 SDKs took a median of [7.52 seconds across five passes](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/generation/sdk6/results/2026-12-28/REPORT.md), excluding dependency installation and API calls. The [earlier performance measurements](docs/COMPARISON.md#performance-of-generator-4-and-generator-5) identify the exact generator and runtime versions tested.
 
 ## Guides
 
