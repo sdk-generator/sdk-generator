@@ -4,6 +4,10 @@
 
 On 28 December 2026, the [25 selected contracts](CAPABILITIES.md#contracts-used-for-the-25-package-comparison) produced 3,989 operations, 19,148 DTO and collection files and 2,876 enum files. The [operation inventory](OPERATION_COVERAGE.md) describes the coverage of these inputs and the known gaps.
 
+SDK Generator 6.0.0 took a median of **7.521 seconds** to build the 25 packages in sequence across five local passes (7.149 to 8.492 seconds). Each pass started 25 PHP 8.5.13 CLI processes with OPcache and JIT disabled. The timed interval includes PHP startup, parsing, generation and syntax checks. It excludes staging the inputs, installing dependencies, verifying the output and calling APIs.
+
+All five passes produced identical output for each SDK. The packages contained 27,607 PHP files and took 16.67 MB in total including generated READMEs and Composer manifests. Median CPU time per pass was 7.479 seconds. The highest peak resident memory for a single generator process was 151,664 KiB on Infobip. The [report and per-package samples](https://github.com/sdk-generator/sdk-benchmark/blob/main/benchmark/generation/sdk6/results/2026-12-28/REPORT.md) describe the hardware and inputs. Comparisons with earlier measurement protocols cannot establish a speed change.
+
 We checked 315 contract variants, including 237 individual operation removals. Each input was also tested with its paths reversed and split into complementary halves. Retained DTOs, collections and enums kept their file paths and contents in the tested variants. For example, removing `GET /callrouting/1/recordings` from Infobip left `DTOs\RecordingMetadata\CallRecording` in place.
 
 This checks name stability when removing operations from those contracts. [Migrating an existing SDK](MIGRATING.md) can still require import changes. Changing a schema or its owner may also change the public PHP type. See the [regression tests](../tests/StableNamesTest.php) and the [local source check](CAPABILITIES.md#verify-the-local-sdks).
